@@ -228,3 +228,6 @@ p{margin:0} .lead{font-size:17px;line-height:1.4;text-align:center;color:var(--i
 .modal-card{background:#fff;border-radius:28px;padding:22px;width:100%;max-width:360px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
 .gate-ico{font-size:44px}
 .toast{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;z-index:90;max-width:90%;text-align:center;font-size:15px}
+.lang-pick{display:flex;gap:6px;background:#F3E3D1;border-radius:999px;padding:4px;align-self:center}
+.lang-pick button{border:0;background:none;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;color:var(--brown);cursor:pointer;font-size:15px}
+.lang-pick button.sel{background:#fff;box-shadow:var(--shadow)}

@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FFE9CF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Капибара">
-<title>Капибара-хранитель</title>
+<meta name="apple-mobile-web-app-title" content="Capybara">
+<title>Capybara Keeper</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -19,91 +19,92 @@
   <!-- ===== Онбординг: приветствие ===== -->
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
+      <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">🇷🇺 Русский</button><button data-lang="en">🇬🇧 English</button></div>
       <img src="capybara.svg" alt="" class="hero-img float">
-      <h1>Капибара-хранитель</h1>
-      <p class="lead">Сфотографируйте любимую игрушку ребёнка. Она оживёт в телефоне и поможет мягко заканчивать игру.</p>
+      <h1 data-i18n="app.name"></h1>
+      <p class="lead" data-i18n="welcome.lead"></p>
       <ul class="tips">
-        <li>🧸 Игрушка на однотонном фоне: стол, пол, покрывало</li>
-        <li>🙈 Без лица ребёнка в кадре</li>
-        <li>🔒 Фото и данные остаются только на этом телефоне</li>
+        <li data-i18n="welcome.tip1"></li>
+        <li data-i18n="welcome.tip2"></li>
+        <li data-i18n="welcome.tip3"></li>
       </ul>
-      <label class="btn big primary">📷 Сфотографировать игрушку
+      <label class="btn big primary"><span data-i18n="welcome.camera"></span>
         <input type="file" accept="image/*" capture="environment" class="hidden-input" id="file-camera">
       </label>
-      <label class="btn big">🖼 Выбрать из галереи
+      <label class="btn big"><span data-i18n="welcome.gallery"></span>
         <input type="file" accept="image/*" class="hidden-input" id="file-gallery">
       </label>
-      <button class="btn link" id="btn-demo">Попробовать с нарисованной капибарой</button>
+      <button class="btn link" id="btn-demo" data-i18n="welcome.demo"></button>
     </div>
   </section>
 
   <!-- ===== Онбординг: кадрирование ===== -->
   <section class="screen" id="scr-crop">
-    <header class="topbar"><button class="icon-btn" data-back="scr-welcome">←</button><h2>Шаг 1 из 4 · Кадр</h2><span></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-welcome">←</button><h2 data-i18n="crop.title"></h2><span></span></header>
     <div class="pad col gap center">
-      <p class="hint">Двигайте фото пальцем, чтобы игрушка оказалась в рамке. Масштаб — ползунком или двумя пальцами.</p>
+      <p class="hint" data-i18n="crop.hint"></p>
       <div class="crop-stage" id="crop-stage"><canvas id="crop-canvas" width="640" height="640"></canvas><div class="crop-frame"></div></div>
-      <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1" class="slider" aria-label="Масштаб">
-      <button class="btn big primary" id="btn-crop-next">Дальше →</button>
+      <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1" class="slider" data-i18n-aria="crop.zoom">
+      <button class="btn big primary" id="btn-crop-next" data-i18n="common.next"></button>
     </div>
   </section>
 
   <!-- ===== Онбординг: удаление фона ===== -->
   <section class="screen" id="scr-bg">
-    <header class="topbar"><button class="icon-btn" data-back="scr-crop">←</button><h2>Шаг 2 из 4 · Фон</h2><span></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-crop">←</button><h2 data-i18n="bg.title"></h2><span></span></header>
     <div class="pad col gap center">
-      <p class="hint">Нажмите на фон вокруг игрушки — он сотрётся. Или нажмите «Авто».</p>
+      <p class="hint" data-i18n="bg.hint"></p>
       <div class="bg-stage checker"><canvas id="bg-canvas" width="512" height="512"></canvas></div>
       <div class="row gap wrap center">
-        <button class="btn" id="btn-bg-auto">✨ Авто</button>
-        <button class="btn" id="btn-bg-undo">↩ Отменить</button>
-        <button class="btn" id="btn-bg-reset">⟲ Сначала</button>
+        <button class="btn" id="btn-bg-auto" data-i18n="bg.auto"></button>
+        <button class="btn" id="btn-bg-undo" data-i18n="bg.undo"></button>
+        <button class="btn" id="btn-bg-reset" data-i18n="bg.reset"></button>
       </div>
-      <label class="slider-label">Сила стирания <input type="range" id="bg-tol" min="10" max="110" value="45" class="slider"></label>
+      <label class="slider-label"><span data-i18n="bg.strength"></span> <input type="range" id="bg-tol" min="10" max="110" value="45" class="slider"></label>
       <div class="row gap wrap center">
-        <button class="btn" id="btn-bg-skip">Оставить фон</button>
-        <button class="btn big primary" id="btn-bg-next">Дальше →</button>
+        <button class="btn" id="btn-bg-skip" data-i18n="bg.keep"></button>
+        <button class="btn big primary" id="btn-bg-next" data-i18n="common.next"></button>
       </div>
     </div>
   </section>
 
   <!-- ===== Онбординг: глаза ===== -->
   <section class="screen" id="scr-eyes">
-    <header class="topbar"><button class="icon-btn" data-back="scr-bg">←</button><h2>Шаг 3 из 4 · Глазки</h2><span></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-bg">←</button><h2 data-i18n="eyes.title"></h2><span></span></header>
     <div class="pad col gap center">
-      <p class="hint">Нажмите на левый, потом на правый глаз игрушки — она научится моргать и засыпать.</p>
+      <p class="hint" data-i18n="eyes.hint"></p>
       <div class="eyes-stage checker" id="eyes-stage"><img id="eyes-img" alt=""><div id="eyes-marks"></div></div>
       <div class="row gap wrap center">
-        <button class="btn" id="btn-eyes-reset">⟲ Заново</button>
-        <button class="btn" id="btn-eyes-skip">Пропустить</button>
-        <button class="btn big primary" id="btn-eyes-next" disabled>Дальше →</button>
+        <button class="btn" id="btn-eyes-reset" data-i18n="eyes.reset"></button>
+        <button class="btn" id="btn-eyes-skip" data-i18n="common.skip"></button>
+        <button class="btn big primary" id="btn-eyes-next" disabled data-i18n="common.next"></button>
       </div>
     </div>
   </section>
 
   <!-- ===== Онбординг: имя ===== -->
   <section class="screen" id="scr-name">
-    <header class="topbar"><button class="icon-btn" data-back="scr-eyes">←</button><h2>Шаг 4 из 4 · Имя</h2><span></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-eyes">←</button><h2 data-i18n="name.title"></h2><span></span></header>
     <div class="pad col gap center">
       <div class="pet-host small" id="pet-name-host"></div>
-      <p class="hint">Как зовут игрушку? Пусть имя придумает ребёнок.</p>
-      <input type="text" id="pet-name" class="text-input" maxlength="20" placeholder="Например, Капа">
+      <p class="hint" data-i18n="name.hint"></p>
+      <input type="text" id="pet-name" class="text-input" maxlength="20" data-i18n-ph="name.placeholder">
       <div class="row gap wrap center" id="name-chips"></div>
-      <button class="btn big primary" id="btn-name-next">Готово →</button>
+      <button class="btn big primary" id="btn-name-next" data-i18n="name.done"></button>
     </div>
   </section>
 
   <!-- ===== Онбординг: режим ===== -->
   <section class="screen" id="scr-mode">
     <div class="pad col gap">
-      <h2 class="center-text">С чего начнём?</h2>
+      <h2 class="center-text" data-i18n="mode.title"></h2>
       <button class="choice" id="btn-mode-baseline">
         <span class="choice-ico">📓</span>
-        <span><b>Сначала базовая неделя</b><br><small>Рекомендуем. 3–7 дней даёте телефон как обычно и записываете просьбы и истерики. Так будет с чем сравнить.</small></span>
+        <span><b data-i18n="mode.baseTitle"></b><br><small data-i18n="mode.baseText"></small></span>
       </button>
       <button class="choice" id="btn-mode-test">
         <span class="choice-ico">🧸</span>
-        <span><b>Сразу играть с питомцем</b><br><small>Базовую неделю можно пропустить, но сравнивать будет не с чем.</small></span>
+        <span><b data-i18n="mode.testTitle"></b><br><small data-i18n="mode.testText"></small></span>
       </button>
     </div>
   </section>
@@ -114,28 +115,28 @@
       <button class="chip star-chip" id="btn-open-jar">⭐ <span id="home-stars">0</span></button>
       <span class="pet-title" id="home-name"></span>
       <div class="row">
-        <button class="icon-btn" id="btn-open-diary" aria-label="Дневник">📓</button>
-        <button class="icon-btn" id="btn-open-settings" aria-label="Настройки">⚙️</button>
+        <button class="icon-btn" id="btn-open-diary" data-i18n-aria="home.diary">📓</button>
+        <button class="icon-btn" id="btn-open-settings" data-i18n-aria="home.settings">⚙️</button>
       </div>
     </header>
     <div class="home-pet"><div class="pet-host" id="pet-home-host"></div></div>
     <div class="parent-panel" id="panel-test">
-      <div class="panel-label">Для взрослого</div>
+      <div class="panel-label" data-i18n="home.forAdult"></div>
       <div class="row gap center wrap" id="dur-chips"></div>
       <div class="row gap center wrap" id="parent-chips"></div>
-      <button class="hold-btn" id="btn-start"><span class="hold-fill"></span><span class="hold-text">Дать на 10 минут</span></button>
-      <div class="hold-hint">Удерживайте 2 секунды</div>
-      <div class="req-row"><span>Сегодня просил телефон: <b id="req-today-test">0</b></span><button class="mini-btn" id="btn-req-plus-test">+1</button></div>
+      <button class="hold-btn" id="btn-start"><span class="hold-fill"></span><span class="hold-text"></span></button>
+      <div class="hold-hint" data-i18n="common.holdHint"></div>
+      <div class="req-row"><span><span data-i18n="home.reqToday"></span> <b id="req-today-test">0</b></span><button class="mini-btn" id="btn-req-plus-test">+1</button></div>
     </div>
     <div class="parent-panel" id="panel-baseline">
-      <div class="panel-label">Базовая неделя · <span id="baseline-day"></span></div>
-      <p class="small-text">Пока даёте телефон как обычно, без приложения. Отмечайте каждую просьбу и каждую истерику.</p>
+      <div class="panel-label"><span data-i18n="home.baseline"></span> · <span id="baseline-day"></span></div>
+      <p class="small-text" data-i18n="home.baselineText"></p>
       <div class="row gap center">
-        <button class="counter-btn" id="btn-req-plus">📱 Просьба<br><b id="req-today">0</b></button>
-        <button class="counter-btn" id="btn-tan-plus">😭 Истерика<br><b id="tan-today">0</b></button>
+        <button class="counter-btn" id="btn-req-plus"><span data-i18n="home.request"></span><br><b id="req-today">0</b></button>
+        <button class="counter-btn" id="btn-tan-plus"><span data-i18n="home.tantrum"></span><br><b id="tan-today">0</b></button>
       </div>
-      <div class="intensity-row"><span>Самая сильная истерика сегодня:</span><div class="scale" id="home-int-scale"></div></div>
-      <button class="btn link" id="btn-go-test">Начать тест с питомцем →</button>
+      <div class="intensity-row"><span data-i18n="home.strongest"></span><div class="scale" id="home-int-scale"></div></div>
+      <button class="btn link" id="btn-go-test" data-i18n="home.goTest"></button>
     </div>
   </section>
 
@@ -144,7 +145,7 @@
     <div class="sky" id="sky"><div class="sun" id="sun"></div><div class="moon" id="moon">🌙</div><div class="stars-bg" id="stars-bg"></div></div>
     <header class="session-top">
       <div class="energy" id="energy"><div class="energy-fill" id="energy-fill"></div><span class="energy-ico">⚡</span></div>
-      <button class="lock-btn" id="btn-stop" aria-label="Завершить сейчас (взрослому, удерживать)"><span class="hold-fill"></span>🔒</button>
+      <button class="lock-btn" id="btn-stop" data-i18n-aria="session.stop"><span class="hold-fill"></span>🔒</button>
     </header>
     <div class="play-area" id="play-area">
       <div class="pet-host play" id="pet-session-host"></div>
@@ -153,10 +154,10 @@
     </div>
     <div class="tray" id="tray"></div>
     <nav class="activity-bar" id="activity-bar">
-      <button class="act-btn active" data-act="feed" aria-label="Покормить">🥕</button>
-      <button class="act-btn" data-act="bubbles" aria-label="Пузыри">🫧</button>
-      <button class="act-btn" data-act="ball" aria-label="Мяч">⚽</button>
-      <button class="act-btn" data-act="hats" aria-label="Шапочки">🎩</button>
+      <button class="act-btn active" data-act="feed" data-i18n-aria="session.feed">🥕</button>
+      <button class="act-btn" data-act="bubbles" data-i18n-aria="session.bubbles">🫧</button>
+      <button class="act-btn" data-act="ball" data-i18n-aria="session.ball">⚽</button>
+      <button class="act-btn" data-act="hats" data-i18n-aria="session.hats">🎩</button>
     </nav>
   </section>
 
@@ -168,13 +169,13 @@
       <div class="mission-card hidden" id="mission-card">
         <div class="mission-ico" id="mission-ico">🛏</div>
         <div class="mission-text" id="mission-text"></div>
-        <button class="icon-btn speak-btn" id="btn-mission-say" aria-label="Повторить">🔊</button>
+        <button class="icon-btn speak-btn" id="btn-mission-say" data-i18n-aria="end.repeat">🔊</button>
       </div>
       <div class="handover hidden" id="handover">
         <div class="handover-pic"><span class="hand-phone">📱</span><span class="hand-arrow">➜</span><span class="hand-parent" id="hand-parent">👩</span></div>
-        <div class="handover-text" id="handover-text">Отдай телефон маме</div>
-        <button class="hold-btn light" id="btn-confirm"><span class="hold-fill"></span><span class="hold-text">Я взрослый: телефон у меня</span></button>
-        <div class="hold-hint light">Удерживайте 2 секунды</div>
+        <div class="handover-text" id="handover-text"></div>
+        <button class="hold-btn light" id="btn-confirm"><span class="hold-fill"></span><span class="hold-text" data-i18n="end.confirm"></span></button>
+        <div class="hold-hint light" data-i18n="common.holdHint"></div>
       </div>
     </div>
   </section>
@@ -187,80 +188,83 @@
       <div class="result-sub" id="result-sub"></div>
     </div>
     <div class="pad col gap diary-card">
-      <h3>Для взрослого: как прошло?</h3>
-      <div class="field"><span>Истерика при возврате (0 — спокойно, 5 — очень сильная)</span><div class="scale" id="res-tantrum"></div></div>
-      <div class="field"><span>Отдал телефон вовремя?</span><div class="seg" id="res-ontime"><button data-v="1">Да</button><button data-v="0">Нет</button></div></div>
-      <div class="field"><span>Выполнил задание с настоящей игрушкой?</span><div class="seg" id="res-mission"><button data-v="1">Да</button><button data-v="0">Нет</button><button data-v="">Не знаю</button></div></div>
-      <textarea id="res-notes" class="text-input area" placeholder="Заметки (необязательно)"></textarea>
-      <div class="row gap center"><button class="btn" id="btn-res-skip">Пропустить</button><button class="btn big primary" id="btn-res-save">Сохранить</button></div>
+      <h3 data-i18n="result.diaryTitle"></h3>
+      <div class="field"><span data-i18n="result.tantrum"></span><div class="scale" id="res-tantrum"></div></div>
+      <div class="field"><span data-i18n="result.onTime"></span><div class="seg" id="res-ontime"><button data-v="1" data-i18n="common.yes"></button><button data-v="0" data-i18n="common.no"></button></div></div>
+      <div class="field"><span data-i18n="result.mission"></span><div class="seg" id="res-mission"><button data-v="1" data-i18n="common.yes"></button><button data-v="0" data-i18n="common.no"></button><button data-v="" data-i18n="common.dunno"></button></div></div>
+      <textarea id="res-notes" class="text-input area" data-i18n-ph="result.notes"></textarea>
+      <div class="row gap center"><button class="btn" id="btn-res-skip" data-i18n="common.skip"></button><button class="btn big primary" id="btn-res-save" data-i18n="common.save"></button></div>
     </div>
   </section>
 
   <!-- ===== Копилка звёзд и награды ===== -->
   <section class="screen" id="scr-jar">
-    <header class="topbar"><button class="icon-btn" data-back="scr-home">←</button><h2>Копилка звёзд</h2><button class="icon-btn" id="btn-edit-rewards" aria-label="Изменить награды">✏️</button></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-home">←</button><h2 data-i18n="jar.title"></h2><button class="icon-btn" id="btn-edit-rewards" data-i18n-aria="jar.edit">✏️</button></header>
     <div class="pad col gap">
       <div class="jar-wrap"><div class="jar" id="jar"><div class="jar-lid"></div><div class="jar-stars" id="jar-stars"></div></div><div class="jar-count">⭐ <span id="jar-count">0</span></div></div>
       <div id="rewards-list" class="col gap"></div>
       <div id="rewards-edit" class="col gap hidden">
         <div id="rewards-edit-list" class="col gap"></div>
-        <button class="btn" id="btn-add-reward">＋ Добавить награду</button>
-        <button class="btn big primary" id="btn-rewards-done">Готово</button>
+        <button class="btn" id="btn-add-reward" data-i18n="jar.add"></button>
+        <button class="btn big primary" id="btn-rewards-done" data-i18n="common.done"></button>
       </div>
-      <p class="small-text center-text">Звёзды никогда не сгорают. Награды назначает взрослый, и лучше без экрана: парк, игра вместе, игрушка.</p>
+      <p class="small-text center-text" data-i18n="jar.note"></p>
     </div>
   </section>
 
   <!-- ===== Дневник ===== -->
   <section class="screen" id="scr-diary">
-    <header class="topbar"><button class="icon-btn" data-back="scr-home">←</button><h2>Дневник родителя</h2><span></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-home">←</button><h2 data-i18n="diary.title"></h2><span></span></header>
     <div class="pad col gap">
-      <div class="seg wide" id="mode-seg"><button data-v="baseline">Базовая неделя</button><button data-v="test">Тест с питомцем</button></div>
+      <div class="seg wide" id="mode-seg"><button data-v="baseline" data-i18n="diary.modeBase"></button><button data-v="test" data-i18n="diary.modeTest"></button></div>
       <div class="card col gap">
-        <div class="row between"><h3>День</h3><input type="date" id="day-date" class="date-input"></div>
-        <div class="row between"><span>📱 Просьб дать телефон</span><div class="stepper" data-k="requests"><button>−</button><b>0</b><button>+</button></div></div>
-        <div class="row between"><span>😭 Истерик</span><div class="stepper" data-k="tantrums"><button>−</button><b>0</b><button>+</button></div></div>
-        <div class="field"><span>Самая сильная истерика (0–5)</span><div class="scale" id="day-int"></div></div>
-        <div class="field"><span>Интерес к питомцу сегодня (1–5, только в тесте)</span><div class="scale" id="day-interest"></div></div>
-        <textarea id="day-notes" class="text-input area" placeholder="Заметки за день"></textarea>
+        <div class="row between"><h3 data-i18n="diary.day"></h3><input type="date" id="day-date" class="date-input"></div>
+        <div class="row between"><span data-i18n="diary.requests"></span><div class="stepper" data-k="requests"><button>−</button><b>0</b><button>+</button></div></div>
+        <div class="row between"><span data-i18n="diary.tantrums"></span><div class="stepper" data-k="tantrums"><button>−</button><b>0</b><button>+</button></div></div>
+        <div class="field"><span data-i18n="diary.strongest"></span><div class="scale" id="day-int"></div></div>
+        <div class="field"><span data-i18n="diary.interest"></span><div class="scale" id="day-interest"></div></div>
+        <textarea id="day-notes" class="text-input area" data-i18n-ph="diary.dayNotes"></textarea>
         <div class="small-text" id="day-phase"></div>
       </div>
-      <div class="card col gap"><h3>Итоги</h3><div id="stats"></div></div>
-      <div class="card col gap"><h3>Сеансы</h3><div id="sessions-list"></div></div>
+      <div class="card col gap"><h3 data-i18n="diary.summary"></h3><div id="stats"></div></div>
+      <div class="card col gap"><h3 data-i18n="diary.sessions"></h3><div id="sessions-list"></div></div>
       <div class="row gap wrap center">
-        <button class="btn" id="btn-csv-sessions">⬇ Сеансы CSV</button>
-        <button class="btn" id="btn-csv-days">⬇ Дни CSV</button>
+        <button class="btn" id="btn-csv-sessions" data-i18n="diary.csvSessions"></button>
+        <button class="btn" id="btn-csv-days" data-i18n="diary.csvDays"></button>
       </div>
     </div>
   </section>
 
   <!-- ===== Настройки ===== -->
   <section class="screen" id="scr-settings">
-    <header class="topbar"><button class="icon-btn" data-back="scr-home">←</button><h2>Настройки</h2><span></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-home">←</button><h2 data-i18n="settings.title"></h2><span></span></header>
     <div class="pad col gap">
       <div class="card col gap">
-        <label class="field"><span>Имя питомца</span><input type="text" id="set-name" class="text-input" maxlength="20"></label>
-        <button class="btn" id="btn-new-photo">📷 Новое фото игрушки</button>
+        <div class="field"><span data-i18n="settings.language"></span><div class="lang-pick" id="lang-pick-settings"><button data-lang="ru">🇷🇺 Русский</button><button data-lang="en">🇬🇧 English</button></div></div>
       </div>
       <div class="card col gap">
-        <div class="row between"><span>🔊 Голос питомца</span><label class="switch"><input type="checkbox" id="set-voice"><span></span></label></div>
-        <div class="row between"><span>🎵 Звуки</span><label class="switch"><input type="checkbox" id="set-sound"><span></span></label></div>
-        <button class="btn" id="btn-test-voice">Проверить голос</button>
+        <label class="field"><span data-i18n="settings.petName"></span><input type="text" id="set-name" class="text-input" maxlength="20"></label>
+        <button class="btn" id="btn-new-photo" data-i18n="settings.newPhoto"></button>
       </div>
       <div class="card col gap">
-        <h3>Кому отдавать телефон</h3>
-        <div class="row gap"><input class="text-input emoji-input" id="p0-emoji" maxlength="4"><input class="text-input" id="p0-dat" placeholder="маме"></div>
-        <div class="row gap"><input class="text-input emoji-input" id="p1-emoji" maxlength="4"><input class="text-input" id="p1-dat" placeholder="папе"></div>
-        <p class="small-text">Пишите так, как продолжается фраза «Отдай телефон …»: маме, папе, бабушке.</p>
+        <div class="row between"><span data-i18n="settings.voice"></span><label class="switch"><input type="checkbox" id="set-voice"><span></span></label></div>
+        <div class="row between"><span data-i18n="settings.sound"></span><label class="switch"><input type="checkbox" id="set-sound"><span></span></label></div>
+        <button class="btn" id="btn-test-voice" data-i18n="settings.testVoice"></button>
       </div>
       <div class="card col gap">
-        <div class="field"><span>Сколько времени есть, чтобы отдать телефон и получить звезду</span><div class="seg" id="set-grace"><button data-v="30">30 с</button><button data-v="60">1 мин</button><button data-v="90">1,5 мин</button><button data-v="120">2 мин</button></div></div>
+        <h3 data-i18n="settings.whom"></h3>
+        <div class="row gap"><input class="text-input emoji-input" id="p0-emoji" maxlength="4"><input class="text-input" id="p0-dat"></div>
+        <div class="row gap"><input class="text-input emoji-input" id="p1-emoji" maxlength="4"><input class="text-input" id="p1-dat"></div>
+        <p class="small-text" data-i18n="settings.whomHint"></p>
       </div>
       <div class="card col gap">
-        <button class="btn" id="btn-export-json">⬇ Резервная копия (JSON)</button>
-        <button class="btn danger" id="btn-reset">Удалить все данные</button>
+        <div class="field"><span data-i18n="settings.grace"></span><div class="seg" id="set-grace"><button data-v="30" data-i18n="settings.g30"></button><button data-v="60" data-i18n="settings.g60"></button><button data-v="90" data-i18n="settings.g90"></button><button data-v="120" data-i18n="settings.g120"></button></div></div>
       </div>
-      <p class="small-text center-text">Всё хранится только в этом браузере. Версия прототипа 0.1</p>
+      <div class="card col gap">
+        <button class="btn" id="btn-export-json" data-i18n="settings.backup"></button>
+        <button class="btn danger" id="btn-reset" data-i18n="settings.reset"></button>
+      </div>
+      <p class="small-text center-text" data-i18n="app.version"></p>
     </div>
   </section>
 
@@ -268,14 +272,17 @@
   <div class="modal hidden" id="gate">
     <div class="modal-card col gap center">
       <div class="gate-ico">🔒</div>
-      <h3 id="gate-title">Для взрослых</h3>
-      <button class="hold-btn" id="gate-hold"><span class="hold-fill"></span><span class="hold-text">Удерживайте 2 секунды</span></button>
-      <button class="btn link" id="gate-cancel">Отмена</button>
+      <h3 id="gate-title" data-i18n="common.forAdults"></h3>
+      <button class="hold-btn" id="gate-hold"><span class="hold-fill"></span><span class="hold-text" data-i18n="common.holdHint"></span></button>
+      <button class="btn link" id="gate-cancel" data-i18n="common.cancel"></button>
     </div>
   </div>
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
+<script src="locales/ru.js"></script>
+<script src="locales/en.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

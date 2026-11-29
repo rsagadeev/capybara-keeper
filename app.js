@@ -1,4 +1,4 @@
-/* Капибара-хранитель — прототип 0.1. Без сервера: всё в localStorage. */
+/* Капибара-хранитель / Capybara Keeper — прототип 0.2. Без сервера: всё в localStorage. Тексты — в locales/*.js */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -16,14 +16,14 @@ function defaults() {
     pet: null, // {name, img, eyes:[{x,y},{x,y}]|null, eyeR, lidColor:[c,c], headTop, hatX, hat}
     settings: {
       voice: true, sound: true, graceSec: 60, minutes: 10, parentIdx: 0, mode: 'baseline',
-      parents: [{ emoji: '👩', dat: 'маме' }, { emoji: '👨', dat: 'папе' }],
+      parents: null, lang: null,
       baselineStart: null,
     },
     stars: 0, starsEarned: 0,
     rewards: [
-      { id: uid(), icon: '🌳', title: 'Сходить в парк', cost: 3 },
-      { id: uid(), icon: '🍪', title: 'Испечь печенье вместе', cost: 5 },
-      { id: uid(), icon: '🚗', title: 'Новая машинка', cost: 10 },
+      { id: uid(), icon: '🌳', tkey: 'rewards.park', title: '', cost: 3 },
+      { id: uid(), icon: '🍪', tkey: 'rewards.cookies', title: '', cost: 5 },
+      { id: uid(), icon: '🚗', tkey: 'rewards.car', title: '', cost: 10 },
     ],
     redemptions: [], sessions: [], days: {}, active: null,
   };
@@ -33,10 +33,25 @@ function load() {
   try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch (e) { S = defaults(); }
   S.settings = Object.assign(defaults().settings, S.settings || {});
+  if (!LANGS.includes(S.settings.lang)) S.settings.lang = detectLang();
+  I18N.lang = S.settings.lang;
+  if (!S.settings.parents) S.settings.parents = defaultParents(S.settings.lang);
 }
+function defaultParents(lang) { const p = tv('parents', lang); return [{ emoji: '👩', dat: p[0] }, { emoji: '👨', dat: p[1] }]; }
+const rTitle = r => (r.tkey ? t(r.tkey) : r.title);
+/* Смена языка: интерфейс, голос, и стандартные «маме/папе», если родитель их не менял */
+function setLang(lang) {
+  if (!LANGS.includes(lang)) return;
+  const old = S.settings.lang, st = S.settings;
+  const oldDef = tv('parents', old);
+  st.parents.forEach((p, i) => { if (p.dat === oldDef[i]) p.dat = tv('parents', lang)[i]; });
+  st.lang = lang; I18N.lang = lang; save(); pickVoice(); applyI18n(); markLang();
+  const cur = $('.screen.active'); if (cur && onShow[cur.id]) onShow[cur.id]();
+}
+function markLang() { $$('.lang-pick button').forEach(b => b.classList.toggle('sel', b.dataset.lang === I18N.lang)); }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch (e) { toast('Не хватает места в памяти браузера'); }
+  catch (e) { toast(t('toast.storage')); }
 }
 function day(k = todayKey()) {
   if (!S.days[k]) S.days[k] = { requests: 0, tantrums: 0, maxIntensity: null, interest: null, notes: '', phase: S.settings.mode };
@@ -65,14 +80,18 @@ const SFX = {
   click: () => { tone(500, .05, 'triangle', null, .08); },
 };
 let ruVoice = null;
-function pickVoice() { if (!('speechSynthesis' in window)) return; const v = speechSynthesis.getVoices(); ruVoice = v.find(x => /^ru/i.test(x.lang)) || null; }
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return; const want = t('meta.speech'), base = want.slice(0, 2).toLowerCase();
+  const v = speechSynthesis.getVoices().filter(x => x.lang && x.lang.toLowerCase().replace('_', '-').startsWith(base));
+  ruVoice = v.find(x => x.lang.replace('_', '-') === want && /google|natural|enhanced|premium/i.test(x.name)) || v.find(x => x.lang.replace('_', '-') === want) || v[0] || null;
+}
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function speak(text) {
   if (!S.settings.voice || !('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''));
-    u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = .92; u.pitch = 1.3;
+    u.lang = t('meta.speech'); if (ruVoice) u.voice = ruVoice; u.rate = .92; u.pitch = 1.3;
     speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -89,12 +108,12 @@ function holdable(el, onDone, ms = HOLD_MS) {
   const set = p => el.style.setProperty('--p', p);
   const tick = () => { const p = Math.min(1, (performance.now() - t0) / ms); set(p); if (p >= 1) { done = true; set(0); SFX.chime(); onDone(); return; } raf = requestAnimationFrame(tick); };
   el.addEventListener('pointerdown', e => { e.preventDefault(); ac(); done = false; t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); try { el.setPointerCapture(e.pointerId); } catch (_) {} });
-  const stop = () => { if (!t0) return; cancelAnimationFrame(raf); const held = performance.now() - t0; t0 = 0; set(0); if (!done && held > 60) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); toast('Держите кнопку дольше — 2 секунды'); } };
+  const stop = () => { if (!t0) return; cancelAnimationFrame(raf); const held = performance.now() - t0; t0 = 0; set(0); if (!done && held > 60) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); toast(t('toast.holdLonger')); } };
   el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 let gateCb = null;
-function gate(title, cb) { $('#gate-title').textContent = title || 'Для взрослых'; gateCb = cb; $('#gate').classList.remove('hidden'); }
+function gate(title, cb) { $('#gate-title').textContent = title || t('common.forAdults'); gateCb = cb; $('#gate').classList.remove('hidden'); }
 function scale(el, from, to, value, onPick) {
   el.innerHTML = '';
   for (let i = from; i <= to; i++) {
@@ -175,7 +194,7 @@ class Pet {
   rect() { return this.body.getBoundingClientRect(); }
 }
 function refreshPets() { pets.forEach(p => p.refresh()); }
-const N = () => (S.pet && S.pet.name) || 'Капибара';
+const N = () => (S.pet && S.pet.name) || t('app.defaultPet');
 
 /* ================= Онбординг: фото и кадр ================= */
 let srcImg = null, crop = { x: 0, y: 0, z: 1 }, bgHistory = [], bgOrig = null;
@@ -183,7 +202,7 @@ function onFile(e) {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const url = URL.createObjectURL(f); const im = new Image();
   im.onload = () => { srcImg = im; crop = { x: 0, y: 0, z: 1 }; $('#crop-zoom').value = 1; show('scr-crop'); drawCrop(); };
-  im.onerror = () => toast('Не получилось открыть фото');
+  im.onerror = () => toast(t('welcome.photoError'));
   im.src = url; e.target.value = '';
 }
 function baseScale() { const c = $('#crop-canvas'); return Math.max(c.width / srcImg.width, c.height / srcImg.height); }
@@ -261,7 +280,7 @@ function finishImage() {
   const c = $('#bg-canvas'), g = c.getContext('2d', { willReadFrequently: true }); const d = g.getImageData(0, 0, 512, 512).data;
   let x0 = 512, y0 = 512, x1 = -1, y1 = -1;
   for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (d[(y * 512 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < 0) { toast('Стёрлось всё — нажмите «Сначала»'); return; }
+  if (x1 < 0) { toast(t('bg.allErased')); return; }
   const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(440 / w, 460 / h);
   const out = document.createElement('canvas'); out.width = out.height = 512; const o = out.getContext('2d');
   const dw = w * k, dh = h * k, dx = (512 - dw) / 2, dy = 506 - dh;
@@ -300,7 +319,7 @@ function openName() {
   if (!namePet) namePet = new Pet($('#pet-name-host')); namePet.refresh();
   $('#pet-name').value = S.pet.name || '';
   const chips = $('#name-chips'); chips.innerHTML = '';
-  ['Капа', 'Капибарыч', 'Бара', 'Пушок', 'Буся'].forEach(n => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = n; b.onclick = () => { $('#pet-name').value = n; namePet.play('boing'); SFX.boing(); }; chips.appendChild(b); });
+  tv('name.chips').forEach(n => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = n; b.onclick = () => { $('#pet-name').value = n; namePet.play('boing'); SFX.boing(); }; chips.appendChild(b); });
   show('scr-name');
 }
 function useDemo() {
@@ -315,29 +334,28 @@ function useDemo() {
 
 /* ================= Главный экран ================= */
 let homePet;
-const TAP_LINES = [['Привет! 👋', 'Привет!'], ['Хи-хи, щекотно! 😆', 'Хи-хи, щекотно!'], ['Я тебя люблю! ❤️', 'Я тебя люблю!'], ['Обними настоящую меня! 🤗', 'Обними настоящую меня!']];
+const TAP_LINES = () => tv('pet.tap');
 function renderHome() {
   const st = S.settings;
   $('#home-stars').textContent = S.stars; $('#home-name').textContent = N();
   $('#panel-test').classList.toggle('hidden', st.mode !== 'test');
   $('#panel-baseline').classList.toggle('hidden', st.mode !== 'baseline');
   const dc = $('#dur-chips'); dc.innerHTML = '';
-  [5, 10, 15].forEach(m => { const b = document.createElement('button'); b.className = 'chip' + (st.minutes === m ? ' sel' : ''); b.textContent = m + ' мин'; b.onclick = () => { st.minutes = m; save(); SFX.click(); renderHome(); }; dc.appendChild(b); });
+  [5, 10, 15].forEach(m => { const b = document.createElement('button'); b.className = 'chip' + (st.minutes === m ? ' sel' : ''); b.textContent = t('common.min', { n: m }); b.onclick = () => { st.minutes = m; save(); SFX.click(); renderHome(); }; dc.appendChild(b); });
   const pc = $('#parent-chips'); pc.innerHTML = '';
   st.parents.forEach((p, i) => { const b = document.createElement('button'); b.className = 'chip' + (st.parentIdx === i ? ' sel' : ''); b.textContent = `${p.emoji} ${p.dat}`; b.onclick = () => { st.parentIdx = i; save(); SFX.click(); renderHome(); }; pc.appendChild(b); });
-  $('#btn-start .hold-text').textContent = `Дать на ${st.minutes} минут`;
+  $('#btn-start .hold-text').textContent = t('home.give', { n: st.minutes });
   const d = day(); $('#req-today').textContent = d.requests; $('#tan-today').textContent = d.tantrums; $('#req-today-test').textContent = d.requests;
   if (!st.baselineStart) st.baselineStart = todayKey();
   const n = Math.floor((new Date(todayKey()) - new Date(st.baselineStart)) / 864e5) + 1;
-  $('#baseline-day').textContent = `день ${Math.max(1, n)} из 7`;
+  $('#baseline-day').textContent = t('home.baselineDay', { n: Math.max(1, n) });
   scale($('#home-int-scale'), 0, 5, d.maxIntensity, v => { day().maxIntensity = v; save(); });
   homePet.setState('sleep');
 }
 function homeTap() {
-  if (homePet._awake) { homePet.play('boing'); SFX.boing(); const l = TAP_LINES[Math.random() * TAP_LINES.length | 0]; homePet.say(l[0], l[1]); homePet.hearts(); return; }
+  if (homePet._awake) { homePet.play('boing'); SFX.boing(); const L = TAP_LINES(), l = L[Math.random() * L.length | 0]; homePet.say(l[0], l[1]); homePet.hearts(); return; }
   homePet._awake = true; homePet.setState('idle'); homePet.play('boing'); SFX.boing(); homePet.blink();
-  const p = S.settings.parents[S.settings.parentIdx];
-  homePet.say('Привет! Я отдыхаю 😴', `Привет! Я ${N()}. Я пока отдыхаю. Поиграем, когда разрешат взрослые.`, 4200);
+  homePet.say(t('home.hello'), t('home.helloVoice', { name: N() }), 4200);
   clearTimeout(homePet._wt); homePet._wt = setTimeout(() => { homePet._awake = false; homePet.setState('sleep'); }, 9000);
 }
 
@@ -345,17 +363,11 @@ function homeTap() {
 let sessPet, endPet, tickT = null, curAct = 'feed', dragging = false, wakeLock = null, bubbleT = null, ballRaf = 0;
 const FOODS = ['🥕', '🍎', '🍉', '🥬', '🍌'];
 const HATS = ['🎩', '👑', '🎀', '🧢', '🌸', '🎓'];
-const MISSIONS = [
-  { ico: '🛏', t: n => `${n} хочет спать. Укрой настоящую игрушку одеялом` },
-  { ico: '🥕', t: n => `${n} хочет кушать. Покорми настоящую игрушку понарошку` },
-  { ico: '🤗', t: n => `${n} хочет обнимашек. Обними настоящую игрушку крепко-крепко` },
-  { ico: '🎵', t: n => `${n} любит песенки. Спой настоящей игрушке колыбельную` },
-  { ico: '🚗', t: n => `${n} хочет покататься. Покатай настоящую игрушку на машинке` },
-  { ico: '🛁', t: n => `${n} хочет купаться. Искупай настоящую игрушку понарошку` },
-];
+const MISSION_COUNT = 6;
+const mission = i => { const m = tv('missions')[i % MISSION_COUNT]; return { ico: m.ico, text: fmt(m.t, { name: N() }) }; };
 function startSession() {
   const st = S.settings, now = Date.now(), dur = st.minutes * 60000 / SPEED;
-  S.active = { id: uid(), start: now, end: now + dur, minutes: st.minutes, parentIdx: st.parentIdx, w2: false, w1: false, endedAt: null, mission: Math.random() * MISSIONS.length | 0, speed: SPEED };
+  S.active = { id: uid(), start: now, end: now + dur, minutes: st.minutes, parentIdx: st.parentIdx, w2: false, w1: false, endedAt: null, mission: Math.random() * MISSION_COUNT | 0, speed: SPEED };
   save(); ac();
   try { if (document.documentElement.requestFullscreen && !URLP.get('nofs')) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   requestWake();
@@ -367,7 +379,7 @@ function openSession(fresh) {
   show('scr-session'); const scr = $('#scr-session'); scr.classList.remove('winding', 'ended');
   sessPet.setState('idle'); sessPet.refresh();
   setActivity(curAct);
-  if (fresh) setTimeout(() => { sessPet.play('boing'); SFX.boing(); sessPet.say('Ура, играем! 🎉', `Ура! Давай играть! Я ${N()}.`); }, 300);
+  if (fresh) setTimeout(() => { sessPet.play('boing'); SFX.boing(); sessPet.say(t('pet.start'), t('pet.startVoice', { name: N() })); }, 300);
   clearInterval(tickT); tickT = setInterval(tick, 250); tick();
 }
 function mix(a, b, t) { const pa = a.match(/\w\w/g).map(h => parseInt(h, 16)), pb = b.match(/\w\w/g).map(h => parseInt(h, 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
@@ -386,8 +398,8 @@ function tick() {
   const sun = $('#sun'); sun.style.left = (72 - p * 50) + '%'; sun.style.top = (10 + Math.sin(p * Math.PI / 2) * 52) + '%';
   $('#energy-fill').style.width = Math.max(4, (1 - p) * 100) + '%';
   $('#energy-fill').style.background = p < .6 ? 'linear-gradient(90deg,#7CD67E,#B7EB6A)' : p < .85 ? 'linear-gradient(90deg,#FFC657,#FFE27A)' : 'linear-gradient(90deg,#FF9A6B,#FFB98A)';
-  if (a.minutes > 2 && !a.w2 && leftVirtual <= 120000) { a.w2 = true; save(); sessPet.setState('tired'); sessPet.yawn(); sessPet.say('Я начинаю уставать… 🥱', 'Ой, я начинаю уставать. Давай ещё чуть-чуть поиграем.'); }
-  if (!a.w1 && leftVirtual <= 60000) { a.w1 = true; save(); $('#scr-session').classList.add('winding'); sessPet.setState('tired'); sessPet.say('Скоро баиньки 🌙', 'Скоро мне пора спать. Давай доиграем и пойдём баиньки.'); }
+  if (a.minutes > 2 && !a.w2 && leftVirtual <= 120000) { a.w2 = true; save(); sessPet.setState('tired'); sessPet.yawn(); sessPet.say(t('pet.tired2'), t('pet.tired2Voice')); }
+  if (!a.w1 && leftVirtual <= 60000) { a.w1 = true; save(); $('#scr-session').classList.add('winding'); sessPet.setState('tired'); sessPet.say(t('pet.tired1'), t('pet.tired1Voice')); }
   if (left <= 0) {
     // естественная точка остановки: если ребёнок как раз несёт еду — даём закончить (до 8 секунд)
     if (dragging && now - a.end < 8000) return;
@@ -399,22 +411,22 @@ function endSession() {
   clearInterval(tickT); stopBubbles(); stopBall();
   a.endedAt = Date.now(); save();
   $('#scr-session').classList.add('ended');
-  sessPet.say('Ааа-ааах… 🥱', false); sessPet.yawn();
+  sessPet.say(t('pet.yawn'), false); sessPet.yawn();
   setTimeout(() => openEnd(true), 2600);
 }
 function openEnd(fresh) {
   const a = S.active; show('scr-end'); endPet.refresh();
   const par = S.settings.parents[a.parentIdx] || S.settings.parents[0];
-  const m = MISSIONS[a.mission % MISSIONS.length];
-  $('#mission-ico').textContent = m.ico; $('#mission-text').textContent = m.t(N());
-  $('#hand-parent').textContent = par.emoji; $('#handover-text').textContent = `Отдай телефон ${par.dat}`;
+  const m = mission(a.mission);
+  $('#mission-ico').textContent = m.ico; $('#mission-text').textContent = m.text;
+  $('#hand-parent').textContent = par.emoji; $('#handover-text').textContent = t('end.handover', { to: par.dat });
   $('#mission-card').classList.add('hidden'); $('#handover').classList.add('hidden');
   endPet.setState('idle');
   const go = () => {
     endPet.setState('sleep'); SFX.soft();
     setTimeout(() => {
       $('#mission-card').classList.remove('hidden');
-      speak(`Спокойной ночи! Отдай телефон ${par.dat}. А потом: ${m.t(N())}.`);
+      speak(t('end.night', { to: par.dat, mission: m.text }));
       setTimeout(() => $('#handover').classList.remove('hidden'), 1800);
     }, 1200);
   };
@@ -424,7 +436,7 @@ function confirmHandover() {
   const a = S.active; if (!a) return; releaseWake();
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   const now = Date.now(), delay = Math.round((now - a.endedAt) / 1000), onTime = delay <= S.settings.graceSec;
-  const rec = { id: a.id, date: todayKey(new Date(a.start)), start: new Date(a.start).toISOString(), minutes: a.minutes, endedAt: new Date(a.endedAt).toISOString(), handedAt: new Date(now).toISOString(), delaySec: delay, onTime, star: onTime, mission: MISSIONS[a.mission % MISSIONS.length].t(N()), missionDone: null, tantrum: null, notes: '', phase: S.settings.mode, speed: a.speed || 1 };
+  const rec = { id: a.id, date: todayKey(new Date(a.start)), start: new Date(a.start).toISOString(), minutes: a.minutes, endedAt: new Date(a.endedAt).toISOString(), handedAt: new Date(now).toISOString(), delaySec: delay, onTime, star: onTime, mission: mission(a.mission).text, missionId: a.mission % MISSION_COUNT, missionDone: null, tantrum: null, notes: '', phase: S.settings.mode, speed: a.speed || 1 };
   S.sessions.push(rec); if (onTime) { S.stars++; S.starsEarned++; }
   S.active = null; save();
   openResult(rec);
@@ -436,16 +448,16 @@ function openResult(rec) {
   star.className = 'big-star';
   if (rec.star) {
     void star.offsetWidth; star.classList.add('fly'); SFX.chime(); confetti();
-    $('#result-title').textContent = 'Ура! Звёздочка! ⭐';
+    $('#result-title').textContent = t('result.star');
     const next = S.rewards.filter(r => r.cost > S.stars).sort((a, b) => a.cost - b.cost)[0];
     const can = S.rewards.filter(r => r.cost <= S.stars).sort((a, b) => b.cost - a.cost)[0];
-    $('#result-sub').textContent = can ? `Звёзд: ${S.stars}. Уже хватает на «${can.title}» ${can.icon}` : next ? `Звёзд: ${S.stars}. Ещё ${next.cost - S.stars} до «${next.title}» ${next.icon}` : `Звёзд: ${S.stars}`;
-    speak(`Ура! Ты молодец! ${N()} дарит тебе звёздочку!`);
+    $('#result-sub').textContent = can ? t('result.canGet', { stars: S.stars, title: rTitle(can), icon: can.icon }) : next ? t('result.toNext', { stars: S.stars, left: next.cost - S.stars, title: rTitle(next), icon: next.icon }) : t('result.stars', { stars: S.stars });
+    speak(t('result.starVoice', { name: N() }));
   } else {
     star.classList.add('dim'); SFX.soft();
-    $('#result-title').textContent = `${N()} уже крепко спит 💛`;
-    $('#result-sub').textContent = 'Звёздочка будет в следующий раз. Все прошлые звёзды на месте.';
-    speak(`${N()} уже крепко спит. Звёздочка будет в следующий раз.`);
+    $('#result-title').textContent = t('result.late', { name: N() });
+    $('#result-sub').textContent = t('result.lateSub');
+    speak(t('result.lateVoice', { name: N() }));
   }
   scale($('#res-tantrum'), 0, 5, null, v => { resRec.tantrum = v; });
   seg($('#res-ontime'), rec.onTime ? '1' : '0', v => { resRec.onTime = v === '1'; });
@@ -465,7 +477,7 @@ function setActivity(act) {
   if (act === 'feed') FOODS.forEach(f => { const el = document.createElement('div'); el.className = 'food'; el.textContent = f; makeDraggable(el); tray.appendChild(el); });
   if (act === 'hats') {
     const none = document.createElement('button'); none.className = 'hat-pick'; none.textContent = '🚫'; none.onclick = () => { S.pet.hat = null; save(); refreshPets(); SFX.click(); }; tray.appendChild(none);
-    HATS.forEach(h => { const b = document.createElement('button'); b.className = 'hat-pick' + (S.pet.hat === h ? ' sel' : ''); b.textContent = h; b.onclick = () => { S.pet.hat = h; save(); pets.forEach(p => p.setHat(h, p === sessPet)); $$('.hat-pick').forEach(x => x.classList.toggle('sel', x === b)); SFX.hat(); sessPet.play('wiggle'); sessPet.say('Красиво? 😊', 'Мне идёт?'); }; tray.appendChild(b); });
+    HATS.forEach(h => { const b = document.createElement('button'); b.className = 'hat-pick' + (S.pet.hat === h ? ' sel' : ''); b.textContent = h; b.onclick = () => { S.pet.hat = h; save(); pets.forEach(p => p.setHat(h, p === sessPet)); $$('.hat-pick').forEach(x => x.classList.toggle('sel', x === b)); SFX.hat(); sessPet.play('wiggle'); sessPet.say(t('pet.hat'), t('pet.hatVoice')); }; tray.appendChild(b); });
   }
   if (act === 'bubbles') startBubbles();
   if (act === 'ball') startBall();
@@ -484,7 +496,7 @@ function makeDraggable(el) {
     if (!ghost) return; const pr = sessPet.rect();
     const hit = e.clientX > pr.left && e.clientX < pr.right && e.clientY > pr.top && e.clientY < pr.bottom;
     ghost.remove(); ghost = null; el.classList.remove('ghost'); dragging = false;
-    if (hit) { sessPet.play('chomp', 1000); SFX.nom(); sessPet.hearts('😋', 1); sessPet.hearts('❤️', 2); const L = [['Ням-ням! 😋', 'Ням-ням!'], ['Вкусно! Спасибо!', 'Вкусно! Спасибо!'], ['Ммм, ещё! 🥰', 'Ммм!']]; const l = L[Math.random() * L.length | 0]; sessPet.say(l[0], Math.random() < .5 ? l[1] : false, 1800); }
+    if (hit) { sessPet.play('chomp', 1000); SFX.nom(); sessPet.hearts('😋', 1); sessPet.hearts('❤️', 2); const L = tv('pet.eat'); const l = L[Math.random() * L.length | 0]; sessPet.say(l[0], Math.random() < .5 ? l[1] : false, 1800); }
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
@@ -514,7 +526,7 @@ function startBall() {
     if (st.y < 0) { st.y = 0; st.vy = Math.abs(st.vy); }
     const pr = sessPet.rect(), ar = area.getBoundingClientRect(), cx = ar.left + st.x + size / 2, cy = ar.top + st.y + size / 2;
     if (st.vy > 0 && cx > pr.left + pr.width * .2 && cx < pr.right - pr.width * .2 && cy > pr.top + pr.height * .12 && cy < pr.top + pr.height * .4 && Date.now() - lastHit > 500) {
-      lastHit = Date.now(); st.vy = -13; st.vx = (cx - (pr.left + pr.width / 2)) / 8; sessPet.play('boing'); SFX.boing(); if (Math.random() < .4) sessPet.say('Гол! ⚽', false, 1200);
+      lastHit = Date.now(); st.vy = -13; st.vx = (cx - (pr.left + pr.width / 2)) / 8; sessPet.play('boing'); SFX.boing(); if (Math.random() < .4) sessPet.say(t('pet.goal'), false, 1200);
     }
     ball.style.transform = `translate(${st.x}px,${st.y}px) rotate(${st.x * 3}deg)`;
     ballRaf = requestAnimationFrame(step);
@@ -535,24 +547,24 @@ function renderJar() {
     const el = document.createElement('div'); el.className = 'reward';
     let stars = ''; for (let i = 0; i < r.cost; i++) stars += `<span class="${i < S.stars ? '' : 'off'}">⭐</span>`;
     el.innerHTML = `<div class="reward-ico">${r.icon}</div><div class="reward-main"><div class="reward-title"></div><div class="reward-stars">${stars}</div></div>`;
-    $('.reward-title', el).textContent = r.title;
-    if (S.stars >= r.cost) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Получить'; b.onclick = () => gate(`Подарить «${r.title}» за ${r.cost} ⭐?`, () => redeem(r)); el.appendChild(b); }
+    $('.reward-title', el).textContent = rTitle(r);
+    if (S.stars >= r.cost) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = t('jar.get'); b.onclick = () => gate(t('jar.redeemGate', { title: rTitle(r), cost: r.cost }), () => redeem(r)); el.appendChild(b); }
     list.appendChild(el);
   });
   $('#rewards-list').classList.toggle('hidden', editingRewards); $('#rewards-edit').classList.toggle('hidden', !editingRewards);
   if (editingRewards) renderRewardEdit();
 }
 function redeem(r) {
-  if (S.stars < r.cost) return; S.stars -= r.cost; S.redemptions.push({ id: r.id, title: r.title, cost: r.cost, at: new Date().toISOString() }); save();
-  confetti(80); SFX.chime(); speak(`Ура! Награда: ${r.title}!`); toast(`🎁 ${r.title}!`); renderJar();
+  if (S.stars < r.cost) return; S.stars -= r.cost; S.redemptions.push({ id: r.id, title: rTitle(r), cost: r.cost, at: new Date().toISOString() }); save();
+  confetti(80); SFX.chime(); speak(t('jar.redeemVoice', { title: rTitle(r) })); toast(`🎁 ${rTitle(r)}!`); renderJar();
 }
 function renderRewardEdit() {
   const box = $('#rewards-edit-list'); box.innerHTML = '';
   S.rewards.forEach(r => {
     const el = document.createElement('div'); el.className = 'reward-edit';
-    el.innerHTML = `<input class="text-input emoji-input" maxlength="4"><input class="text-input" placeholder="Награда"><input class="text-input cost" type="number" min="1" max="99"><button class="del-btn" aria-label="Удалить">✕</button>`;
-    const [ic, ti, co] = $$('input', el); ic.value = r.icon; ti.value = r.title; co.value = r.cost;
-    ic.oninput = () => { r.icon = ic.value || '🎁'; save(); }; ti.oninput = () => { r.title = ti.value; save(); }; co.oninput = () => { r.cost = Math.max(1, Math.min(99, Number(co.value) || 1)); save(); };
+    el.innerHTML = `<input class="text-input emoji-input" maxlength="4"><input class="text-input"><input class="text-input cost" type="number" min="1" max="99"><button class="del-btn">✕</button>`;
+    const [ic, ti, co] = $$('input', el); ic.value = r.icon; ti.value = rTitle(r); ti.placeholder = t('jar.placeholder'); $('.del-btn', el).setAttribute('aria-label', t('jar.del')); co.value = r.cost;
+    ic.oninput = () => { r.icon = ic.value || '🎁'; save(); }; ti.oninput = () => { r.title = ti.value; delete r.tkey; save(); }; co.oninput = () => { r.cost = Math.max(1, Math.min(99, Number(co.value) || 1)); save(); };
     $('.del-btn', el).onclick = () => { S.rewards = S.rewards.filter(x => x !== r); save(); renderRewardEdit(); };
     box.appendChild(el);
   });
@@ -568,22 +580,22 @@ function renderDiary() {
   scale($('#day-int'), 0, 5, d.maxIntensity, v => { d.maxIntensity = v; save(); });
   scale($('#day-interest'), 1, 5, d.interest, v => { d.interest = v; save(); });
   $('#day-notes').value = d.notes || '';
-  $('#day-phase').textContent = `Этот день записан как: ${d.phase === 'test' ? 'тест с питомцем' : 'базовая неделя'}`;
+  $('#day-phase').textContent = t('diary.phase', { phase: t(d.phase === 'test' ? 'diary.phaseTest' : 'diary.phaseBase') });
   renderStats();
   const list = $('#sessions-list'); list.innerHTML = '';
   const ss = [...S.sessions].reverse();
-  if (!ss.length) list.innerHTML = '<div class="small-text">Сеансов пока не было.</div>';
+  if (!ss.length) list.innerHTML = `<div class="small-text">${t('diary.noSessions')}</div>`;
   ss.slice(0, 30).forEach(s => {
     const el = document.createElement('div'); el.className = 'sess-row';
-    const t = new Date(s.start);
-    el.innerHTML = `<span>${t.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })} ${t.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} · ${s.minutes} мин</span><span>${s.star ? '⭐' : '·'} ${s.delaySec} с</span>`;
-    const sel = document.createElement('select'); sel.innerHTML = '<option value="">истерика?</option>' + [0, 1, 2, 3, 4, 5].map(i => `<option value="${i}">${i}</option>`).join('');
+    const d0 = new Date(s.start);
+    el.innerHTML = `<span>${d0.toLocaleDateString(t('meta.locale'), { day: 'numeric', month: 'short' })} ${d0.toLocaleTimeString(t('meta.locale'), { hour: '2-digit', minute: '2-digit' })} · ${t('common.min', { n: s.minutes })}</span><span>${s.star ? '⭐' : '·'} ${t('common.sec', { n: s.delaySec })}</span>`;
+    const sel = document.createElement('select'); sel.innerHTML = `<option value="">${t('diary.tantrumQ')}</option>` + [0, 1, 2, 3, 4, 5].map(i => `<option value="${i}">${i}</option>`).join('');
     sel.value = s.tantrum == null ? '' : String(s.tantrum); sel.onchange = () => { s.tantrum = sel.value === '' ? null : Number(sel.value); save(); renderStats(); };
     el.appendChild(sel); list.appendChild(el);
   });
 }
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-const f1 = v => v == null ? '—' : (Math.round(v * 10) / 10).toString().replace('.', ',');
+const f1 = v => v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString(t('meta.locale'));
 function computeStats() {
   const days = Object.entries(S.days).map(([k, v]) => Object.assign({ date: k }, v));
   const base = days.filter(d => d.phase === 'baseline'), test = days.filter(d => d.phase === 'test');
@@ -606,36 +618,38 @@ function computeStats() {
 function renderStats() {
   const s = computeStats(), pct = v => v == null ? '—' : Math.round(v * 100) + '%';
   const cells = [
-    [f1(s.baseReq), 'просьб в день · база'], [f1(s.testReq), 'просьб в день · тест'],
-    [f1(s.baseInt), 'сила истерик · база (0–5)'], [f1(s.testInt), 'сила истерик · после сеанса'],
-    [s.sessions, 'сеансов'], [pct(s.calm), 'вернул ≤1 мин и спокойно'],
-    [pct(s.mission), 'задания с игрушкой'], [f1(s.interest), 'интерес к питомцу (1–5)'],
+    [f1(s.baseReq), t('diary.stat.baseReq')], [f1(s.testReq), t('diary.stat.testReq')],
+    [f1(s.baseInt), t('diary.stat.baseInt')], [f1(s.testInt), t('diary.stat.testInt')],
+    [s.sessions, t('diary.stat.sessions')], [pct(s.calm), t('diary.stat.calm')],
+    [pct(s.mission), t('diary.stat.mission')], [f1(s.interest), t('diary.stat.interest')],
   ];
   let html = '<div class="stat-grid">' + cells.map(c => `<div class="stat"><b>${c[0]}</b><span>${c[1]}</span></div>`).join('') + '</div>';
   const v = [];
   if (s.sessions >= 5) {
-    v.push(s.calm >= .7 ? ['ok', `Спокойный возврат в ${pct(s.calm)} сеансов — цель 70% достигнута`] : s.calm < .4 ? ['bad', `Спокойный возврат только в ${pct(s.calm)} сеансов (меньше 40%) — сигнал остановиться`] : ['warn', `Спокойный возврат в ${pct(s.calm)} сеансов — цель 70%`]);
-    if (s.baseInt != null && s.testInt != null) v.push(s.testInt <= s.baseInt * .5 ? ['ok', 'Истерики стали вдвое слабее, чем в базовую неделю'] : s.testInt >= s.baseInt ? ['bad', 'Истерики не слабее, чем в базовую неделю — сигнал остановиться'] : ['warn', 'Истерики слабее, но меньше чем вдвое']);
+    const p = { p: pct(s.calm) };
+    v.push(s.calm >= .7 ? ['ok', t('diary.v.calmOk', p)] : s.calm < .4 ? ['bad', t('diary.v.calmBad', p)] : ['warn', t('diary.v.calmWarn', p)]);
+    if (s.baseInt != null && s.testInt != null) v.push(s.testInt <= s.baseInt * .5 ? ['ok', t('diary.v.intOk')] : s.testInt >= s.baseInt ? ['bad', t('diary.v.intBad')] : ['warn', t('diary.v.intWarn')]);
   }
   if (s.baseReq != null && s.testReq != null && s.testDays >= 3) {
     const ch = s.baseReq ? (s.testReq - s.baseReq) / s.baseReq : 0;
-    v.push(ch > .2 ? ['bad', `Просьб дать телефон на ${Math.round(ch * 100)}% больше, чем в базу — сигнал остановиться`] : ch > .1 ? ['warn', `Просьб на ${Math.round(ch * 100)}% больше, чем в базу`] : ['ok', `Просьб не больше, чем в базу (${ch <= 0 ? '' : '+'}${Math.round(ch * 100)}%)`]);
+    const pc = Math.round(ch * 100);
+    v.push(ch > .2 ? ['bad', t('diary.v.reqBad', { p: pc })] : ch > .1 ? ['warn', t('diary.v.reqWarn', { p: pc })] : ['ok', t('diary.v.reqOk', { p: (pc > 0 ? '+' : '') + pc })]);
   }
   if (v.length) html += '<div class="verdict">' + v.map(x => `<div class="${x[0]}">${x[1]}</div>`).join('') + '</div>';
-  else html += '<p class="small-text" style="margin-top:8px">Выводы появятся после 5 сеансов и 3 дней теста. Цели: спокойный возврат ≥70% сеансов, истерики вдвое слабее базы, просьб не больше базы.</p>';
+  else html += `<p class="small-text" style="margin-top:8px">${t('diary.v.wait')}</p>`;
   $('#stats').innerHTML = html;
 }
 function csv(rows) { return '\ufeff' + rows.map(r => r.map(v => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(';')).join('\n'); }
 function download(name, text, type = 'text/csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 function exportSessions() {
-  const rows = [['дата', 'начало', 'минут', 'конец', 'отдал', 'задержка_сек', 'вовремя', 'звезда', 'истерика_0_5', 'задание', 'задание_выполнено', 'этап', 'заметки']];
+  const rows = [tv('diary.csvS')];
   S.sessions.forEach(s => rows.push([s.date, s.start, s.minutes, s.endedAt, s.handedAt, s.delaySec, s.onTime ? 1 : 0, s.star ? 1 : 0, s.tantrum, s.mission, s.missionDone == null ? '' : s.missionDone ? 1 : 0, s.phase, s.notes]));
-  download(`capybara-sessions-${todayKey()}.csv`, csv(rows));
+  download(`${t('diary.fileS')}-${todayKey()}.csv`, csv(rows));
 }
 function exportDays() {
-  const rows = [['дата', 'этап', 'просьб_телефона', 'истерик', 'макс_сила_0_5', 'интерес_1_5', 'сеансов', 'заметки']];
+  const rows = [tv('diary.csvD')];
   Object.keys(S.days).sort().forEach(k => { const d = S.days[k]; rows.push([k, d.phase, d.requests, d.tantrums, d.maxIntensity, d.interest, S.sessions.filter(s => s.date === k).length, d.notes]); });
-  download(`capybara-days-${todayKey()}.csv`, csv(rows));
+  download(`${t('diary.fileD')}-${todayKey()}.csv`, csv(rows));
 }
 
 /* ================= Настройки ================= */
@@ -652,14 +666,15 @@ const onShow = {
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(),
 };
 function init() {
-  load();
+  load(); applyI18n(); markLang();
+  $$('.lang-pick button').forEach(b => b.onclick = () => { SFX.click(); setLang(b.dataset.lang); });
   homePet = new Pet($('#pet-home-host')); sessPet = new Pet($('#pet-session-host')); endPet = new Pet($('#pet-end-host'));
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
   $('#btn-demo').onclick = useDemo;
   initCrop(); initBg(); initEyes();
   $$('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
   $('#btn-name-next').onclick = () => {
-    const n = $('#pet-name').value.trim(); if (!n) { toast('Придумайте имя'); $('#pet-name').focus(); return; }
+    const n = $('#pet-name').value.trim(); if (!n) { toast(t('name.need')); $('#pet-name').focus(); return; }
     S.pet.name = n; refreshPets();
     if (S.onboarded) { save(); show('scr-home'); return; }
     save(); show('scr-mode');
@@ -670,25 +685,25 @@ function init() {
   $('#pet-home-host').addEventListener('pointerdown', () => { ac(); homeTap(); });
   holdable($('#btn-start'), startSession);
   $('#btn-open-jar').onclick = () => show('scr-jar');
-  $('#btn-open-diary').onclick = () => gate('Дневник родителя', () => show('scr-diary'));
-  $('#btn-open-settings').onclick = () => gate('Настройки', () => show('scr-settings'));
+  $('#btn-open-diary').onclick = () => gate(t('diary.title'), () => show('scr-diary'));
+  $('#btn-open-settings').onclick = () => gate(t('settings.title'), () => show('scr-settings'));
   const bump = (id, k) => { const d = day(); d[k]++; save(); renderHome(); const b = $(id); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); SFX.click(); };
   $('#btn-req-plus').onclick = () => bump('#btn-req-plus', 'requests');
   $('#btn-tan-plus').onclick = () => bump('#btn-tan-plus', 'tantrums');
   $('#btn-req-plus-test').onclick = () => { day().requests++; save(); renderHome(); SFX.click(); };
-  $('#btn-go-test').onclick = () => gate('Перейти к тесту с питомцем?', () => { S.settings.mode = 'test'; { const d = day(); if (!d.requests && !d.tantrums) d.phase = 'test'; } save(); renderHome(); toast('Тест начался! Нажмите «Дать на 10 минут»'); });
+  $('#btn-go-test').onclick = () => gate(t('home.goTestGate'), () => { S.settings.mode = 'test'; { const d = day(); if (!d.requests && !d.tantrums) d.phase = 'test'; } save(); renderHome(); toast(t('home.testStarted')); });
   // сеанс
   $$('.act-btn').forEach(b => b.onclick = () => { if (!S.active || S.active.endedAt) return; SFX.click(); setActivity(b.dataset.act); });
-  $('#pet-session-host').addEventListener('pointerdown', () => { if (!S.active || S.active.endedAt) return; sessPet.play('boing'); SFX.boing(); sessPet.hearts('❤️', 2); if (Math.random() < .5) { const l = TAP_LINES[Math.random() * 3 | 0]; sessPet.say(l[0], l[1], 1800); } });
+  $('#pet-session-host').addEventListener('pointerdown', () => { if (!S.active || S.active.endedAt) return; sessPet.play('boing'); SFX.boing(); sessPet.hearts('❤️', 2); if (Math.random() < .5) { const l = TAP_LINES()[Math.random() * 3 | 0]; sessPet.say(l[0], l[1], 1800); } });
   holdable($('#btn-stop'), () => { if (S.active) { S.active.end = Date.now(); save(); endSession(); } });
   holdable($('#btn-confirm'), confirmHandover);
-  $('#btn-mission-say').onclick = () => { const a = S.active; if (a) speak(MISSIONS[a.mission % MISSIONS.length].t(N())); };
-  $('#pet-end-host').addEventListener('pointerdown', () => { endPet.say('Тсс… я сплю 😴', 'Тсс... я сплю. Отдай телефон взрослому.', 2600); });
+  $('#btn-mission-say').onclick = () => { const a = S.active; if (a) speak(mission(a.mission).text); };
+  $('#pet-end-host').addEventListener('pointerdown', () => { endPet.say(t('pet.sleeping'), t('pet.sleepingVoice'), 2600); });
   $('#btn-res-save').onclick = () => saveResult(false); $('#btn-res-skip').onclick = () => saveResult(true);
   // копилка
-  $('#btn-edit-rewards').onclick = () => { if (editingRewards) { editingRewards = false; renderJar(); return; } gate('Изменить награды', () => { editingRewards = true; renderJar(); }); };
-  $('#btn-add-reward').onclick = () => { S.rewards.push({ id: uid(), icon: '🎁', title: 'Новая награда', cost: 5 }); save(); renderRewardEdit(); };
-  $('#btn-rewards-done').onclick = () => { S.rewards = S.rewards.filter(r => r.title.trim()); save(); editingRewards = false; renderJar(); };
+  $('#btn-edit-rewards').onclick = () => { if (editingRewards) { editingRewards = false; renderJar(); return; } gate(t('jar.edit'), () => { editingRewards = true; renderJar(); }); };
+  $('#btn-add-reward').onclick = () => { S.rewards.push({ id: uid(), icon: '🎁', title: t('jar.newReward'), cost: 5 }); save(); renderRewardEdit(); };
+  $('#btn-rewards-done').onclick = () => { S.rewards = S.rewards.filter(r => r.tkey || r.title.trim()); save(); editingRewards = false; renderJar(); };
   // дневник
   $('#day-date').onchange = e => { diaryDate = e.target.value || todayKey(); renderDiary(); };
   $('#day-notes').oninput = e => { day(diaryDate).notes = e.target.value; save(); };
@@ -697,11 +712,11 @@ function init() {
   $('#set-name').oninput = e => { if (e.target.value.trim()) { S.pet.name = e.target.value.trim(); save(); } };
   $('#set-voice').onchange = e => { S.settings.voice = e.target.checked; save(); };
   $('#set-sound').onchange = e => { S.settings.sound = e.target.checked; save(); };
-  $('#btn-test-voice').onclick = () => { const was = S.settings.voice; S.settings.voice = true; speak(`Привет! Я ${N()}. Скоро мне пора спать.`); S.settings.voice = was; if (!('speechSynthesis' in window)) toast('Этот браузер не умеет говорить'); };
-  [0, 1].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || (i ? 'папе' : 'маме'); save(); }; });
+  $('#btn-test-voice').onclick = () => { const was = S.settings.voice; S.settings.voice = true; speak(t('pet.testVoice', { name: N() })); S.settings.voice = was; if (!('speechSynthesis' in window)) toast(t('settings.noVoice')); };
+  [0, 1].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || tv('parents')[i]; save(); }; });
   $('#btn-new-photo').onclick = () => show('scr-welcome');
   $('#btn-export-json').onclick = () => download(`capybara-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
-  $('#btn-reset').onclick = () => { if (confirm('Удалить питомца, звёзды, дневник и все настройки?')) { localStorage.removeItem(KEY); location.reload(); } };
+  $('#btn-reset').onclick = () => { if (confirm(t('settings.resetConfirm'))) { localStorage.removeItem(KEY); location.reload(); } };
   // замок
   holdable($('#gate-hold'), () => { $('#gate').classList.add('hidden'); const cb = gateCb; gateCb = null; cb && cb(); });
   $('#gate-cancel').onclick = () => { $('#gate').classList.add('hidden'); gateCb = null; };
