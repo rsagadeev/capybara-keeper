@@ -1,0 +1,41 @@
+const { chromium } = require('playwright-core');
+const OUT = '/workspace/capybara-pet/screenshots-review/';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const svg = require('fs').readFileSync('/workspace/capybara-pet/capybara.svg', 'utf8');
+  const mk = await b.newPage({ viewport: { width: 900, height: 1200 } });
+  await mk.setContent(`<body style="margin:0;background:#CFE3EE;width:900px;height:1200px"><div style="position:absolute;left:260px;top:420px;width:460px;height:460px">${svg.replace('width="512" height="512"','width="100%" height="100%"')}</div></body>`);
+  await mk.screenshot({ path: '/tmp/toy-photo.jpg', type: 'jpeg', quality: 90 });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://localhost:8765/index.html?nofs=1'); await sleep(500);
+  await p.setInputFiles('#file-gallery', '/tmp/toy-photo.jpg'); await sleep(800);
+  console.log('crop visible', await p.locator('#scr-crop').isVisible());
+  // зум и сдвиг
+  await p.locator('#crop-zoom').fill('1.6'); await p.dispatchEvent('#crop-zoom', 'input');
+  const st = await p.locator('#crop-stage').boundingBox();
+  await p.mouse.move(st.x + st.width/2, st.y + st.height/2); await p.mouse.down(); await p.mouse.move(st.x + st.width/2 - 20, st.y + st.height/2 - 40, { steps: 8 }); await p.mouse.up();
+  await p.screenshot({ path: OUT + '15-onboarding-crop.png' });
+  await p.click('#btn-crop-next'); await sleep(400);
+  await p.click('#btn-bg-auto'); await sleep(500);
+  await p.screenshot({ path: OUT + '16-onboarding-bg-removed.png' });
+  const alpha = await p.evaluate(() => { const d = document.querySelector('#bg-canvas').getContext('2d').getImageData(0,0,512,512).data; let t=0; for (let i=3;i<d.length;i+=4) if (d[i]===0) t++; return t/(512*512); });
+  console.log('transparent share', alpha.toFixed(2));
+  await p.click('#btn-bg-next'); await sleep(500);
+  const es = await p.locator('#eyes-stage').boundingBox();
+  // глаза ищем по картинке: просто кликаем примерно
+  const eyes = await p.evaluate(() => { const im = document.querySelector('#eyes-img'); const c = document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d'); g.drawImage(im,0,0); const d=g.getImageData(0,0,512,512).data; const pts=[]; for(let y=0;y<300;y++)for(let x=0;x<512;x++){const i=(y*512+x)*4; if(d[i+3]>200&&d[i]<60&&d[i+1]<40&&d[i+2]<30) pts.push([x,y]);} const L=pts.filter(p=>p[0]<256), R=pts.filter(p=>p[0]>=256); const m=a=>[a.reduce((s,p)=>s+p[0],0)/a.length/512, a.reduce((s,p)=>s+p[1],0)/a.length/512]; return [m(L),m(R)]; });
+  console.log('eyes guess', JSON.stringify(eyes));
+  for (const [x, y] of eyes) { await p.mouse.click(es.x + x * es.width, es.y + y * es.height); await sleep(200); }
+  await p.screenshot({ path: OUT + '17-onboarding-eyes.png' });
+  await p.click('#btn-eyes-next'); await sleep(400);
+  await p.click('#name-chips .chip:nth-child(1)'); await sleep(700);
+  await p.screenshot({ path: OUT + '18-onboarding-name.png' });
+  await p.click('#btn-name-next'); await sleep(300); await p.click('#btn-mode-test'); await sleep(500);
+  await p.evaluate(() => homePet.stage.classList.remove('sleep'));
+  await p.click('#pet-home-host'); await sleep(900);
+  await p.screenshot({ path: OUT + '19-home-from-photo.png' });
+  console.log('ERRORS', errs.join('\n') || 'none');
+  await b.close();
+})();

@@ -1,0 +1,16 @@
+{
+  "name": "Капибара-хранитель",
+  "short_name": "Капибара",
+  "description": "Любимая игрушка оживает в телефоне и мягко заканчивает время игры",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF6E9",
+  "theme_color": "#FFE9CF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
