@@ -1,7 +1,7 @@
 // Офлайн-кэш / offline cache. Меняйте VERSION при каждом релизе — старые кэши удалятся.
-const VERSION = 'v0.2.0';
+const VERSION = 'v0.2.1';
 const CACHE = 'capybara-' + VERSION;
-const FILES = ['./', './index.html', './styles.css', './i18n.js', './locales/ru.js', './locales/en.js', './app.js', './capybara.svg', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const FILES = ['./', './index.html', './styles.css', './i18n.js', './locales/ru.js', './locales/en.js', './app.js', './capybara.svg', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('capybara-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

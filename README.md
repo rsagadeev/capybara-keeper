@@ -88,7 +88,7 @@ PWA с камерой, голосом и офлайном работает то�
 ## Файлы
 
 - `index.html`, `styles.css`, `app.js` — приложение; `capybara.svg` — нарисованная капибара для демо.
-- `manifest.webmanifest`, `sw.js`, `icons/` — установка на экран и офлайн.
+- `manifest.json`, `sw.js`, `icons/` — установка на экран и офлайн.
 - `tests/` — сценарии проверки в браузере (Playwright), `screenshots-review/` — снимки экранов 390×844.
 
 ## Проверка
