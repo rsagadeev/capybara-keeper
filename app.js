@@ -129,7 +129,7 @@ function seg(el, value, onPick) {
   });
 }
 function confetti(n = 60) {
-  const layer = $('#fx-layer'); const cols = ['#FFB070', '#FFD34D', '#7CD67E', '#8FD3FF', '#FF8FB1', '#B79CFF'];
+  const layer = $('#fx-layer'); const cols = ['#F2B84B', '#9CC5E6', '#9FD3B7', '#F2A0AE', '#C9B8EE', '#3E4958'];
   for (let i = 0; i < n; i++) {
     const c = document.createElement('div'); c.className = 'confetti';
     c.style.left = Math.random() * 100 + '%'; c.style.background = cols[i % cols.length];
@@ -162,10 +162,10 @@ class Pet {
     this.setHat(p.hat, false);
   }
   setHat(h, anim = true) {
-    const p = S.pet; this.hatEl.textContent = h || '';
+    const p = S.pet; this.hatEl.innerHTML = HAT[h] || ''; this.hatEl.style.display = HAT[h] ? '' : 'none';
     if (!p) return;
-    const w = p.eyes ? Math.abs(p.eyes[1].x - p.eyes[0].x) : .3;
-    Object.assign(this.hatEl.style, { left: (p.hatX ?? .5) * 100 + '%', top: (p.headTop ?? .18) * 100 + 4 + '%', fontSize: `calc(${Math.max(.2, Math.min(.36, w * 1.3)) * 100}cqw)` });
+    const w = p.eyes ? Math.abs(p.eyes[1].x - p.eyes[0].x) : .26;
+    Object.assign(this.hatEl.style, { left: (p.hatX ?? .5) * 100 + '%', top: ((p.headTop ?? .15) + .085) * 100 + '%', width: Math.max(.22, Math.min(.42, w * 1.7)) * 100 + '%' });
     if (anim && h) { this.hatEl.classList.remove('pop'); void this.hatEl.offsetWidth; this.hatEl.classList.add('pop'); }
   }
   setState(s) {
@@ -185,7 +185,7 @@ class Pet {
   }
   hearts(sym = '❤️', n = 3) {
     for (let i = 0; i < n; i++) {
-      const h = document.createElement('div'); h.className = 'heart'; h.textContent = sym;
+      const h = document.createElement('div'); h.className = 'heart'; h.innerHTML = sym === '😋' ? '' : `<span style="color:#F2A0AE;display:block;width:26px;height:26px">${ICON.heart.replace('fill="none"', 'fill="currentColor"')}</span>`;
       h.style.left = 30 + Math.random() * 40 + '%'; h.style.top = 20 + Math.random() * 20 + '%'; h.style.animationDelay = i * .15 + 's';
       this.stage.appendChild(h); setTimeout(() => h.remove(), 1600);
     }
@@ -281,7 +281,7 @@ function finishImage() {
   let x0 = 512, y0 = 512, x1 = -1, y1 = -1;
   for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (d[(y * 512 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) { toast(t('bg.allErased')); return; }
-  const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(440 / w, 460 / h);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(440 / w, 400 / h);
   const out = document.createElement('canvas'); out.width = out.height = 512; const o = out.getContext('2d');
   const dw = w * k, dh = h * k, dx = (512 - dw) / 2, dy = 506 - dh;
   o.imageSmoothingQuality = 'high'; o.drawImage(c, x0, y0, w, h, dx, dy, dw, dh);
@@ -326,10 +326,21 @@ function useDemo() {
   const im = new Image();
   im.onload = () => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, 0, 0, 512, 512);
-    draftPet = { img: cv.toDataURL('image/png'), headTop: 104 / 512, eyes: [{ x: 200 / 512, y: 186 / 512 }, { x: 312 / 512, y: 186 / 512 }], eyeR: 15 / 512, hatX: .5, lidColor: ['#B5844F', '#B5844F'] };
+    draftPet = { img: cv.toDataURL('image/png'), headTop: .1484, eyes: [{ x: .3683, y: .3099 }, { x: .5861, y: .3099 }], eyeR: .026, hatX: .4772, lidColor: ['#A0703F', '#A0703F'] };
     openName();
   };
-  im.src = 'capybara.svg';
+  im.src = 'capybara-plush.png';
+}
+
+/* ================= Индикаторы: пунктиры и кольца ================= */
+function buildDashes(el, n) { if (el.children.length !== n) el.innerHTML = '<i></i>'.repeat(n); }
+function setDashes(el, filled) { $$('i', el).forEach((d, i) => d.classList.toggle('on', i < filled)); }
+const CARE_GOAL = { feed: 3, bubbles: 6, ball: 4 };
+function careState() { if (!S.care || S.care.date !== todayKey()) S.care = { date: todayKey(), feed: 0, bubbles: 0, ball: 0 }; return S.care; }
+function care(kind) { const c = careState(); c[kind]++; save(); updateRings(); }
+function updateRings() {
+  const c = careState();
+  $$('.ring-btn[data-act]').forEach(b => { const k = b.dataset.act; if (CARE_GOAL[k]) b.style.setProperty('--p', Math.min(1, c[k] / CARE_GOAL[k])); });
 }
 
 /* ================= Главный экран ================= */
@@ -338,6 +349,10 @@ const TAP_LINES = () => tv('pet.tap');
 function renderHome() {
   const st = S.settings;
   $('#home-stars').textContent = S.stars; $('#home-name').textContent = N();
+  // пунктиры: сколько звёзд до ближайшей награды
+  const nxt = [...S.rewards].sort((a, b) => a.cost - b.cost).find(r => r.cost > S.stars) || [...S.rewards].sort((a, b) => b.cost - a.cost)[0];
+  const segs = Math.max(3, Math.min(10, nxt ? nxt.cost : 5)); buildDashes($('#home-dashes'), segs); setDashes($('#home-dashes'), Math.min(S.stars, segs));
+  $('#home-rings').classList.toggle('hidden', st.mode !== 'test'); updateRings();
   $('#panel-test').classList.toggle('hidden', st.mode !== 'test');
   $('#panel-baseline').classList.toggle('hidden', st.mode !== 'baseline');
   const dc = $('#dur-chips'); dc.innerHTML = '';
@@ -350,7 +365,7 @@ function renderHome() {
   const n = Math.floor((new Date(todayKey()) - new Date(st.baselineStart)) / 864e5) + 1;
   $('#baseline-day').textContent = t('home.baselineDay', { n: Math.max(1, n) });
   scale($('#home-int-scale'), 0, 5, d.maxIntensity, v => { day().maxIntensity = v; save(); });
-  homePet.setState('sleep');
+  if (!homePet._awake) { if (Date.now() - (homePet._hey || 0) > 20000) { homePet._hey = Date.now(); homePet._awake = true; homePet.setState('idle'); setTimeout(() => homePet.say(t('home.hey'), false, 3800), 350); clearTimeout(homePet._wt); homePet._wt = setTimeout(() => { homePet._awake = false; homePet.setState('sleep'); }, 7000); } else homePet.setState('sleep'); }
 }
 function homeTap() {
   if (homePet._awake) { homePet.play('boing'); SFX.boing(); const L = TAP_LINES(), l = L[Math.random() * L.length | 0]; homePet.say(l[0], l[1]); homePet.hearts(); return; }
@@ -361,11 +376,12 @@ function homeTap() {
 
 /* ================= Сеанс ================= */
 let sessPet, endPet, tickT = null, curAct = 'feed', dragging = false, wakeLock = null, bubbleT = null, ballRaf = 0;
-const FOODS = ['🥕', '🍎', '🍉', '🥬', '🍌'];
-const HATS = ['🎩', '👑', '🎀', '🧢', '🌸', '🎓'];
+const FOODS = FOOD_IDS, HATS = HAT_IDS;
+const BALL_SVG = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#fff" stroke="#D5DCE3" stroke-width="2"/><path d="M32 21l9 6.500-3.400 10.500H26.400L23 27.500z" fill="#566272"/><path d="M32 21V6M41 27.500l14-4.600M37.600 38l8.600 11.800M26.400 38l-8.600 11.800M23 27.500L9 22.900" stroke="#566272" stroke-width="2.500" fill="none" stroke-linecap="round"/></svg>';
 const MISSION_COUNT = 6;
 const mission = i => { const m = tv('missions')[i % MISSION_COUNT]; return { ico: m.ico, text: fmt(m.t, { name: N() }) }; };
-function startSession() {
+function startSession(act) {
+  if (typeof act === 'string') curAct = act;
   const st = S.settings, now = Date.now(), dur = st.minutes * 60000 / SPEED;
   S.active = { id: uid(), start: now, end: now + dur, minutes: st.minutes, parentIdx: st.parentIdx, w2: false, w1: false, endedAt: null, mission: Math.random() * MISSION_COUNT | 0, speed: SPEED };
   save(); ac();
@@ -384,7 +400,7 @@ function openSession(fresh) {
 }
 function mix(a, b, t) { const pa = a.match(/\w\w/g).map(h => parseInt(h, 16)), pb = b.match(/\w\w/g).map(h => parseInt(h, 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
 function skyAt(p) {
-  const K = [[0, ['8FD3FF', 'CFEFFF', 'E9F8D8']], [.6, ['9FD0F5', 'FFE4B5', 'FFEFD0']], [.85, ['FF9E7A', 'FFC48A', 'FFE0B0']], [1, ['4A4A8F', 'B07AA8', 'F0A27A']]];
+  const K = [[0, ['DDEFFB', 'F0F8FD', 'FFFFFF']], [.6, ['E3EEF8', 'FBF1E6', 'FFFFFF']], [.85, ['F3E3D8', 'F8E6E6', 'FFFFFF']], [1, ['C9D0E6', 'DDDDEE', 'F4F2F8']]];
   let i = 0; while (i < K.length - 2 && p > K[i + 1][0]) i++;
   const t = Math.min(1, Math.max(0, (p - K[i][0]) / (K[i + 1][0] - K[i][0])));
   const c = K[i][1].map((h, j) => mix(h, K[i + 1][1][j], t));
@@ -395,9 +411,8 @@ function tick() {
   const now = Date.now(), total = a.end - a.start, left = a.end - now, p = Math.min(1, Math.max(0, (now - a.start) / total));
   const leftVirtual = left * (a.speed || 1);
   $('#sky').style.background = skyAt(p);
-  const sun = $('#sun'); sun.style.left = (72 - p * 50) + '%'; sun.style.top = (10 + Math.sin(p * Math.PI / 2) * 52) + '%';
-  $('#energy-fill').style.width = Math.max(4, (1 - p) * 100) + '%';
-  $('#energy-fill').style.background = p < .6 ? 'linear-gradient(90deg,#7CD67E,#B7EB6A)' : p < .85 ? 'linear-gradient(90deg,#FFC657,#FFE27A)' : 'linear-gradient(90deg,#FF9A6B,#FFB98A)';
+  const sun = $('#sun'); sun.style.top = (18 + p * 22) + '%';
+  buildDashes($('#energy'), 8); setDashes($('#energy'), Math.ceil((1 - p) * 8 - 1e-6));
   if (a.minutes > 2 && !a.w2 && leftVirtual <= 120000) { a.w2 = true; save(); sessPet.setState('tired'); sessPet.yawn(); sessPet.say(t('pet.tired2'), t('pet.tired2Voice')); }
   if (!a.w1 && leftVirtual <= 60000) { a.w1 = true; save(); $('#scr-session').classList.add('winding'); sessPet.setState('tired'); sessPet.say(t('pet.tired1'), t('pet.tired1Voice')); }
   if (left <= 0) {
@@ -474,10 +489,10 @@ function saveResult(skip) {
 function setActivity(act) {
   curAct = act; $$('.act-btn').forEach(b => b.classList.toggle('active', b.dataset.act === act));
   stopBubbles(); stopBall(); const tray = $('#tray'); tray.innerHTML = '';
-  if (act === 'feed') FOODS.forEach(f => { const el = document.createElement('div'); el.className = 'food'; el.textContent = f; makeDraggable(el); tray.appendChild(el); });
+  if (act === 'feed') FOODS.forEach(f => { const el = document.createElement('div'); el.className = 'food'; el.innerHTML = FOOD[f]; makeDraggable(el); tray.appendChild(el); });
   if (act === 'hats') {
-    const none = document.createElement('button'); none.className = 'hat-pick'; none.textContent = '🚫'; none.onclick = () => { S.pet.hat = null; save(); refreshPets(); SFX.click(); }; tray.appendChild(none);
-    HATS.forEach(h => { const b = document.createElement('button'); b.className = 'hat-pick' + (S.pet.hat === h ? ' sel' : ''); b.textContent = h; b.onclick = () => { S.pet.hat = h; save(); pets.forEach(p => p.setHat(h, p === sessPet)); $$('.hat-pick').forEach(x => x.classList.toggle('sel', x === b)); SFX.hat(); sessPet.play('wiggle'); sessPet.say(t('pet.hat'), t('pet.hatVoice')); }; tray.appendChild(b); });
+    const none = document.createElement('button'); none.className = 'hat-pick none'; none.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; none.onclick = () => { S.pet.hat = null; save(); refreshPets(); SFX.click(); }; tray.appendChild(none);
+    HATS.forEach(h => { const b = document.createElement('button'); b.className = 'hat-pick' + (S.pet.hat === h ? ' sel' : ''); b.innerHTML = HAT[h]; b.onclick = () => { S.pet.hat = h; save(); pets.forEach(p => p.setHat(h, p === sessPet)); $$('.hat-pick').forEach(x => x.classList.toggle('sel', x === b)); SFX.hat(); sessPet.play('wiggle'); sessPet.say(t('pet.hat'), t('pet.hatVoice')); }; tray.appendChild(b); });
   }
   if (act === 'bubbles') startBubbles();
   if (act === 'ball') startBall();
@@ -496,7 +511,7 @@ function makeDraggable(el) {
     if (!ghost) return; const pr = sessPet.rect();
     const hit = e.clientX > pr.left && e.clientX < pr.right && e.clientY > pr.top && e.clientY < pr.bottom;
     ghost.remove(); ghost = null; el.classList.remove('ghost'); dragging = false;
-    if (hit) { sessPet.play('chomp', 1000); SFX.nom(); sessPet.hearts('😋', 1); sessPet.hearts('❤️', 2); const L = tv('pet.eat'); const l = L[Math.random() * L.length | 0]; sessPet.say(l[0], Math.random() < .5 ? l[1] : false, 1800); }
+    if (hit) { care('feed'); sessPet.play('chomp', 1000); SFX.nom(); sessPet.hearts('❤️', 3); const L = tv('pet.eat'); const l = L[Math.random() * L.length | 0]; sessPet.say(l[0], Math.random() < .5 ? l[1] : false, 1800); }
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
@@ -506,7 +521,7 @@ function startBubbles() {
     const a = S.active; if (!a || a.endedAt) return;
     const b = document.createElement('div'); b.className = 'soap'; const s = 50 + Math.random() * 50;
     Object.assign(b.style, { width: s + 'px', height: s + 'px', left: 5 + Math.random() * 80 + '%', animationDuration: 6 + Math.random() * 3 + 's' });
-    b.addEventListener('pointerdown', () => { if (b.classList.contains('popped')) return; b.classList.add('popped'); SFX.pop(); if (Math.random() < .35) { sessPet.play('boing'); SFX.giggle(); } setTimeout(() => b.remove(), 260); });
+    b.addEventListener('pointerdown', () => { if (b.classList.contains('popped')) return; b.classList.add('popped'); care('bubbles'); SFX.pop(); if (Math.random() < .35) { sessPet.play('boing'); SFX.giggle(); } setTimeout(() => b.remove(), 260); });
     b.addEventListener('animationend', () => { if (!b.classList.contains('popped')) b.remove(); });
     layer.appendChild(b);
     const winding = a.w1; bubbleT = setTimeout(spawn, winding ? 2200 : 900); // в последнюю минуту пузырей меньше
@@ -515,7 +530,7 @@ function startBubbles() {
 }
 function stopBubbles() { clearTimeout(bubbleT); $('#bubble-layer').innerHTML = ''; }
 function startBall() {
-  const ball = $('#ball'), area = $('#play-area'); ball.classList.remove('hidden');
+  const ball = $('#ball'), area = $('#play-area'); ball.classList.remove('hidden'); ball.innerHTML = BALL_SVG;
   const W = area.clientWidth, H = area.clientHeight, size = 64;
   const st = { x: W * .15, y: H * .2, vx: 2.5, vy: 0 }; let lastHit = 0;
   ball.onpointerdown = e => { e.preventDefault(); ac(); if (!S.active || S.active.endedAt) return; st.vy = -14 - Math.random() * 4; st.vx = (Math.random() - .5) * 12; SFX.boing(); };
@@ -526,7 +541,7 @@ function startBall() {
     if (st.y < 0) { st.y = 0; st.vy = Math.abs(st.vy); }
     const pr = sessPet.rect(), ar = area.getBoundingClientRect(), cx = ar.left + st.x + size / 2, cy = ar.top + st.y + size / 2;
     if (st.vy > 0 && cx > pr.left + pr.width * .2 && cx < pr.right - pr.width * .2 && cy > pr.top + pr.height * .12 && cy < pr.top + pr.height * .4 && Date.now() - lastHit > 500) {
-      lastHit = Date.now(); st.vy = -13; st.vx = (cx - (pr.left + pr.width / 2)) / 8; sessPet.play('boing'); SFX.boing(); if (Math.random() < .4) sessPet.say(t('pet.goal'), false, 1200);
+      lastHit = Date.now(); st.vy = -13; st.vx = (cx - (pr.left + pr.width / 2)) / 8; care('ball'); sessPet.play('boing'); SFX.boing(); if (Math.random() < .4) sessPet.say(t('pet.goal'), false, 1200);
     }
     ball.style.transform = `translate(${st.x}px,${st.y}px) rotate(${st.x * 3}deg)`;
     ballRaf = requestAnimationFrame(step);
@@ -541,11 +556,11 @@ function renderJar() {
   $('#jar-count').textContent = S.stars;
   const js = $('#jar-stars'); js.innerHTML = '';
   const n = Math.min(S.stars, 40);
-  for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.textContent = '⭐'; const row = Math.floor(i / 5), col = i % 5; s.style.left = (col * 19 + (row % 2) * 9) + '%'; s.style.bottom = row * 24 + 'px'; s.style.animationDelay = i * .04 + 's'; s.style.transform = `rotate(${(i * 37) % 40 - 20}deg)`; js.appendChild(s); }
+  for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.innerHTML = ICON.star; const row = Math.floor(i / 5), col = i % 5; s.style.left = (col * 19 + (row % 2) * 9) + '%'; s.style.bottom = row * 24 + 'px'; s.style.animationDelay = i * .04 + 's'; s.style.transform = `rotate(${(i * 37) % 40 - 20}deg)`; js.appendChild(s); }
   const list = $('#rewards-list'); list.innerHTML = '';
   [...S.rewards].sort((a, b) => a.cost - b.cost).forEach(r => {
     const el = document.createElement('div'); el.className = 'reward';
-    let stars = ''; for (let i = 0; i < r.cost; i++) stars += `<span class="${i < S.stars ? '' : 'off'}">⭐</span>`;
+    let stars = ''; for (let i = 0; i < r.cost; i++) stars += `<i class="ic ${i < S.stars ? '' : 'off'}">${ICON.star}</i>`;
     el.innerHTML = `<div class="reward-ico">${r.icon}</div><div class="reward-main"><div class="reward-title"></div><div class="reward-stars">${stars}</div></div>`;
     $('.reward-title', el).textContent = rTitle(r);
     if (S.stars >= r.cost) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = t('jar.get'); b.onclick = () => gate(t('jar.redeemGate', { title: rTitle(r), cost: r.cost }), () => redeem(r)); el.appendChild(b); }
@@ -588,7 +603,7 @@ function renderDiary() {
   ss.slice(0, 30).forEach(s => {
     const el = document.createElement('div'); el.className = 'sess-row';
     const d0 = new Date(s.start);
-    el.innerHTML = `<span>${d0.toLocaleDateString(t('meta.locale'), { day: 'numeric', month: 'short' })} ${d0.toLocaleTimeString(t('meta.locale'), { hour: '2-digit', minute: '2-digit' })} · ${t('common.min', { n: s.minutes })}</span><span>${s.star ? '⭐' : '·'} ${t('common.sec', { n: s.delaySec })}</span>`;
+    el.innerHTML = `<span>${d0.toLocaleDateString(t('meta.locale'), { day: 'numeric', month: 'short' })} ${d0.toLocaleTimeString(t('meta.locale'), { hour: '2-digit', minute: '2-digit' })} · ${t('common.min', { n: s.minutes })}</span><span>${s.star ? '★' : '·'} ${t('common.sec', { n: s.delaySec })}</span>`;
     const sel = document.createElement('select'); sel.innerHTML = `<option value="">${t('diary.tantrumQ')}</option>` + [0, 1, 2, 3, 4, 5].map(i => `<option value="${i}">${i}</option>`).join('');
     sel.value = s.tantrum == null ? '' : String(s.tantrum); sel.onchange = () => { s.tantrum = sel.value === '' ? null : Number(sel.value); save(); renderStats(); };
     el.appendChild(sel); list.appendChild(el);
@@ -666,7 +681,7 @@ const onShow = {
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(),
 };
 function init() {
-  load(); applyI18n(); markLang();
+  load(); applyI18n(); applyIcons(); markLang();
   $$('.lang-pick button').forEach(b => b.onclick = () => { SFX.click(); setLang(b.dataset.lang); });
   homePet = new Pet($('#pet-home-host')); sessPet = new Pet($('#pet-session-host')); endPet = new Pet($('#pet-end-host'));
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
@@ -685,6 +700,7 @@ function init() {
   $('#pet-home-host').addEventListener('pointerdown', () => { ac(); homeTap(); });
   holdable($('#btn-start'), startSession);
   $('#btn-open-jar').onclick = () => show('scr-jar');
+  $$('#home-rings .ring-btn').forEach(b => b.onclick = () => { SFX.click(); gate(t('home.give', { n: S.settings.minutes }), () => startSession(b.dataset.act)); });
   $('#btn-open-diary').onclick = () => gate(t('diary.title'), () => show('scr-diary'));
   $('#btn-open-settings').onclick = () => gate(t('settings.title'), () => show('scr-settings'));
   const bump = (id, k) => { const d = day(); d[k]++; save(); renderHome(); const b = $(id); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); SFX.click(); };
