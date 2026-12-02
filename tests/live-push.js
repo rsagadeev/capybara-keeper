@@ -20,6 +20,10 @@ const get = async u => (await fetch(BASE + u)).json();
   check(trb.ok && trb.status === 201, 'пробный пуш: FCM ответил ' + trb.status + (trb.retried ? ' (после переподписки)' : ''));
   check((await get('/api/session?deviceId=' + st.id)).subscribed, 'подписка сохранена на сервере (Key Value)');
   await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active');
+  if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(200); }
+  { const g = await p.locator('#btn-open-parent').boundingBox(); await p.mouse.move(g.x + 20, g.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up(); }
+  await p.waitForSelector('#scr-parent.active');
+  await p.click('#btn-p-settings'); await p.waitForSelector('#scr-settings.active');
   await p.click('#btn-test-session'); const gb = await p.locator('#gate-hold').boundingBox(); await p.mouse.move(gb.x + 20, gb.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up();
   await p.waitForSelector('#scr-play.active');
   await p.waitForFunction(() => S.active && S.active.server === 'push', null, { timeout: 20000 });
@@ -29,6 +33,10 @@ const get = async u => (await fetch(BASE + u)).json();
   await p.evaluate(() => cancelSession()); await sleep(500);
   // отмена: новая сессия, сразу отменяем — пушей быть не должно
   await p.goto(BASE + '/?speed=1&hold=300'); await p.waitForSelector('#scr-home.active');
+  if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(200); }
+  { const g = await p.locator('#btn-open-parent').boundingBox(); await p.mouse.move(g.x + 20, g.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up(); }
+  await p.waitForSelector('#scr-parent.active');
+  await p.click('#btn-p-settings'); await p.waitForSelector('#scr-settings.active');
   await p.click('#btn-test-session'); const gb2 = await p.locator('#gate-hold').boundingBox(); await p.mouse.move(gb2.x + 20, gb2.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up();
   await p.waitForFunction(() => S.active && S.active.server === 'push', null, { timeout: 20000 });
   const h1 = await get('/healthz'); check(h1.pending >= 1, 'pending на сервере: ' + h1.pending + ' (keep-alive активен)');

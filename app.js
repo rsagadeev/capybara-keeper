@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.5.1';
+const APP_VER = window.APP_VERSION || 'v0.6.0';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -57,7 +57,7 @@ function defaults() {
     push: { ok: false }, vapid: null,
     stars: 0, starsEarned: 0,
     rewards: defaultRewards(),
-    redemptions: [], sessions: [], days: {}, active: null, mstats: {}, lastGame: null, seenHow: false,
+    redemptions: [], sessions: [], days: {}, active: null, mstats: {}, lastGame: null, seenHow: false, seenPushPrompt: false,
   };
 }
 function defaultRewards() {
@@ -92,6 +92,7 @@ function load() {
   if (!S.push) S.push = { ok: false };
   if (!S.mstats) S.mstats = {};
   if (!S.seenHow) S.seenHow = false;
+  if (!S.seenPushPrompt) S.seenPushPrompt = false;
   save();
 }
 function defaultParents(lang) { const p = tv('parents', lang); return [{ emoji: '👩', dat: p[0] }, { emoji: '👨', dat: p[1] }]; }
@@ -702,12 +703,6 @@ function openPhoto(from) {
 function renderPhotoEntry() {
   const photo = isPhotoPet();
   const label = photo ? t('settings.photoChange') : t('settings.photo');
-  const home = $('#btn-home-photo');
-  if (home) {
-    home.classList.toggle('compact', photo);
-    $('#btn-home-photo-t').textContent = label;
-    const sub = $('#btn-home-photo-s'); if (sub) sub.classList.toggle('hidden', photo);
-  }
   const par = $('#btn-parent-photo-t'); if (par) par.textContent = label;
   const setT = $('#btn-set-photo-t'); if (setT) setT.textContent = photo ? t('settings.photoChange') : t('settings.photo');
   const rest = $('#btn-restore-demo'); if (rest) rest.classList.toggle('hidden', !photo);
@@ -855,47 +850,61 @@ const playMeta = id => PLAYS.find(p => p.id === id) || PLAYS[0];
 /* ================= Главный экран: сон в домике ================= */
 let homePet, playPet, waitPet, remindPet, missionPet, handPet, resPet;
 function nextReward() { const sorted = [...S.rewards].sort((a, b) => a.cost - b.cost); return sorted.find(r => r.cost > S.stars) || sorted[sorted.length - 1]; }
-function renderHome() {
-  const st = S.settings;
-  $('#home-stars').textContent = S.stars; $('#home-name').textContent = N();
-  const nxt = nextReward();
-  const segs = Math.max(3, Math.min(15, nxt ? nxt.cost : 5)); buildDashes($('#home-dashes'), segs); setDashes($('#home-dashes'), Math.min(S.stars, segs));
-  $('#home-status').textContent = t('home.sleepingHint');
-  $('#panel-start').classList.toggle('hidden', st.mode === 'baseline');
-  $('#panel-baseline').classList.toggle('hidden', st.mode !== 'baseline');
-  // кольца длительности: 10 / 15 / 20 / своё
-  const rings = $('#dur-rings'); rings.innerHTML = '';
+function renderDurRings() {
+  const st = S.settings, rings = $('#dur-rings'); if (!rings) return;
   const custom = ![10, 15, 20].includes(st.minutes);
+  rings.innerHTML = '';
   [10, 15, 20, 'c'].forEach(m => {
     const b = document.createElement('button'); const sel = m === 'c' ? custom : st.minutes === m;
-    b.className = 'ring-btn dur' + (sel ? ' sel' : ''); b.dataset.min = m;
+    b.className = 'ring-btn dur' + (sel ? ' sel' : ''); b.dataset.min = m; b.type = 'button';
     const p = m === 'c' ? (custom ? Math.min(1, st.minutes / 60) : 0) : m / 20;
     b.innerHTML = `<svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><span class="ring-num">${m === 'c' ? (custom ? st.minutes : '•••') : m}</span><span class="ring-unit">${m === 'c' && !custom ? t('home.custom') : t('common.minShort')}</span>`;
     b.style.setProperty('--p', p);
-    b.onclick = () => { SFX.click(); if (m === 'c') { if (!custom) st.minutes = 25; $('#custom-dur').classList.remove('hidden'); } else { st.minutes = m; $('#custom-dur').classList.add('hidden'); } save(); renderHome(); };
+    b.onclick = () => { SFX.click(); if (m === 'c') { if (!custom) st.minutes = 25; } else st.minutes = m; save(); renderDurRings(); renderGiveSheet(); };
     rings.appendChild(b);
   });
-  $('#custom-dur').classList.toggle('hidden', !custom); $('#dur-val').textContent = st.minutes;
-  seg($('#warn-seg'), st.warnMin, v => { st.warnMin = Number(v); save(); });
-  const cc = $('#ctx-chips'); cc.innerHTML = '';
-  [['home', '🏠'], ['restaurant', '🍽️'], ['guests', '🎈'], ['travel', '🚗']].forEach(([k, ico]) => { const b = document.createElement('button'); b.className = 'chip' + (st.ctx === k ? ' sel' : ''); b.textContent = `${ico} ${t('ctx.' + k)}`; b.dataset.ctx = k; b.onclick = () => { st.ctx = k; save(); SFX.click(); renderHome(); }; cc.appendChild(b); });
-  $('#btn-start .hold-text').textContent = t('home.give', { n: st.minutes });
+  const cd = $('#custom-dur'); if (cd) cd.classList.toggle('hidden', !custom);
+  const dv = $('#dur-val'); if (dv) dv.textContent = st.minutes;
+}
+function renderCtxChips() {
+  const st = S.settings, cc = $('#ctx-chips'); if (!cc) return;
+  cc.innerHTML = '';
+  [['home', '🏠'], ['restaurant', '🍽️'], ['guests', '🎈'], ['travel', '🚗']].forEach(([k, ico]) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + (st.ctx === k ? ' sel' : ''); b.textContent = `${ico} ${t('ctx.' + k)}`; b.dataset.ctx = k;
+    b.onclick = () => { st.ctx = k; save(); SFX.click(); renderCtxChips(); };
+    cc.appendChild(b);
+  });
+}
+function renderGiveSheet() {
+  const st = S.settings, host = $('#give-mins'); if (!host) return;
+  const opts = [10, 15, 20];
+  if (!opts.includes(st.minutes)) opts.push(st.minutes);
+  host.innerHTML = opts.map(m => `<button type="button" class="give-min${st.minutes === m ? ' sel' : ''}" data-min="${m}"><b>${m}</b><span>${t('common.minShort')}</span></button>`).join('');
+  $$('#give-mins .give-min').forEach(b => b.onclick = () => { st.minutes = Number(b.dataset.min); save(); renderGiveSheet(); renderDurRings(); });
+  const ht = $('#btn-start .hold-text'); if (ht) ht.textContent = t('home.give', { n: st.minutes });
+}
+function openGiveSheet() { SFX.click(); renderGiveSheet(); $('#sheet-give').classList.remove('hidden'); }
+function closeGiveSheet() { const el = $('#sheet-give'); if (el) el.classList.add('hidden'); }
+function dismissHow() {
+  S.seenHow = true; save();
+  const how = $('#how-modal'); if (how) how.classList.add('hidden');
   refreshPushUi();
-  // базовая неделя
-  const d = day(); $('#req-today').textContent = d.requests; $('#tan-today').textContent = d.tantrums;
-  if (!st.baselineStart) st.baselineStart = todayKey();
-  const n = Math.floor((new Date(todayKey()) - new Date(st.baselineStart)) / 864e5) + 1;
-  $('#baseline-day').textContent = t('home.baselineDay', { n: Math.max(1, n) });
-  scale($('#home-int-scale'), 0, 5, d.maxIntensity, v => { day().maxIntensity = v; save(); });
-  if (homePet.moodName !== 'rest') homePet.mood('sleep');
-  const how = $('#how-it-works'); if (how && !S.seenHow) how.open = true;
-  renderPhotoEntry();
+}
+function renderHome() {
+  $('#home-stars').textContent = S.stars; $('#home-name').textContent = N();
+  const how = $('#how-modal'); if (how) how.classList.toggle('hidden', !!S.seenHow);
+  refreshPushUi();
+  if (homePet && homePet.moodName !== 'rest') homePet.mood('sleep');
 }
 function refreshPushUi() {
-  const s = pushStatus(), el = $('#push-line'); if (!el) return;
-  const map = { on: ['bell', 'home.pushOn'], off: ['bellOff', 'home.pushOff'], install: ['addHome', 'home.pushInstall'], denied: ['bellOff', 'home.pushDenied'], unsupported: ['bellOff', 'home.pushOff'] };
-  const [ico, key] = map[s];
-  el.innerHTML = `<i class="ic">${ICON[ico]}</i><span>${t(key)}</span>`; el.className = 'push-line ' + s;
+  const el = $('#push-nudge'); if (!el) return;
+  const s = pushStatus();
+  const show = !!S.seenHow && !S.seenPushPrompt && s !== 'on';
+  el.classList.toggle('hidden', !show);
+  if (!show) return;
+  const key = { off: 'home.pushNudge', install: 'home.pushInstall', denied: 'home.pushDenied', unsupported: 'home.pushNudge' }[s] || 'home.pushNudge';
+  const tx = $('#push-nudge-t'); if (tx) tx.textContent = t(key);
 }
 function homeTap() { if (homePet.moodName === 'sleep') { homePet.play('wiggle'); homePet.say(t('home.tapSleep'), false, 2200); } }
 
@@ -907,7 +916,7 @@ function startSession(opts = {}) {
   const minutes = test ? 2 : st.minutes, warnMin = test ? 1 : Math.min(st.warnMin, minutes - 1);
   const dur = minutes * 60000 / SPEED;
   S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, game: pickGame(), gameDone: false }; S.active.pushVar = pickPushVar(S.active.game);
-  S.seenHow = true; const how = $('#how-it-works'); if (how) how.open = false; save(); ac(); primeSpeech();
+  S.seenHow = true; closeGiveSheet(); const how = $('#how-modal'); if (how) how.classList.add('hidden'); save(); ac(); primeSpeech();
   scheduleServer();
   openPlay(true);
 }
@@ -1266,6 +1275,8 @@ function renderSettings() {
   seg($('#set-grace'), st.graceSec, v => { st.graceSec = Number(v); save(); });
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
+  renderDurRings();
+  renderCtxChips();
   renderGameToggles();
   renderPhotoEntry();
 }
@@ -1295,7 +1306,6 @@ function init() {
   $('#btn-demo').onclick = () => { SFX.click(); photoFrom = 'scr-welcome'; useDemo(); };
   const pickCamera = from => { SFX.click(); photoFrom = from; $('#file-camera').click(); };
   const pickGallery = from => { SFX.click(); photoFrom = from; $('#file-gallery').click(); };
-  $('#btn-home-photo').onclick = () => { SFX.click(); openPhoto('scr-home'); };
   $('#btn-parent-photo').onclick = () => { SFX.click(); openPhoto('scr-parent'); };
   $('#btn-new-photo').onclick = () => { SFX.click(); openPhoto('scr-settings'); };
   $('#btn-set-gallery').onclick = () => pickGallery('scr-settings');
@@ -1325,19 +1335,23 @@ function init() {
   $('#btn-notify-next').onclick = () => show(notifyNext);
   // главный экран
   $('#pet-home-host').addEventListener('pointerdown', () => { ac(); homeTap(); });
+  $('#btn-give').onclick = () => openGiveSheet();
+  $('#sheet-give-bg').onclick = () => closeGiveSheet();
+  $('#btn-sheet-close').onclick = () => closeGiveSheet();
+  $('#btn-how-ok').onclick = () => { SFX.click(); dismissHow(); };
   holdable($('#btn-start'), () => startSession());
   $('#btn-test-session').onclick = () => gate(t('home.testGate'), () => startSession({ test: true }));
-  $('#dur-minus').onclick = () => { S.settings.minutes = Math.max(5, S.settings.minutes - 5); save(); renderHome(); };
-  $('#dur-plus').onclick = () => { S.settings.minutes = Math.min(60, S.settings.minutes + 5); save(); renderHome(); };
-  $('#push-line').onclick = () => { const s = pushStatus(); if (s === 'install') show('scr-install'); else openNotify(S.active ? 'scr-parent' : 'scr-home'); };
+  $('#dur-minus').onclick = () => { S.settings.minutes = Math.max(5, S.settings.minutes - 5); save(); renderDurRings(); renderGiveSheet(); };
+  $('#dur-plus').onclick = () => { S.settings.minutes = Math.min(60, S.settings.minutes + 5); save(); renderDurRings(); renderGiveSheet(); };
+  $('#push-nudge').onclick = ev => {
+    if (ev.target.closest('#btn-push-nudge-x')) return;
+    S.seenPushPrompt = true; save(); refreshPushUi();
+    const s = pushStatus(); if (s === 'install') show('scr-install'); else openNotify(S.active ? 'scr-parent' : 'scr-home');
+  };
+  $('#btn-push-nudge-x').onclick = ev => { ev.stopPropagation(); S.seenPushPrompt = true; save(); refreshPushUi(); };
   $('#btn-open-jar').onclick = () => { jarBack = 'scr-home'; show('scr-jar'); };
   $('#btn-jar-back').onclick = () => show(jarBack);
   holdable($('#btn-open-parent'), () => show('scr-parent'));
-  const howEl = $('#how-it-works'); if (howEl) howEl.addEventListener('toggle', () => { if (!howEl.open) { S.seenHow = true; save(); } });
-  const bump = (id, k) => { const d = day(); d[k]++; save(); renderHome(); const b = $(id); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); SFX.click(); };
-  $('#btn-req-plus').onclick = () => bump('#btn-req-plus', 'requests');
-  $('#btn-tan-plus').onclick = () => bump('#btn-tan-plus', 'tantrums');
-  $('#btn-go-test').onclick = () => gate(t('home.goTestGate'), () => { S.settings.mode = 'test'; { const d = day(); if (!d.requests && !d.tantrums) d.phase = 'test'; } save(); renderHome(); toast(t('home.testStarted')); });
   // сессия
   holdable($('#btn-play-adult'), () => show('scr-parent'));
   holdable($('#btn-remind-adult'), () => show('scr-parent'));

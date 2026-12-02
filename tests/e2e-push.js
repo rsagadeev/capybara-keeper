@@ -108,6 +108,10 @@ const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t
     const ss = await get('/api/session?deviceId=' + st.id); check(ss.subscribed, 'подписка Chrome сохранена на сервере');
     await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active');
     // тест-сессия через интерфейс (speed=30: напоминание через 2 с, конец через 4 с)
+    if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(200); }
+    { const g = await p.locator('#btn-open-parent').boundingBox(); await p.mouse.move(g.x + 20, g.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up(); }
+    await p.waitForSelector('#scr-parent.active');
+    await p.click('#btn-p-settings'); await p.waitForSelector('#scr-settings.active');
     await p.click('#btn-test-session'); const gb = await p.locator('#gate-hold').boundingBox(); await p.mouse.move(gb.x + 20, gb.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up();
     await p.waitForSelector('#scr-play.active');
     await p.waitForFunction(() => S.active && S.active.server === 'push', null, { timeout: 15000 });
@@ -121,6 +125,10 @@ const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t
     await p.evaluate(() => cancelSession()); await sleep(300);
     // доставка в service worker (CDP) → уведомление → нажатие → миссия
     await p.goto(BASE + '/?speed=1&hold=300'); await p.waitForSelector('#scr-home.active');
+    if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(200); }
+    { const g = await p.locator('#btn-open-parent').boundingBox(); await p.mouse.move(g.x + 20, g.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up(); }
+    await p.waitForSelector('#scr-parent.active');
+    await p.click('#btn-p-settings'); await p.waitForSelector('#scr-settings.active');
     await p.click('#btn-test-session'); const gb2 = await p.locator('#gate-hold').boundingBox(); await p.mouse.move(gb2.x + 20, gb2.y + 20); await p.mouse.down(); await sleep(450); await p.mouse.up();
     await p.waitForSelector('#scr-play.active'); const sidC = await p.evaluate(() => S.active.id);
     const cdp = await ctx.newCDPSession(p); await cdp.send('ServiceWorker.enable');

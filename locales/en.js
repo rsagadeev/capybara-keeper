@@ -2,7 +2,7 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.5.1" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.6.0" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
@@ -52,11 +52,11 @@ window.LOCALES.en = {
     testTitle: '{name} is here 🐾', testBody: "This is how I'll call your child when time is almost up.", testSent: 'Sent! The notification will arrive in a few seconds.', testFail: "The server couldn't send the notification: {e}",
   },
   home: {
-    parent: 'For parents', forAdult: 'For grown-ups · new session', give: 'Give the phone for {n} min', custom: 'own',
+    parent: 'For parents', forAdult: 'For grown-ups · new session', give: 'Give the phone for {n} min', giveShort: 'Give the phone', sheetTitle: 'How many minutes?', custom: 'own',
     warnLabel: 'Remind', warn1: '1 min before', warn2: '2 min before', test: 'Test: 2 min', testGate: 'Test session: 2 minutes, reminder after 1 minute',
     sleeping: '{name} is asleep in the little house', sleepingHint: 'A grown-up wakes it up when giving the phone',
     tapSleep: 'Shh… I am sleeping 😴', resting: "I'll rest a little… 😴",
-    pushOn: 'Notifications on', pushOff: 'Notifications off — turn on', pushInstall: 'Add to Home Screen to turn on notifications', pushDenied: 'Notifications are blocked in iPhone settings',
+    pushOn: 'Notifications on', pushOff: 'Notifications off — turn on', pushInstall: 'Add to Home Screen to turn on notifications', pushDenied: 'Notifications are blocked in iPhone settings', pushNudge: 'Turn on notifications so the capybara can call when time is up',
     baseline: 'Baseline week', baselineDay: 'day {n} of 7', baselineText: 'Give the phone as usual for now, without the app. Mark every request and every tantrum.',
     request: 'Request', tantrum: 'Tantrum', strongest: 'Strongest tantrum today:', goTest: 'Start using Capybara →',
     goTestGate: 'Finish the baseline week?', testStarted: 'Done! You can start sessions now',
@@ -64,6 +64,7 @@ window.LOCALES.en = {
     how1: 'Start the timer and hand over the phone',
     how2: 'The child plays in any app — YouTube, games, anything',
     how3: 'The capybara calls with a mission. The child brings the phone back, you confirm, and they get a star',
+    howOk: 'Got it',
   },
   ctx: { home: 'At home', restaurant: 'At a café', guests: 'Visiting', travel: 'On the road' },
   play: {
@@ -210,7 +211,7 @@ window.LOCALES.en = {
   },
   settings: {
     title: 'Settings', language: 'Language', petName: 'Pet name', pet: 'Pet', photo: 'Photograph your own toy', photoChange: 'Change photo', photoGallery: 'Choose a photo from the gallery', photoRestore: 'Back to plush Capy', photoTitle: 'Your own toy', photoLead: 'The capybara on the screen will become your real toy: she will blink, yawn and play with your child.', photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background. On iPhone you can open the camera or pick a photo from the library. Stars and history are kept.', demoRestored: 'Plush Capy is back. Stars and history are still here.', newPhoto: 'Photograph your toy', voice: 'Pet voice', sound: 'Sounds', testVoice: 'Test the voice', noVoice: "This browser can't speak",
-    warn: 'Remind before the end', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
+    warn: 'Remind before the end', duration: 'Usual duration', ctx: 'Where you usually are', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
     games: 'End-of-session games', gamesHint: 'Choose which games can appear. Capy picks one of them at random each time.', gamesMin: 'At least one game has to stay on',
     g30: '30 s', g60: '1 min', g120: '2 min', g300: '5 min', backup: 'Backup (JSON)', reset: 'Delete all data', resetConfirm: 'Delete the pet, stars, history and all settings?',
   },

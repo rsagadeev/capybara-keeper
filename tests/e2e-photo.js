@@ -75,11 +75,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.click('#name-chips .chip:nth-child(1)'); await sleep(700);
   await p.screenshot({ path: OUTM + PFX + '18-onboarding-name.png' });
   await p.click('#btn-name-next'); await sleep(300); await p.click('#btn-setup-next'); await sleep(300); await p.click('#btn-notify-next'); await sleep(1500);
+  if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(200); }
   console.log('home visible', await p.locator('#scr-home').isVisible());
   await p.screenshot({ path: OUTM + PFX + '19-home-from-photo.png' });
   const kind = await p.evaluate(() => S.pet.kind);
-  const btnT = await p.textContent('#btn-home-photo-t');
-  console.log('pet kind', kind, 'home photo btn', btnT);
+  console.log('pet kind', kind);
   if (kind !== 'photo') { console.log('FAIL pet is not photo'); process.exitCode = 1; }
   // питомец с фото: веки стоят по нажатым глазам, рот — под ними (для кормления)
   const geo = await p.evaluate(() => {
@@ -90,11 +90,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (!(geo.eyes && geo.lid && geo.lidsOn && geo.mouth.y > geo.eyes[0].y)) { console.log('FAIL eyelids/mouth for photo pet'); process.exitCode = 1; }
   // смена фото не затирает звёзды
   await p.evaluate(() => { S.stars = 3; S.starsEarned = 3; save(); });
-  await p.click('#btn-home-photo'); await p.waitForSelector('#scr-photo.active'); await sleep(300);
+  const hold = async (sel, ms = 2200) => { const bb = await p.locator(sel).boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await sleep(ms); await p.mouse.up(); await sleep(200); };
+  await hold('#btn-open-parent'); await p.waitForSelector('#scr-parent.active');
+  await p.click('#btn-parent-photo'); await p.waitForSelector('#scr-photo.active'); await sleep(300);
   await p.screenshot({ path: OUTM + PFX + '20-photo-change.png' });
   const restoreVis = await p.locator('#btn-photo-restore').isVisible();
   console.log('restore visible', restoreVis);
-  await p.click('#btn-photo-restore'); await p.waitForSelector('#scr-home.active', { timeout: 8000 }); await sleep(400);
+  await p.click('#btn-photo-restore'); await p.waitForSelector('#scr-parent.active', { timeout: 8000 }); await sleep(400);
   const after = await p.evaluate(() => ({ kind: S.pet.kind, stars: S.stars, name: S.pet.name }));
   console.log('restored', JSON.stringify(after));
   if (!(after.kind === 'demo' && after.stars === 3 && after.name)) { console.log('FAIL restore demo kept stars'); process.exitCode = 1; }
