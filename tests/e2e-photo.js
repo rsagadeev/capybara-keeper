@@ -29,9 +29,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.click('#btn-crop-next'); await sleep(500);
   if (MODE !== 'fallback') {
     console.log('magic loading visible', await p.locator('#scr-magic.active').isVisible(), await p.evaluate(() => document.querySelector('.screen.active').id + ' | ' + document.querySelector('#toast').textContent));
-    await p.screenshot({ path: OUT5 + PFX + 'magic-1-loading.png' });
+    await p.screenshot({ path: (MODE === 'real' ? OUT5 : '/tmp/') + PFX + 'magic-1-loading.png' });
     await p.waitForSelector('#scr-magic[data-state="done"]', { timeout: 170000 }); await sleep(600);
-    await p.screenshot({ path: OUT5 + PFX + 'magic-2-result.png' });
+    await p.screenshot({ path: (MODE === 'real' ? OUT5 : '/tmp/') + PFX + 'magic-2-result.png' });
     await p.click('#btn-magic-keep'); await sleep(500);
     if (!(await p.locator('#scr-eyes.active').isVisible())) { console.log('FAIL no eyes screen after keep'); process.exitCode = 1; }
   } else {
