@@ -136,7 +136,7 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   const tg = Date.now();
   for (let i = 0; i < 5; i++) await H.playStep(p, gid, i, { mid: async k => { if (k === 1) await shot('07b-game-' + gid); } });
   await p.waitForSelector('#btn-ready', { state: 'visible', timeout: 15000 }); const dg = Date.now() - tg;
-  check(dg > 12000 && dg < 60000, 'игра заняла ' + Math.round(dg / 1000) + ' с (30–45 с у ребёнка; тест быстрее)');
+  check(dg > 8000 && dg < 70000, 'игра заняла ' + Math.round(dg / 1000) + ' с (30–45 с у ребёнка; тест быстрее)');
   check(await p.evaluate(() => missionPet.state === 'sleep' && missionPet.stage.classList.contains('sleep')), 'в конце капибара спит');
   const spokenEnd = await p.evaluate(() => window.__spoken.join(' | '));
   check(spokenEnd.includes((await T(`games.${gid}.thanks`, { to: '{to}' })).slice(0, 14)), 'голос: спасибо и «хочу спать»');

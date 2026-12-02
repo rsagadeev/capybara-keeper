@@ -173,7 +173,7 @@ function eatFood(b, slot, m) {
   st.classList.add('mouth-open'); b.classList.add('flying');
   b.style.transition = 'transform .32s ease-in, opacity .3s'; b.style.transform = `translate(${t0.dx + m.x - c.x}px,${t0.dy + m.y - c.y}px) scale(.25)`;
   gt(() => { b.remove(); st.classList.add('chew'); missionPet.play('chomp', 1000); SFX.nom(); gt(() => SFX.nom(), 340); gt(() => SFX.nom(), 680); }, 330);
-  gt(() => { st.classList.remove('chew', 'mouth-open'); g.busy = false; gameStep(); if (alive(g)) addFood(slot); }, 1450);
+  gt(() => { st.classList.remove('chew', 'mouth-open'); g.busy = false; gameStep(); if (alive(g)) addFood(slot); }, 1800);
 }
 
 /* ================= Игра 2: мяч ================= */
@@ -249,7 +249,7 @@ function initBath() {
   duck.addEventListener('pointerdown', e => { e.stopPropagation(); ac(); tone(1250, .1, 'square', 1800, .07); tone(1500, .08, 'square', 1200, .06, .12); duck.classList.remove('squeak'); void duck.offsetWidth; duck.classList.add('squeak'); });
   railHint('🫧', 'bath');
   rubEngine({
-    travel: 230, cool: 1000, prop: () => (g.steps >= 3 ? 'towel' : null),
+    travel: 230, cool: 1500, prop: () => (g.steps >= 3 ? 'towel' : null),
     trail: e => (g.steps >= 3 ? fxAt(e, 'spark', '✨') : fxAt(e, 'bub', '')),
     onRub: e => {
       if (g.steps < 3) { addFoam(4 + (Math.random() * 2 | 0)); SFX.pop(); gt(() => SFX.giggle(), 180); missionPet.play('squish', 520); }
@@ -273,7 +273,7 @@ function initBrush() {
   const g = G;
   railHint(PROPS.brush(), 'brush');
   rubEngine({
-    travel: 200, cool: 1000, prop: 'brush',
+    travel: 200, cool: 1500, prop: 'brush',
     trail: e => fxAt(e, 'spark', Math.random() < .5 ? '✨' : '💫'),
     onRub: e => { SFX.soft(); tone(660 + g.steps * 40, .18, 'sine', null, .07, .05); missionPet.play('squish', 560); gt(() => SFX.giggle(), 200); },
   });
