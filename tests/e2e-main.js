@@ -86,8 +86,9 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(await p.evaluate(() => !!document.querySelector('#pet-play-host .heart, #pet-play-host .pet-body.squish')), 'поглаживание: сердечки или сжимание');
   await p.waitForSelector('#btn-go-play:not(.hidden)', { timeout: 5000 });
   // радость: глаза открыты, веки не видны (не плоские пятна поверх зрачков)
-  const lids = await p.evaluate(() => {
+  const lids = await p.evaluate(async () => {
     pets.forEach(x => { x.stage.classList.remove('blink'); clearTimeout(x._bt); });
+    await new Promise(r => setTimeout(r, 250));
     const sh = document.querySelector('#pet-play-host .lid-shape');
     if (!sh) return { ok: false };
     const cs = getComputedStyle(sh);
