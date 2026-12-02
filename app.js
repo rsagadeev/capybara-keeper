@@ -4,10 +4,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.4.1';
+const APP_VER = window.APP_VERSION || 'v0.4.2';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
-const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C18249', '#9D693C'], kind: 'demo', asset: DEMO_ASSET };
+const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
 const near = (a, b, eps = .012) => Math.abs((a || 0) - b) < eps;
 const sameEyes = (p, d) => p && p.eyes && p.eyes[0] && d.eyes && near(p.headTop, d.headTop) && near(p.eyeR, d.eyeR) && near(p.eyes[0].x, d.eyes[0].x) && near(p.eyes[0].y, d.eyes[0].y) && near(p.eyes[1].x, d.eyes[1].x) && near(p.eyes[1].y, d.eyes[1].y);
 const OLD_DEMO = [
@@ -199,22 +199,39 @@ class Pet {
   constructor(host) {
     this.host = host; host.innerHTML = '';
     this.stage = document.createElement('div'); this.stage.className = 'pet-stage';
-    this.stage.innerHTML = '<div class="pet-shadow"></div><div class="pet-anim idle"><div class="pet-body"><img alt=""><div class="lid"></div><div class="lid"></div><div class="hat"></div></div></div><div class="zzz hidden"><span>z</span><span>z</span><span>Z</span></div><div class="pet-badge"></div><div class="bubble"></div>';
+    this.stage.innerHTML = '<div class="pet-shadow"></div><div class="pet-anim idle"><div class="pet-body"><img alt=""><svg class="lids" viewBox="0 0 512 512" aria-hidden="true"></svg><div class="hat"></div></div></div><div class="zzz hidden"><span>z</span><span>z</span><span>Z</span></div><div class="pet-badge"></div><div class="bubble"></div>';
     host.appendChild(this.stage);
     this.anim = $('.pet-anim', this.stage); this.body = $('.pet-body', this.stage); this.img = $('img', this.stage);
-    this.lids = $$('.lid', this.stage); this.hatEl = $('.hat', this.stage); this.zzz = $('.zzz', this.stage); this.bubble = $('.bubble', this.stage); this.badge = $('.pet-badge', this.stage);
+    this.lidsSvg = $('svg.lids', this.stage); this.hatEl = $('.hat', this.stage); this.zzz = $('.zzz', this.stage); this.bubble = $('.bubble', this.stage); this.badge = $('.pet-badge', this.stage);
+    this._lidUid = 'lid' + Math.random().toString(36).slice(2, 8);
     this.state = 'idle'; this.refresh(); pets.push(this);
     this.blinkLoop();
   }
   refresh() {
     const p = S.pet; if (!p) return;
     this.img.src = p.img;
-    this.lids.forEach((l, i) => {
-      if (!p.eyes) { l.style.display = 'none'; return; }
-      const e = p.eyes[i], r = p.eyeR || .045;
-      Object.assign(l.style, { display: '', left: (e.x - r) * 100 + '%', top: (e.y - r * 1.05) * 100 + '%', width: r * 200 + '%', height: r * 210 + '%', background: (p.lidColor && p.lidColor[i]) || '#9a6a3e' });
-    });
+    if (p.kind === 'demo' && p.asset === DEMO_ASSET) p.lidColor = ['#C88E5A', '#9B673A'];
+    this.drawLids(p);
     this.setHat(p.hat, false);
+  }
+  drawLids(p) {
+    const svg = this.lidsSvg; if (!svg) return;
+    if (!p.eyes) { svg.innerHTML = ''; svg.style.display = 'none'; return; }
+    svg.style.display = '';
+    const uid = this._lidUid, defs = [], shapes = [];
+    defs.push(`<filter id="${uid}-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.5"/></filter>`);
+    p.eyes.forEach((e, i) => {
+      const r = (p.eyeR || .045) * 512, cx = e.x * 512, cy = e.y * 512;
+      const mid = (p.lidColor && p.lidColor[i]) || '#B78456';
+      const light = shadeHex(mid, .16), dark = shadeHex(mid, -.22);
+      const rx = r * 1.42, ry = r * 1.22;
+      defs.push(`<radialGradient id="${uid}-g${i}" cx="46%" cy="38%" r="72%"><stop offset="0%" stop-color="${light}"/><stop offset="55%" stop-color="${mid}"/><stop offset="100%" stop-color="${dark}"/></radialGradient>`);
+      // миндалевидное веко: чуть шире глаза, нижний край — мягкая дуга
+      const body = `M ${cx - rx} ${cy} C ${cx - rx} ${cy - ry * 1.08}, ${cx + rx} ${cy - ry * 1.08}, ${cx + rx} ${cy} C ${cx + rx} ${cy + ry * .96}, ${cx - rx} ${cy + ry * .96}, ${cx - rx} ${cy} Z`;
+      const lash = `M ${cx - rx * .74} ${cy + ry * .06} Q ${cx} ${cy + ry * .66} ${cx + rx * .74} ${cy + ry * .06}`;
+      shapes.push(`<g class="lid-shape"><path class="lid-fill" d="${body}" fill="url(#${uid}-g${i})" filter="url(#${uid}-soft)"/><path class="lid-lash" d="${lash}" fill="none" stroke="${dark}" stroke-width="${Math.max(2.2, r * .11)}" stroke-linecap="round"/></g>`);
+    });
+    svg.innerHTML = `<defs>${defs.join('')}</defs>${shapes.join('')}`;
   }
   setHat(h, anim = true) {
     const p = S.pet; this.hatEl.innerHTML = HAT[h] || ''; this.hatEl.style.display = HAT[h] ? '' : 'none';
@@ -231,7 +248,7 @@ class Pet {
     this.body.classList.toggle('tired', s === 'tired');
   }
   play(cls, ms = 700) { this.body.classList.remove('boing', 'chomp', 'wiggle', 'yawn', 'stretch', 'squish'); void this.body.offsetWidth; this.body.classList.add(cls); clearTimeout(this._pt); this._pt = setTimeout(() => this.body.classList.remove(cls), ms); }
-  blink() { if (this.state === 'sleep') return; this.stage.classList.add('blink'); setTimeout(() => this.stage.classList.remove('blink'), 160); }
+  blink() { if (this.state === 'sleep' || this.moodName === 'wake' || this.moodName === 'rest' || this.stage.classList.contains('blink')) return; this.stage.classList.add('blink'); setTimeout(() => this.stage.classList.remove('blink'), 150); }
   blinkLoop() { const next = () => { this._bt = setTimeout(() => { if (this.host.offsetParent) this.blink(); next(); }, 2200 + Math.random() * 3200); }; next(); }
   say(text, voiceText, ms = 3600) {
     this.bubble.textContent = text; this.bubble.classList.add('show');
@@ -380,7 +397,7 @@ function initEyes() {
     const [a, b] = eyeTaps[0].x < eyeTaps[1].x ? eyeTaps : [eyeTaps[1], eyeTaps[0]];
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     draftPet.eyes = [a, b]; draftPet.eyeR = Math.max(.025, Math.min(.08, dist * .22)); draftPet.hatX = (a.x + b.x) / 2;
-    draftPet.lidColor = [a, b].map(p => sampleColor(draftPet._canvas, p.x, p.y - draftPet.eyeR * 2.2));
+    draftPet.lidColor = [a, b].map(pt => sampleLidColor(draftPet._canvas, pt.x, pt.y, draftPet.eyeR));
     openName();
   };
 }
@@ -389,6 +406,40 @@ function sampleColor(cv, x, y) {
   const d = g.getImageData(Math.max(0, px - 4), Math.max(0, py - 4), 9, 9).data; let r = 0, gg = 0, b = 0, n = 0;
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
   if (!n) return '#9a6a3e'; return `rgb(${r / n | 0},${gg / n | 0},${b / n | 0})`;
+}
+/* Цвет века: среднее по кольцу меха вокруг глаза, а не одна точка над ним (там часто блик). */
+function sampleLidColor(cv, x, y, r) {
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  const cx = Math.round(x * 512), cy = Math.round(y * 512), R = Math.max(8, Math.round((r || .045) * 512));
+  const pad = R + 12, sx = Math.max(0, cx - pad), sy = Math.max(0, cy - pad);
+  const w = Math.min(512, cx + pad) - sx, h = Math.min(512, cy + pad) - sy;
+  const data = g.getImageData(sx, sy, w, h).data;
+  let rs = 0, gs = 0, bs = 0, n = 0;
+  for (let a = 0; a < 360; a += 5) {
+    const rads = [R + 4, R + 7, R + 10];
+    for (const rad of rads) {
+      const px = Math.round(cx + rad * Math.cos(a * Math.PI / 180)) - sx;
+      const py = Math.round(cy + rad * Math.sin(a * Math.PI / 180)) - sy;
+      if (px < 0 || py < 0 || px >= w || py >= h) continue;
+      const i = (py * w + px) * 4;
+      if (data[i + 3] > 200) { rs += data[i]; gs += data[i + 1]; bs += data[i + 2]; n++; }
+    }
+  }
+  if (!n) return sampleColor(cv, x, y - (r || .045) * 2.2);
+  return `rgb(${rs / n | 0},${gs / n | 0},${bs / n | 0})`;
+}
+function shadeHex(col, amt) {
+  let r, g, b;
+  const s = String(col).trim();
+  if (s[0] === '#') {
+    const n = s.slice(1);
+    const h = n.length === 3 ? n.split('').map(ch => ch + ch).join('') : n;
+    const v = parseInt(h, 16); r = (v >> 16) & 255; g = (v >> 8) & 255; b = v & 255;
+  } else {
+    const m = s.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/); if (!m) return col; r = +m[1]; g = +m[2]; b = +m[3];
+  }
+  const adj = v => Math.max(0, Math.min(255, Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt))));
+  return '#' + [adj(r), adj(g), adj(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 let namePet = null;
 function openName() {

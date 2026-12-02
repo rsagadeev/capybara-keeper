@@ -2,7 +2,7 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. Version 0.4.1" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. Version 0.4.2" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',

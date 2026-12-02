@@ -73,11 +73,14 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .pet-anim{position:absolute;inset:0;transform-origin:50% 94%}
 .pet-body{position:absolute;inset:0;transform-origin:50% 94%;cursor:pointer}
 .pet-body img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(54,64,75,.14))}
-.lid{position:absolute;border-radius:50%;transform:scaleY(0);transform-origin:50% 0;transition:transform .09s ease-in;pointer-events:none;box-shadow:inset 0 -1.5px 3px rgba(0,0,0,.22)}
-.lid::after{content:"";position:absolute;left:12%;right:12%;bottom:18%;height:30%;border-bottom:2.5px solid rgba(40,26,16,.8);border-radius:0 0 50% 50%;opacity:0;transition:opacity .2s}
-.pet-stage.blink .lid,.pet-stage.sleep .lid,.pet-stage.yawning .lid{transform:scaleY(1)}
-.pet-stage.sleep .lid::after,.pet-stage.yawning .lid::after{opacity:1}
-.pet-stage.sleep .lid{transition:transform .9s ease}
+/* Веки: SVG-путь в форме века, в открытом состоянии полностью невидимы (opacity 0 + scaleY 0, без тени). */
+.lids{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.lid-shape{transform-box:fill-box;transform-origin:50% 0%;transform:scaleY(0);opacity:0;transition:transform .08s ease-in,opacity .06s linear}
+.lid-lash{opacity:0;transition:opacity .12s}
+.pet-stage.blink .lid-shape,.pet-stage.sleep .lid-shape,.pet-stage.yawning .lid-shape{transform:scaleY(1);opacity:1}
+.pet-stage.blink .lid-lash,.pet-stage.sleep .lid-lash,.pet-stage.yawning .lid-lash{opacity:.55}
+.pet-stage.sleep .lid-shape{transition:transform .9s ease,opacity .35s ease}
+.pet-stage.sleep .lid-lash{transition:opacity .6s ease}
 .hat{position:absolute;transform:translate(-50%,-82%);pointer-events:none;line-height:0}
 .hat svg{width:100%;height:auto;display:block;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
 .hat.pop{animation:hatpop .45s}
@@ -355,7 +358,8 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .m-remind .pet-badge{animation:ring 1.2s ease-in-out infinite;transform-origin:50% 10%}
 @keyframes ring{0%,100%{transform:rotate(0)}10%{transform:rotate(18deg)}20%{transform:rotate(-16deg)}30%{transform:rotate(10deg)}40%{transform:rotate(0)}}
 .m-help .pet-badge,.m-thanks .pet-badge{animation:floaty 2.4s ease-in-out infinite}
-.pet-stage.m-wake .lid{transition:transform 1.3s ease}
+.pet-stage.m-wake .lid-shape{transition:transform 1.3s ease,opacity .5s ease}
+.pet-stage.m-wake .lid-lash{transition:opacity .5s ease}
 .pet-body.stretch{animation:stretch 1.5s ease-in-out}
 @keyframes stretch{0%{transform:scale(1,1)}35%{transform:scale(.94,1.1) translateY(-3%)}60%{transform:scale(1.05,.95)}100%{transform:scale(1,1)}}
 .m-joy .pet-anim.idle{animation:hop 1.1s ease-in-out 4}

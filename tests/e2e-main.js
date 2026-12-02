@@ -1,4 +1,4 @@
-/* Главный сквозной тест v0.4.1: сон → сессия → напоминание → миссия → «Я готов!» → подтверждение взрослым → звезда.
+/* Главный сквозной тест v0.4.2: сон → сессия → напоминание → миссия → «Я готов!» → подтверждение взрослым → звезда.
  * Запуск: сервер `PORT=8765 node server/server.js` (после `sh build.sh`), затем
  *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-main.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
@@ -79,6 +79,16 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   await p.click('#pet-play-host'); await sleep(200);
   check(await p.evaluate(() => !!document.querySelector('#pet-play-host .heart, #pet-play-host .pet-body.squish')), 'поглаживание: сердечки или сжимание');
   await p.waitForSelector('#btn-go-play:not(.hidden)', { timeout: 5000 });
+  // радость: глаза открыты, веки не видны (не плоские пятна поверх зрачков)
+  const lids = await p.evaluate(() => {
+    pets.forEach(x => { x.stage.classList.remove('blink'); clearTimeout(x._bt); });
+    const sh = document.querySelector('#pet-play-host .lid-shape');
+    if (!sh) return { ok: false };
+    const cs = getComputedStyle(sh);
+    return { ok: true, opacity: parseFloat(cs.opacity), joy: playPet.stage.classList.contains('m-joy') };
+  });
+  check(lids.ok && lids.joy && lids.opacity === 0, 'в радости веки скрыты, глаза открыты (opacity ' + lids.opacity + ')');
+  await sleep(80);
   await shot('05-greet-ritual');
   await p.click('#btn-go-play');
   await p.waitForSelector('#play-hint:not(.hidden)', { timeout: 5000 });

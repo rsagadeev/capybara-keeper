@@ -2,7 +2,7 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.ru = {
   meta: { name: 'Русский', speech: 'ru-RU', locale: 'ru-RU', title: 'Капибара' },
-  app: { name: 'Капибара', slogan: 'From Screen Time to Play Time', defaultPet: 'Капа', version: 'Данные ребёнка хранятся на этом телефоне; сервер знает только время сессии для уведомлений. Версия 0.4.1' },
+  app: { name: 'Капибара', slogan: 'From Screen Time to Play Time', defaultPet: 'Капа', version: 'Данные ребёнка хранятся на этом телефоне; сервер знает только время сессии для уведомлений. Версия 0.4.2' },
   common: { next: 'Дальше →', done: 'Готово', cancel: 'Отмена', back: 'Назад', yes: 'Да', no: 'Нет', dunno: 'Не знаю', later: 'Позже', skip: 'Пропустить', save: 'Сохранить', holdHint: 'Удерживайте 2 секунды', forAdults: 'Для взрослых', forAdult: 'Для взрослого', min: '{n} мин', minShort: 'мин', sec: '{n} с' },
   welcome: {
     lead: 'Капибара помогает спокойно заканчивать время с телефоном и переходить к настоящей игре.',
