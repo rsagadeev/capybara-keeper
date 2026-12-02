@@ -4,15 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
+<script>
+window.APP_VERSION = 'v0.3.3';
+(function () {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  var ver = window.APP_VERSION;
+  var hadController = !!navigator.serviceWorker.controller;
+  if (hadController) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      try {
+        if (sessionStorage.getItem('capy-sw-reloaded') === ver) return;
+        sessionStorage.setItem('capy-sw-reloaded', ver);
+      } catch (e) {}
+      location.reload();
+    });
+  }
+  navigator.serviceWorker.register('sw.js');
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Capybara">
 <title>Capybara Keeper</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="icons/icon-192.png?v=v0.3.3">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.3.3">
+<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.3.3" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=v0.3.3">
 </head>
 <body>
 <div id="app">
@@ -21,7 +39,7 @@
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
       <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="hero"><img src="capybara-plush.png" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
+      <div class="hero"><img src="capybara-plush.png?v=v0.3.3" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
       <p class="lead" data-i18n="welcome.lead"></p>
       <ul class="tips">
@@ -286,10 +304,10 @@
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
-<script src="locales/ru.js"></script>
-<script src="locales/en.js"></script>
-<script src="i18n.js"></script>
-<script src="icons.js"></script>
-<script src="app.js"></script>
+<script src="locales/ru.js?v=v0.3.3"></script>
+<script src="locales/en.js?v=v0.3.3"></script>
+<script src="i18n.js?v=v0.3.3"></script>
+<script src="icons.js?v=v0.3.3"></script>
+<script src="app.js?v=v0.3.3"></script>
 </body>
 </html>

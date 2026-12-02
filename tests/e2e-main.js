@@ -15,7 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const vis = async sel => p.locator(sel).isVisible();
   const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 
-  await p.goto(BASE); await sleep(500);
+  await p.goto(BASE); await p.waitForSelector("h1", { timeout: 20000 }); await sleep(500);
   const T = (k, v) => p.evaluate(([k, v]) => t(k, v), [k, v]);
   check((await p.evaluate(() => I18N.lang)) === LANG, 'язык по умолчанию из navigator.language: ' + LANG);
   check((await p.textContent('h1')) === (await T('app.name')), 'заголовок на нужном языке: ' + (await p.textContent('h1')));

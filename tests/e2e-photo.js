@@ -9,7 +9,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await mk.screenshot({ path: '/tmp/toy-photo.jpg', type: 'jpeg', quality: 90 });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: process.env.TEST_LANG === 'en' ? 'en-US' : 'ru-RU' });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto((process.env.BASE_URL || 'http://localhost:8765/') + 'index.html?nofs=1'); await sleep(500);
+  await p.goto((process.env.BASE_URL || 'http://localhost:8765/') + 'index.html?nofs=1'); await p.waitForSelector('h1', { timeout: 20000 }); await sleep(500);
   await p.setInputFiles('#file-gallery', '/tmp/toy-photo.jpg'); await sleep(800);
   console.log('crop visible', await p.locator('#scr-crop').isVisible());
   // зум и сдвиг

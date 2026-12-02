@@ -4,6 +4,42 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
+const APP_VER = window.APP_VERSION || 'v0.3.3';
+const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
+const DEMO_ASSET = 'plush-v0.3.3';
+const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C18249', '#9D693C'], kind: 'demo', asset: DEMO_ASSET };
+const near = (a, b, eps = .012) => Math.abs((a || 0) - b) < eps;
+const sameEyes = (p, d) => p && p.eyes && p.eyes[0] && d.eyes && near(p.headTop, d.headTop) && near(p.eyeR, d.eyeR) && near(p.eyes[0].x, d.eyes[0].x) && near(p.eyes[0].y, d.eyes[0].y) && near(p.eyes[1].x, d.eyes[1].x) && near(p.eyes[1].y, d.eyes[1].y);
+const OLD_DEMO = [
+  { headTop: 104 / 512, eyeR: 15 / 512, eyes: [{ x: 200 / 512, y: 186 / 512 }, { x: 312 / 512, y: 186 / 512 }] },
+  { headTop: .1484, eyeR: .026, eyes: [{ x: .3683, y: .3099 }, { x: .5861, y: .3099 }] }
+];
+function isBuiltInDemo(p) {
+  if (!p || p.kind === 'photo') return false;
+  if (p.kind === 'demo') return p.asset !== DEMO_ASSET;
+  return OLD_DEMO.some(d => sameEyes(p, d));
+}
+function migrateHats() {
+  if (S.pet && S.pet.hat && typeof HAT === 'object' && !HAT[S.pet.hat]) { S.pet.hat = null; save(); }
+}
+function migrateDemoPet() {
+  migrateHats();
+  if (!S.pet || !isBuiltInDemo(S.pet)) return Promise.resolve();
+  return new Promise(resolve => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, 0, 0, 512, 512);
+        const name = S.pet.name;
+        Object.assign(S.pet, DEMO_LAYOUT, { name, img: cv.toDataURL('image/png') });
+        save();
+      } catch (e) {}
+      resolve();
+    };
+    im.onerror = () => resolve();
+    im.src = assetUrl('capybara-plush.png');
+  });
+}
 const SPEED = Math.max(1, Number(URLP.get('speed')) || 1); // ?speed=60 — 1 минута сеанса = 1 секунда (для демо и тестов)
 const HOLD_MS = Number(URLP.get('hold')) || 2000;
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
@@ -285,7 +321,7 @@ function finishImage() {
   const out = document.createElement('canvas'); out.width = out.height = 512; const o = out.getContext('2d');
   const dw = w * k, dh = h * k, dx = (512 - dw) / 2, dy = 506 - dh;
   o.imageSmoothingQuality = 'high'; o.drawImage(c, x0, y0, w, h, dx, dy, dw, dh);
-  draftPet = { img: out.toDataURL('image/png'), headTop: dy / 512, eyes: null, eyeR: .045, hatX: .5, _canvas: out };
+  draftPet = { img: out.toDataURL('image/png'), headTop: dy / 512, eyes: null, eyeR: .045, hatX: .5, kind: 'photo', asset: null, _canvas: out };
   openEyes();
 }
 let draftPet = null, eyeTaps = [];
@@ -326,10 +362,10 @@ function useDemo() {
   const im = new Image();
   im.onload = () => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, 0, 0, 512, 512);
-    draftPet = { img: cv.toDataURL('image/png'), headTop: .1523, eyes: [{ x: 183/512, y: 160/512 }, { x: 317/512, y: 161/512 }], eyeR: 25/512, hatX: 250/512, lidColor: ['#C18249', '#9D693C'] };
+    draftPet = Object.assign({ img: cv.toDataURL('image/png') }, DEMO_LAYOUT);
     openName();
   };
-  im.src = 'capybara-plush.png';
+  im.src = assetUrl('capybara-plush.png');
 }
 
 /* ================= Индикаторы: пунктиры и кольца ================= */
@@ -681,7 +717,9 @@ const onShow = {
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(),
 };
 function init() {
-  load(); applyI18n(); applyIcons(); markLang();
+  load();
+  const after = () => {
+  applyI18n(); applyIcons(); markLang();
   $$('.lang-pick button').forEach(b => b.onclick = () => { SFX.click(); setLang(b.dataset.lang); });
   homePet = new Pet($('#pet-home-host')); sessPet = new Pet($('#pet-session-host')); endPet = new Pet($('#pet-end-host'));
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
@@ -743,5 +781,7 @@ function init() {
   else show('scr-home');
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active && !S.active.endedAt) requestWake(); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  };
+  migrateDemoPet().then(after).catch(after);
 }
 document.addEventListener('DOMContentLoaded', init);
