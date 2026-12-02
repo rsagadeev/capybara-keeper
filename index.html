@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.3.3';
+window.APP_VERSION = 'v0.4.0';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -25,12 +25,12 @@ window.APP_VERSION = 'v0.3.3';
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Capybara">
-<title>Capybara Keeper</title>
+<title>Capybara</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=v0.3.3">
-<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.3.3">
-<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.3.3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=v0.3.3">
+<link rel="icon" href="icons/icon-192.png?v=v0.4.0">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.4.0">
+<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.4.0" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=v0.4.0">
 </head>
 <body>
 <div id="app">
@@ -39,21 +39,40 @@ window.APP_VERSION = 'v0.3.3';
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
       <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="hero"><img src="capybara-plush.png?v=v0.3.3" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
+      <div class="hero"><img src="capybara-plush.png?v=v0.4.0" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
+      <p class="slogan" data-i18n="app.slogan"></p>
       <p class="lead" data-i18n="welcome.lead"></p>
       <ul class="tips">
-        <li><i class="ic" data-icon="sparkle"></i><span data-i18n="welcome.tip1"></span></li>
-        <li><i class="ic" data-icon="heart"></i><span data-i18n="welcome.tip2"></span></li>
-        <li><i class="ic" data-icon="lock"></i><span data-i18n="welcome.tip3"></span></li>
+        <li><i class="ic" data-icon="clock"></i><span data-i18n="welcome.tip1"></span></li>
+        <li><i class="ic" data-icon="bell"></i><span data-i18n="welcome.tip2"></span></li>
+        <li><i class="ic" data-icon="star"></i><span data-i18n="welcome.tip3"></span></li>
       </ul>
-      <label class="btn big primary"><i class="ic" data-icon="camera"></i><span data-i18n="welcome.camera"></span>
+      <button class="btn big primary" id="btn-demo"><i class="ic" data-icon="heart"></i><span data-i18n="welcome.demo"></span></button>
+      <label class="btn"><i class="ic" data-icon="camera"></i><span data-i18n="welcome.camera"></span>
         <input type="file" accept="image/*" capture="environment" class="hidden-input" id="file-camera">
       </label>
-      <label class="btn big"><i class="ic" data-icon="image"></i><span data-i18n="welcome.gallery"></span>
+      <label class="btn link"><span data-i18n="welcome.gallery"></span>
         <input type="file" accept="image/*" class="hidden-input" id="file-gallery">
       </label>
-      <button class="btn link" id="btn-demo" data-i18n="welcome.demo"></button>
+      <p class="small-text center-text" data-i18n="welcome.privacy"></p>
+    </div>
+  </section>
+
+  <!-- ===== Установка на экран «Домой» (iPhone, Safari) ===== -->
+  <section class="screen" id="scr-install">
+    <div class="pad col gap">
+      <div class="lang-pick center-self" id="lang-pick-install"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
+      <div class="install-hero"><img src="icons/icon-192.png?v=v0.4.0" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
+      <ol class="steps">
+        <li><span class="step-n">1</span><span><span data-i18n="install.s1"></span> <i class="ic inline" data-icon="share"></i></span></li>
+        <li><span class="step-n">2</span><span><span data-i18n="install.s2"></span> <i class="ic inline" data-icon="addHome"></i></span></li>
+        <li><span class="step-n">3</span><span data-i18n="install.s3"></span></li>
+        <li><span class="step-n">4</span><span data-i18n="install.s4"></span></li>
+      </ol>
+      <p class="small-text" data-i18n="install.note"></p>
+      <div class="install-arrow" aria-hidden="true"><i class="ic" data-icon="arrow"></i></div>
+      <button class="btn link" id="btn-install-skip" data-i18n="install.skip"></button>
     </div>
   </section>
 
@@ -113,44 +132,75 @@ window.APP_VERSION = 'v0.3.3';
     </div>
   </section>
 
-  <!-- ===== Онбординг: режим ===== -->
-  <section class="screen" id="scr-mode">
+  <!-- ===== Онбординг: ребёнок ===== -->
+  <section class="screen" id="scr-setup">
+    <header class="topbar"><button class="icon-btn" data-back="scr-name"><i class="ic" data-icon="back"></i></button><h2 data-i18n="setup.title"></h2><span class="sp"></span></header>
     <div class="pad col gap">
-      <h2 class="center-text" data-i18n="mode.title"></h2>
-      <button class="choice" id="btn-mode-baseline">
-        <span class="choice-ico"><i class="ic" data-icon="book"></i></span>
-        <span><b data-i18n="mode.baseTitle"></b><br><small data-i18n="mode.baseText"></small></span>
-      </button>
-      <button class="choice" id="btn-mode-test">
-        <span class="choice-ico"><i class="ic" data-icon="heart"></i></span>
-        <span><b data-i18n="mode.testTitle"></b><br><small data-i18n="mode.testText"></small></span>
-      </button>
+      <div class="card col gap">
+        <h3 data-i18n="setup.age"></h3>
+        <div class="seg wide" id="setup-age"><button data-v="3">3–4</button><button data-v="5">5–6</button><button data-v="7">7–9</button><button data-v="10">10+</button></div>
+        <p class="small-text" data-i18n="setup.ageHint"></p>
+      </div>
+      <div class="card col gap">
+        <h3 data-i18n="setup.whom"></h3>
+        <div class="row gap wrap" id="setup-parents"></div>
+        <p class="small-text" data-i18n="setup.whomHint"></p>
+      </div>
+      <button class="btn big primary" id="btn-setup-next" data-i18n="common.next"></button>
     </div>
   </section>
 
-  <!-- ===== Главный экран ===== -->
+  <!-- ===== Онбординг: уведомления ===== -->
+  <section class="screen" id="scr-notify">
+    <header class="topbar"><button class="icon-btn" id="btn-notify-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="notify.title"></h2><span class="sp"></span></header>
+    <div class="pad col gap center">
+      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.4.0" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
+      <p class="lead" data-i18n="notify.lead"></p>
+      <div class="notify-status" id="notify-status"></div>
+      <button class="btn big primary" id="btn-notify-enable"><i class="ic" data-icon="bell"></i><span data-i18n="notify.enable"></span></button>
+      <button class="btn" id="btn-notify-test"><i class="ic" data-icon="bell"></i><span data-i18n="notify.test"></span></button>
+      <button class="btn link" id="btn-notify-install" data-i18n="notify.howInstall"></button>
+      <button class="btn link" id="btn-notify-next" data-i18n="notify.later"></button>
+    </div>
+  </section>
+
+  <!-- ===== Главный экран: капибара спит в домике ===== -->
   <section class="screen" id="scr-home">
     <header class="topbar home-top">
+      <button class="lvl-chip" id="btn-open-jar"><i class="ic star" data-icon="star"></i><span id="home-stars">0</span></button>
       <div class="dashes" id="home-dashes"></div>
-      <div class="row top-actions">
-        <button class="icon-btn" id="btn-open-diary" data-i18n-aria="home.diary"><i class="ic" data-icon="book"></i></button>
-        <button class="icon-btn" id="btn-open-settings" data-i18n-aria="home.settings"><i class="ic" data-icon="sliders"></i></button>
-        <button class="lvl-chip" id="btn-open-jar"><i class="ic star" data-icon="star"></i><span id="home-stars">0</span></button>
-      </div>
+      <button class="icon-btn" id="btn-open-parent" data-i18n-aria="home.parent"><i class="ic" data-icon="sliders"></i></button>
     </header>
-    <div class="home-pet"><div class="pet-host" id="pet-home-host"></div><div class="pet-name" id="home-name"></div></div>
-    <div class="rings" id="home-rings">
-      <button class="ring-btn" data-act="feed" data-i18n-aria="session.feed"><svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><i class="ic" data-icon="apple"></i></button>
-      <button class="ring-btn" data-act="bubbles" data-i18n-aria="session.bubbles"><svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><i class="ic" data-icon="shower"></i></button>
-      <button class="ring-btn" data-act="ball" data-i18n-aria="session.ball"><svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><i class="ic" data-icon="ball"></i></button>
+    <div class="home-scene">
+      <div class="house" id="house">
+        <svg class="house-svg" viewBox="0 0 360 300" aria-hidden="true">
+          <ellipse cx="180" cy="288" rx="168" ry="12" fill="#E9EEF3"/>
+          <rect x="248" y="34" width="26" height="52" rx="6" fill="#E2B8A5"/>
+          <path d="M28 128 L168 22 Q180 13 192 22 L332 128 Q340 136 330 140 L30 140 Q20 136 28 128Z" fill="#EDC3B0"/>
+          <path d="M44 132 L180 30 L316 132" fill="none" stroke="#F6D9CC" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+          <rect x="52" y="128" width="256" height="158" rx="26" fill="#FBF1E7"/>
+          <path d="M96 286 V196 a84 84 0 0 1 168 0 V286 Z" fill="#EADBCB"/>
+          <path d="M110 286 V200 a70 70 0 0 1 140 0 V286 Z" fill="#E3D2C0"/>
+          <circle cx="282" cy="166" r="15" fill="#E7EEF7"/><path d="M286 158a9 9 0 1 0 4 13 7 7 0 1 1-4-13z" fill="#C7D3E6"/>
+          <g fill="#F2B84B"><circle cx="76" cy="164" r="3"/><circle cx="92" cy="152" r="2.200"/></g>
+        </svg>
+        <div class="pet-host inhouse" id="pet-home-host"></div>
+      </div>
+      <div class="pet-name" id="home-name"></div>
+      <div class="home-status" id="home-status"></div>
     </div>
-    <div class="parent-panel" id="panel-test">
+    <div class="parent-panel" id="panel-start">
       <div class="panel-label" data-i18n="home.forAdult"></div>
-      <div class="row gap center wrap" id="dur-chips"></div>
-      <div class="row gap center wrap" id="parent-chips"></div>
+      <div class="rings" id="dur-rings"></div>
+      <div class="custom-dur hidden" id="custom-dur"><button class="mini-btn" id="dur-minus">−5</button><b id="dur-val">25</b><span data-i18n="common.minShort"></span><button class="mini-btn" id="dur-plus">+5</button></div>
+      <div class="row between small-row"><span class="lbl" data-i18n="home.warnLabel"></span><div class="seg" id="warn-seg"><button data-v="1" data-i18n="home.warn1"></button><button data-v="2" data-i18n="home.warn2"></button></div></div>
+      <div class="row gap wrap center" id="ctx-chips"></div>
       <button class="hold-btn" id="btn-start"><span class="hold-fill"></span><span class="hold-text"></span></button>
-      <div class="hold-hint" data-i18n="common.holdHint"></div>
-      <div class="req-row"><span><span data-i18n="home.reqToday"></span> <b id="req-today-test">0</b></span><button class="mini-btn" id="btn-req-plus-test">+1</button></div>
+      <div class="row between small-row">
+        <span class="hold-hint" data-i18n="common.holdHint"></span>
+        <button class="btn link tiny" id="btn-test-session" data-i18n="home.test"></button>
+      </div>
+      <button class="push-line" id="push-line"></button>
     </div>
     <div class="parent-panel" id="panel-baseline">
       <div class="panel-label"><span data-i18n="home.baseline"></span> · <span id="baseline-day"></span></div>
@@ -164,66 +214,110 @@ window.APP_VERSION = 'v0.3.3';
     </div>
   </section>
 
-  <!-- ===== Сеанс игры ===== -->
-  <section class="screen session" id="scr-session">
-    <div class="sky" id="sky"><div class="glow" id="sun"></div></div>
+  <!-- ===== Сессия идёт: проснулась, поздоровалась, ждёт ===== -->
+  <section class="screen scene day" id="scr-play">
     <header class="session-top">
-      <div class="dashes big" id="energy"></div>
-      <button class="lock-btn" id="btn-stop" data-i18n-aria="session.stop"><span class="hold-fill"></span><i class="ic" data-icon="lock"></i></button>
+      <div class="time-pill"><i class="ic" data-icon="clock"></i><b id="play-left">10:00</b></div>
+      <span class="sp"></span>
+      <button class="lock-btn" id="btn-stop" data-i18n-aria="play.stop"><span class="hold-fill"></span><i class="ic" data-icon="lock"></i></button>
     </header>
-    <div class="play-area" id="play-area">
-      <div class="pet-host play" id="pet-session-host"></div>
-      <div id="bubble-layer"></div>
-      <div id="ball" class="ball hidden"></div>
+    <div class="scene-main">
+      <div class="pet-host play" id="pet-play-host"></div>
     </div>
-    <div class="tray" id="tray"></div>
-    <nav class="activity-bar" id="activity-bar">
-      <button class="act-btn ring-btn active" data-act="feed" data-i18n-aria="session.feed"><svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><i class="ic" data-icon="apple"></i></button>
-      <button class="act-btn ring-btn" data-act="bubbles" data-i18n-aria="session.bubbles"><svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><i class="ic" data-icon="shower"></i></button>
-      <button class="act-btn ring-btn" data-act="ball" data-i18n-aria="session.ball"><svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><i class="ic" data-icon="ball"></i></button>
-      <button class="act-btn ring-btn small" data-act="hats" data-i18n-aria="session.hats"><svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/></svg><i class="ic" data-icon="hat"></i></button>
-    </nav>
-  </section>
-
-  <!-- ===== Конец сеанса: сон, миссия, передача телефона ===== -->
-  <section class="screen session night" id="scr-end">
-    <div class="sky night-sky"><i class="ic moon show" data-icon="moon"></i><div class="stars-bg show" id="stars-bg-end"></div></div>
-    <div class="end-wrap">
-      <div class="pet-host play" id="pet-end-host"></div>
-      <div class="mission-card hidden" id="mission-card">
-        <div class="mission-ico" id="mission-ico"></div>
-        <div class="mission-text" id="mission-text"></div>
-        <button class="icon-btn speak-btn" id="btn-mission-say" data-i18n-aria="end.repeat"><i class="ic" data-icon="speaker"></i></button>
-      </div>
-      <div class="handover hidden" id="handover">
-        <div class="handover-pic"><i class="ic hand-phone" data-icon="phone"></i><i class="ic hand-arrow" data-icon="arrow"></i><span class="hand-parent" id="hand-parent">👩</span></div>
-        <div class="handover-text" id="handover-text"></div>
-        <button class="hold-btn light" id="btn-confirm"><span class="hold-fill"></span><span class="hold-text" data-i18n="end.confirm"></span></button>
-        <div class="hold-hint light" data-i18n="common.holdHint"></div>
-      </div>
+    <div class="scene-card" id="play-card">
+      <div class="scene-title" id="play-title"></div>
+      <div class="scene-text" id="play-text"></div>
+      <div class="push-chip" id="play-push"></div>
     </div>
   </section>
 
-  <!-- ===== Итог: звезда + дневник ===== -->
+  <!-- ===== Напоминание (если приложение открыто) ===== -->
+  <section class="screen scene dusk" id="scr-remind">
+    <header class="session-top"><div class="time-pill warm"><i class="ic" data-icon="clock"></i><b id="remind-left">1:00</b></div><span class="sp"></span></header>
+    <div class="scene-main"><div class="pet-host play" id="pet-remind-host"></div></div>
+    <div class="scene-card">
+      <div class="scene-title" id="remind-title"></div>
+      <div class="scene-text" id="remind-text"></div>
+      <button class="btn big primary" id="btn-remind-go"><i class="ic" data-icon="mail"></i><span data-i18n="remind.go"></span></button>
+    </div>
+  </section>
+
+  <!-- ===== Миссия: 10–20 секунд на экране ===== -->
+  <section class="screen scene dusk" id="scr-mission">
+    <div class="scene-main top"><div class="pet-host mid" id="pet-mission-host"></div></div>
+    <div class="scene-card mission">
+      <button class="letter" id="letter"><i class="ic" data-icon="mail"></i><span id="letter-text"></span></button>
+      <div class="mission-open hidden" id="mission-open">
+        <div class="mission-cat" id="mission-cat"></div>
+        <div class="mission-row"><div class="mission-ico" id="mission-ico"></div><div class="mission-text" id="mission-text"></div><button class="icon-btn speak-btn" id="btn-mission-say" data-i18n-aria="mission.repeat"><i class="ic" data-icon="speaker"></i></button></div>
+        <button class="btn big primary ready-btn hidden" id="btn-ready" data-i18n="mission.ready"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Передача телефона: подтверждает взрослый ===== -->
+  <section class="screen scene dusk" id="scr-handover">
+    <div class="scene-main top"><div class="pet-host mid" id="pet-hand-host"></div></div>
+    <div class="scene-card">
+      <div class="handover-pic"><i class="ic hand-phone" data-icon="phone"></i><i class="ic hand-arrow" data-icon="arrow"></i><span class="hand-parent" id="hand-parent">👩</span></div>
+      <div class="scene-title" id="handover-text"></div>
+      <div class="scene-text" id="handover-mission"></div>
+      <button class="hold-btn" id="btn-confirm"><span class="hold-fill"></span><span class="hold-text" data-i18n="handover.confirm"></span></button>
+      <div class="hold-hint" data-i18n="common.holdHint"></div>
+    </div>
+  </section>
+
+  <!-- ===== Спасибо + звезда + настоящая игра ===== -->
   <section class="screen" id="scr-result">
     <div class="result-top" id="result-top">
-      <div class="big-star" id="big-star"><i class="ic" data-icon="star"></i></div>
+      <div class="result-hero"><div class="pet-host tiny" id="pet-res-host"></div><div class="big-star" id="big-star"><i class="ic" data-icon="star"></i></div></div>
       <div class="result-title" id="result-title"></div>
       <div class="result-sub" id="result-sub"></div>
     </div>
-    <div class="pad col gap diary-card">
-      <h3 data-i18n="result.diaryTitle"></h3>
-      <div class="field"><span data-i18n="result.tantrum"></span><div class="scale" id="res-tantrum"></div></div>
-      <div class="field"><span data-i18n="result.onTime"></span><div class="seg" id="res-ontime"><button data-v="1" data-i18n="common.yes"></button><button data-v="0" data-i18n="common.no"></button></div></div>
-      <div class="field"><span data-i18n="result.mission"></span><div class="seg" id="res-mission"><button data-v="1" data-i18n="common.yes"></button><button data-v="0" data-i18n="common.no"></button><button data-v="" data-i18n="common.dunno"></button></div></div>
-      <textarea id="res-notes" class="text-input area" data-i18n-ph="result.notes"></textarea>
-      <div class="row gap center"><button class="btn" id="btn-res-skip" data-i18n="common.skip"></button><button class="btn big primary" id="btn-res-save" data-i18n="common.save"></button></div>
+    <div class="pad col gap">
+      <div class="card col gap play-card">
+        <div class="panel-label" data-i18n="result.playLabel"></div>
+        <div class="mission-row"><div class="mission-ico" id="play-ico"></div><div class="mission-text" id="play-idea"></div></div>
+        <button class="btn link tiny" id="btn-play-other" data-i18n="result.other"></button>
+      </div>
+      <div class="card col gap diary-card">
+        <h3 data-i18n="result.diaryTitle"></h3>
+        <div class="field"><span data-i18n="result.conflict"></span><div class="scale" id="res-tantrum"></div></div>
+        <div class="field"><span data-i18n="result.mission"></span><div class="seg" id="res-mission"><button data-v="1" data-i18n="common.yes"></button><button data-v="0" data-i18n="common.no"></button><button data-v="" data-i18n="common.later"></button></div></div>
+        <textarea id="res-notes" class="text-input area" data-i18n-ph="result.notes"></textarea>
+      </div>
+      <button class="btn big primary" id="btn-res-save" data-i18n="result.done"></button>
+    </div>
+  </section>
+
+  <!-- ===== Родительская часть ===== -->
+  <section class="screen" id="scr-parent">
+    <header class="topbar"><button class="icon-btn" data-back="scr-home"><i class="ic" data-icon="back"></i></button><h2 data-i18n="parent.title"></h2><span class="sp"></span></header>
+    <div class="pad col gap">
+      <div class="card col gap" id="parent-session"></div>
+      <div class="card col gap">
+        <div class="row between"><h3 data-i18n="parent.push"></h3><span class="badge" id="parent-push-badge"></span></div>
+        <p class="small-text" id="parent-push-text"></p>
+        <div class="row gap wrap">
+          <button class="btn" id="btn-parent-push"></button>
+          <button class="btn" id="btn-parent-test"><i class="ic" data-icon="bell"></i><span data-i18n="notify.test"></span></button>
+        </div>
+        <p class="small-text" data-i18n="parent.iosLimits"></p>
+      </div>
+      <div class="card col gap">
+        <div class="stat-grid" id="parent-quick"></div>
+        <p class="small-text" data-i18n="analytics.only"></p>
+      </div>
+      <button class="menu-btn" id="btn-p-jar"><i class="ic" data-icon="gift"></i><span data-i18n="parent.rewards"></span><i class="ic chev" data-icon="arrow"></i></button>
+      <button class="menu-btn" id="btn-p-diary"><i class="ic" data-icon="chart"></i><span data-i18n="parent.history"></span><i class="ic chev" data-icon="arrow"></i></button>
+      <button class="menu-btn" id="btn-p-settings"><i class="ic" data-icon="sliders"></i><span data-i18n="parent.settings"></span><i class="ic chev" data-icon="arrow"></i></button>
+      <p class="small-text center-text" data-i18n="app.version"></p>
     </div>
   </section>
 
   <!-- ===== Копилка звёзд и награды ===== -->
   <section class="screen" id="scr-jar">
-    <header class="topbar"><button class="icon-btn" data-back="scr-home"><i class="ic" data-icon="back"></i></button><h2 data-i18n="jar.title"></h2><button class="icon-btn" id="btn-edit-rewards" data-i18n-aria="jar.edit"><i class="ic" data-icon="pencil"></i></button></header>
+    <header class="topbar"><button class="icon-btn" id="btn-jar-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="jar.title"></h2><button class="icon-btn" id="btn-edit-rewards" data-i18n-aria="jar.edit"><i class="ic" data-icon="pencil"></i></button></header>
     <div class="pad col gap">
       <div class="jar-wrap"><div class="jar" id="jar"><div class="jar-lid"></div><div class="jar-stars" id="jar-stars"></div></div><div class="jar-count"><i class="ic star" data-icon="star"></i><span id="jar-count">0</span></div></div>
       <div id="rewards-list" class="col gap"></div>
@@ -236,22 +330,23 @@ window.APP_VERSION = 'v0.3.3';
     </div>
   </section>
 
-  <!-- ===== Дневник ===== -->
+  <!-- ===== История и аналитика ===== -->
   <section class="screen" id="scr-diary">
-    <header class="topbar"><button class="icon-btn" data-back="scr-home"><i class="ic" data-icon="back"></i></button><h2 data-i18n="diary.title"></h2><span class="sp"></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-parent"><i class="ic" data-icon="back"></i></button><h2 data-i18n="diary.title"></h2><span class="sp"></span></header>
     <div class="pad col gap">
-      <div class="seg wide" id="mode-seg"><button data-v="baseline" data-i18n="diary.modeBase"></button><button data-v="test" data-i18n="diary.modeTest"></button></div>
+      <div class="card col gap"><h3 data-i18n="analytics.title"></h3><p class="small-text strong-note" data-i18n="analytics.only"></p><div id="stats"></div></div>
+      <div class="card col gap"><h3 data-i18n="analytics.weeks"></h3><div id="weeks"></div></div>
+      <div class="card col gap"><h3 data-i18n="analytics.missions"></h3><div id="mission-stats"></div></div>
+      <div class="card col gap"><h3 data-i18n="diary.sessions"></h3><div id="sessions-list"></div></div>
       <div class="card col gap">
+        <div class="seg wide" id="mode-seg"><button data-v="baseline" data-i18n="diary.modeBase"></button><button data-v="test" data-i18n="diary.modeTest"></button></div>
         <div class="row between"><h3 data-i18n="diary.day"></h3><input type="date" id="day-date" class="date-input"></div>
         <div class="row between"><span class="lbl"><i class="ic" data-icon="phone"></i><span data-i18n="diary.requests"></span></span><div class="stepper" data-k="requests"><button>−</button><b>0</b><button>+</button></div></div>
         <div class="row between"><span class="lbl"><i class="ic" data-icon="drop"></i><span data-i18n="diary.tantrums"></span></span><div class="stepper" data-k="tantrums"><button>−</button><b>0</b><button>+</button></div></div>
         <div class="field"><span data-i18n="diary.strongest"></span><div class="scale" id="day-int"></div></div>
-        <div class="field"><span data-i18n="diary.interest"></span><div class="scale" id="day-interest"></div></div>
         <textarea id="day-notes" class="text-input area" data-i18n-ph="diary.dayNotes"></textarea>
         <div class="small-text" id="day-phase"></div>
       </div>
-      <div class="card col gap"><h3 data-i18n="diary.summary"></h3><div id="stats"></div></div>
-      <div class="card col gap"><h3 data-i18n="diary.sessions"></h3><div id="sessions-list"></div></div>
       <div class="row gap wrap center">
         <button class="btn" id="btn-csv-sessions"><i class="ic" data-icon="download"></i><span data-i18n="diary.csvSessions"></span></button>
         <button class="btn" id="btn-csv-days"><i class="ic" data-icon="download"></i><span data-i18n="diary.csvDays"></span></button>
@@ -261,10 +356,15 @@ window.APP_VERSION = 'v0.3.3';
 
   <!-- ===== Настройки ===== -->
   <section class="screen" id="scr-settings">
-    <header class="topbar"><button class="icon-btn" data-back="scr-home"><i class="ic" data-icon="back"></i></button><h2 data-i18n="settings.title"></h2><span class="sp"></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-parent"><i class="ic" data-icon="back"></i></button><h2 data-i18n="settings.title"></h2><span class="sp"></span></header>
     <div class="pad col gap">
       <div class="card col gap">
         <div class="field"><span data-i18n="settings.language"></span><div class="lang-pick" id="lang-pick-settings"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div></div>
+      </div>
+      <div class="card col gap">
+        <div class="field"><span data-i18n="setup.age"></span><div class="seg wide" id="set-age"><button data-v="3">3–4</button><button data-v="5">5–6</button><button data-v="7">7–9</button><button data-v="10">10+</button></div></div>
+        <div class="field"><span data-i18n="settings.warn"></span><div class="seg" id="set-warn"><button data-v="1" data-i18n="home.warn1"></button><button data-v="2" data-i18n="home.warn2"></button></div></div>
+        <div class="field"><span data-i18n="settings.grace"></span><div class="seg" id="set-grace"><button data-v="30" data-i18n="settings.g30"></button><button data-v="60" data-i18n="settings.g60"></button><button data-v="120" data-i18n="settings.g120"></button><button data-v="300" data-i18n="settings.g300"></button></div></div>
       </div>
       <div class="card col gap">
         <label class="field"><span data-i18n="settings.petName"></span><input type="text" id="set-name" class="text-input" maxlength="20"></label>
@@ -280,9 +380,6 @@ window.APP_VERSION = 'v0.3.3';
         <div class="row gap"><input class="text-input emoji-input" id="p0-emoji" maxlength="4"><input class="text-input" id="p0-dat"></div>
         <div class="row gap"><input class="text-input emoji-input" id="p1-emoji" maxlength="4"><input class="text-input" id="p1-dat"></div>
         <p class="small-text" data-i18n="settings.whomHint"></p>
-      </div>
-      <div class="card col gap">
-        <div class="field"><span data-i18n="settings.grace"></span><div class="seg" id="set-grace"><button data-v="30" data-i18n="settings.g30"></button><button data-v="60" data-i18n="settings.g60"></button><button data-v="90" data-i18n="settings.g90"></button><button data-v="120" data-i18n="settings.g120"></button></div></div>
       </div>
       <div class="card col gap">
         <button class="btn" id="btn-export-json"><i class="ic" data-icon="download"></i><span data-i18n="settings.backup"></span></button>
@@ -304,10 +401,10 @@ window.APP_VERSION = 'v0.3.3';
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
-<script src="locales/ru.js?v=v0.3.3"></script>
-<script src="locales/en.js?v=v0.3.3"></script>
-<script src="i18n.js?v=v0.3.3"></script>
-<script src="icons.js?v=v0.3.3"></script>
-<script src="app.js?v=v0.3.3"></script>
+<script src="locales/ru.js?v=v0.4.0"></script>
+<script src="locales/en.js?v=v0.4.0"></script>
+<script src="i18n.js?v=v0.4.0"></script>
+<script src="icons.js?v=v0.4.0"></script>
+<script src="app.js?v=v0.4.0"></script>
 </body>
 </html>

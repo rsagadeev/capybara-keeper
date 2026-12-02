@@ -1,10 +1,10 @@
-# Заголовки кэша для статического сайта. Render не читает файл _headers
-# (это формат Netlify/Cloudflare Pages) — только это поле или настройки в Dashboard.
+# Старый статический сайт: теперь только переадресация на новый сервис.
+# Сам сервис capybara-keeper-app (Node: приложение + пуши) создан отдельно, его ключи VAPID — в Environment на Render.
 services:
   - type: web
     runtime: static
     name: capybara-keeper
-    buildCommand: sh build.sh
+    buildCommand: sh build-redirect.sh
     staticPublishPath: public
     headers:
       - path: /
@@ -16,3 +16,7 @@ services:
       - path: /sw.js
         name: Cache-Control
         value: no-cache
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

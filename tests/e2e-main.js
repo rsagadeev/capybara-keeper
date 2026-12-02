@@ -1,136 +1,186 @@
+/* Главный сквозной тест v0.4: сон → сессия → напоминание → миссия → «Я готов!» → подтверждение взрослым → звезда.
+ * Запуск: сервер `PORT=8765 node server/server.js` (после `sh build.sh`), затем
+ *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-main.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
 const fs = require('fs');
-const OUT = '/workspace/capybara-pet/screenshots-review/';
+const OUT = '/workspace/capybara-pet/screenshots-review/v04/';
 const LANG = process.env.TEST_LANG || 'ru';
-const BASE = (process.env.BASE_URL || 'http://localhost:8765/') + 'index.html?speed=60&nofs=1';
-const PFX = LANG === 'ru' ? '' : LANG + '-';
+const ROOT = process.env.BASE_URL || 'http://localhost:8765/';
+const BASE = ROOT + '?speed=60';
+const PFX = LANG + '-';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+fs.mkdirSync(OUT, { recursive: true });
+let fails = 0;
+const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fails++; process.exitCode = 1; } };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: false, isMobile: false, acceptDownloads: true, locale: LANG === 'ru' ? 'ru-RU' : 'en-US' });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, acceptDownloads: true, locale: LANG === 'ru' ? 'ru-RU' : 'en-US' });
+  // голос: записываем, что капибара говорит (фолбэк без уведомлений)
+  await ctx.addInitScript(() => { window.__spoken = []; if (window.speechSynthesis) speechSynthesis.speak = u => { window.__spoken.push(u.text); }; });
   const p = await ctx.newPage();
-  const errs = []; p.on('pageerror', e => errs.push('pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
-  const shot = async n => { await p.screenshot({ path: OUT + PFX + n + '.png' }); console.log('shot', n); };
-  const hold = async (sel, ms = 2200) => { const bb = await p.locator(sel).boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await sleep(ms); await p.mouse.up(); await sleep(300); };
-  const vis = async sel => p.locator(sel).isVisible();
-  const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
-
-  await p.goto(BASE); await p.waitForSelector("h1", { timeout: 20000 }); await sleep(500);
+  const errs = []; p.on('pageerror', e => errs.push('pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  const shot = async n => { await p.screenshot({ path: OUT + PFX + n + '.png' }); console.log('shot', OUT + PFX + n + '.png'); };
+  const hold = async (sel, ms = 2200) => { const bb = await p.locator(sel).boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await sleep(ms); await p.mouse.up(); await sleep(250); };
+  const vis = sel => p.locator(sel).isVisible();
+  const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('capy.v1')));
   const T = (k, v) => p.evaluate(([k, v]) => t(k, v), [k, v]);
-  check((await p.evaluate(() => I18N.lang)) === LANG, 'язык по умолчанию из navigator.language: ' + LANG);
-  check((await p.textContent('h1')) === (await T('app.name')), 'заголовок на нужном языке: ' + (await p.textContent('h1')));
-  check((await p.getAttribute('html', 'lang')) === LANG, 'html lang = ' + LANG);
-  // переключатель языка на первом экране туда и обратно
+  const unlock = async () => { await sleep(200); await hold('#gate-hold'); };
+
+  // ---------- приветствие и язык ----------
+  await p.goto(BASE); await p.waitForSelector('#scr-welcome.active', { timeout: 20000 }); await sleep(700);
+  check((await p.evaluate(() => I18N.lang)) === LANG, 'язык по умолчанию: ' + LANG);
+  check((await p.textContent('h1')) === (await T('app.name')), 'заголовок: ' + (await p.textContent('h1')));
   const other = LANG === 'ru' ? 'en' : 'ru';
-  await p.click(`#lang-pick-welcome button[data-lang="${other}"]`); await sleep(200);
-  const h1o = await p.textContent('h1');
-  await p.click(`#lang-pick-welcome button[data-lang="${LANG}"]`); await sleep(200);
-  check(h1o !== (await p.textContent('h1')), 'переключатель языка меняет текст: ' + h1o);
+  await p.click(`#lang-pick-welcome button[data-lang="${other}"]`); await sleep(150); const lead2 = await p.textContent('#scr-welcome .lead');
+  await p.click(`#lang-pick-welcome button[data-lang="${LANG}"]`); await sleep(150);
+  check(lead2 !== (await p.textContent('#scr-welcome .lead')), 'переключатель языка работает');
+  check(!(await p.locator('#scr-session, #home-rings, .act-btn, #ball, #tray').count()), 'мини-игр и колец ухода больше нет');
   await shot('01-welcome');
-  await p.click('#btn-demo'); await sleep(600);
-  check(await vis('#scr-name'), 'demo → экран имени');
-  await p.fill('#pet-name', LANG === 'ru' ? 'Капа' : 'Cappy'); await p.click('#btn-name-next'); await sleep(400);
-  check(await vis('#scr-mode'), 'экран выбора режима'); await shot('02-mode');
-  await p.click('#btn-mode-baseline'); await sleep(500);
-  check(await vis('#panel-baseline'), 'главная в режиме базовой недели');
-  await p.click('#btn-req-plus'); await p.click('#btn-req-plus'); await p.click('#btn-req-plus'); await p.click('#btn-tan-plus');
-  await p.click('#home-int-scale button:nth-child(4)'); await sleep(400);
-  check((await p.textContent('#req-today')) === '3', 'счётчик просьб = 3');
-  await shot('03-home-baseline');
-  // Короткое нажатие не открывает замок
-  await p.click('#btn-go-test'); await sleep(300);
-  await p.click('#gate-hold'); await sleep(300);
-  check(await vis('#gate'), 'короткое нажатие не открывает замок');
-  await hold('#gate-hold');
-  check(await vis('#panel-test'), 'долгое нажатие: перешли в тест');
-  await sleep(2600);
+  // ---------- онбординг ----------
+  await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active');
+  await p.fill('#pet-name', LANG === 'ru' ? 'Капа' : 'Capy'); await p.click('#btn-name-next');
+  await p.waitForSelector('#scr-setup.active'); await p.click('#setup-age button[data-v="7"]'); await sleep(200);
+  await shot('02-setup');
+  await p.click('#btn-setup-next'); await p.waitForSelector('#scr-notify.active'); await sleep(400);
+  check((await p.textContent('#notify-status')) === (await T('notify.off')), 'уведомления ещё не включены');
+  await shot('03-notify');
+  await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active'); await sleep(1400);
+  let s = await st();
+  check(s.onboarded && s.settings.age === 7, 'онбординг сохранён, возраст 7');
+  check(s.rewards.map(r => r.cost).join(',') === '3,5,10,15', 'награды по умолчанию 3/5/10/15');
+  check(await p.evaluate(() => homePet.stage.classList.contains('sleep')), 'на главной капибара спит');
   await p.click('#pet-home-host'); await sleep(700);
-  await shot('04-home-test-awake');
-  // Сеанс
+  check(await p.evaluate(() => homePet.stage.classList.contains('sleep')), 'нажатие не будит (без зазывания)');
+  await sleep(2000);
+  await shot('04-home-sleeping');
+  // длительность и напоминание
+  await p.click('#dur-rings .ring-btn[data-min="20"]'); await sleep(150);
+  check((await p.textContent('#btn-start .hold-text')).includes('20'), 'выбрали 20 минут');
+  await p.click('#dur-rings .ring-btn[data-min="c"]'); await sleep(150); await p.click('#dur-plus'); await sleep(150);
+  check((await st()).settings.minutes === 30 && await vis('#custom-dur'), 'своя длительность: 30');
+  await p.click('#dur-rings .ring-btn[data-min="10"]'); await sleep(150);
+  await p.click('#warn-seg button[data-v="2"]'); await p.click('#ctx-chips .chip[data-ctx="restaurant"]'); await sleep(150);
+  // ---------- сессия ----------
+  await p.click('#btn-start'); await sleep(300);
+  check(await vis('#scr-home'), 'короткое нажатие не запускает сессию');
   await hold('#btn-start');
-  check(await vis('#scr-session'), 'сеанс начался');
-  await sleep(800);
-  // кормление: тянем морковку на питомца
-  const food = await p.locator('.food').first().boundingBox(); const pet = await p.locator('#pet-session-host').boundingBox();
-  await p.mouse.move(food.x + 35, food.y + 35); await p.mouse.down();
-  for (let i = 1; i <= 10; i++) { await p.mouse.move(food.x + 35 + (pet.x + pet.width / 2 - food.x - 35) * i / 10, food.y + 35 + (pet.y + pet.height * .55 - food.y - 35) * i / 10); await sleep(30); }
-  await shot('05-session-feed-drag');
-  await p.mouse.up(); await sleep(300);
-  check((await p.locator('#pet-session-host .pet-body').getAttribute('class')).includes('chomp'), 'питомец жуёт после кормления');
-  await sleep(600);
-  await p.click('.act-btn[data-act="hats"]'); await sleep(200); await p.click('.hat-pick:nth-child(2)'); await sleep(500);
-  check(await p.locator('#pet-session-host .hat svg').count() === 1, 'надели корону (SVG-шапка)');
-  await p.click('.act-btn[data-act="bubbles"]'); await sleep(1800);
-  const nb = await p.locator('.soap').count(); check(nb > 0, 'пузыри появляются: ' + nb);
-  await shot('06-session-bubbles');
-  await p.click('.act-btn[data-act="ball"]'); await sleep(900); await p.click('#ball', { force: true }); await sleep(300);
-  // ждём предупреждения за 2 минуты (на 8-й секунде при speed=60)
-  await p.waitForFunction(() => JSON.parse(localStorage.getItem('capy.v1')).active.w2 === true, null, { timeout: 15000 });
-  await sleep(400); await shot('07-session-tired-warning');
-  await p.waitForSelector('#scr-end.active', { timeout: 20000 });
-  check(true, 'сеанс закончился, экран сна');
-  await p.waitForSelector('#handover:not(.hidden)', { timeout: 10000 }); await sleep(700);
-  check(await vis('#mission-card'), 'карточка задания с настоящей игрушкой');
-  await shot('08-end-sleep-mission-handover');
+  check(await vis('#scr-play'), 'сессия началась: капибара просыпается');
+  s = await st(); const a = s.active;
+  check(a && a.minutes === 10 && a.ctx === 'restaurant' && Math.abs((a.end - a.warnAt) - 120000 / 60) < 5, 'сессия: 10 мин, напоминание за 2 мин, контекст «в кафе»');
+  await sleep(2600);
+  check(await p.evaluate(() => playPet.stage.classList.contains('m-joy')), 'состояние «радость» при приветствии');
+  await shot('05-session-start');
+  await p.waitForFunction(() => S.active && S.active.server != null, null, { timeout: 10000 });
+  s = await st(); check(s.active.server === 'nopush', 'сервер принял расписание (без подписки — nopush): ' + s.active.server);
+  const srv = await p.evaluate(() => fetch('/api/session?deviceId=' + S.deviceId).then(r => r.json()));
+  check(srv.session && srv.session.sid === s.active.id && srv.session.warnAt && srv.session.endAt, 'на сервере есть сессия с warnAt и endAt');
+  // перезагрузка посреди сессии
+  await p.reload(); await p.waitForSelector('#scr-play.active', { timeout: 10000 });
+  check(true, 'после перезагрузки сессия восстановлена');
+  check(await p.evaluate(() => playPet.stage.classList.contains('m-wait')), 'состояние «ожидание»');
+  // напоминание в приложении (фолбэк без пушей) + голос
+  await p.waitForSelector('#scr-remind.active', { timeout: 15000 }); await sleep(500);
+  check(await p.evaluate(() => remindPet.stage.classList.contains('m-remind')), 'состояние «напоминание»');
+  const spoken = await p.evaluate(() => window.__spoken.join(' | '));
+  check(spoken.includes((await T('remind.voice')).slice(0, 20)), 'голосовое напоминание прозвучало');
+  await shot('06-remind');
+  // ждём конец — автоматически экран миссии
+  await p.waitForSelector('#scr-mission.active', { timeout: 15000 }); await sleep(600);
+  check(await p.evaluate(() => missionPet.stage.classList.contains('m-help')), 'состояние «просьба о помощи»');
+  await p.click('#letter'); const t0 = Date.now();
+  await p.waitForSelector('#btn-ready:not(.hidden)', { timeout: 10000 }); const dt = Date.now() - t0;
+  check(dt > 3000 && dt < 8000, '«Я готов!» появляется через ' + dt + ' мс (экран миссии 10–20 с)');
+  s = await st(); const mid = s.active.mission.id;
+  const ctxOk = await p.evaluate(id => MISSIONS.find(m => m.id === id).ctx.includes('restaurant'), mid);
+  check(ctxOk, 'миссия подходит для кафе: ' + mid);
+  check((await p.textContent('#mission-text')).length > 10, 'текст миссии: ' + (await p.textContent('#mission-text')));
+  await sleep(700); await shot('07-mission');
+  await p.click('#btn-ready'); await p.waitForSelector('#scr-handover.active');
+  check((await st()).stars === 0, 'звезды нет, пока взрослый не подтвердил');
+  await shot('08-handover');
+  await p.click('#btn-confirm'); await sleep(300);
+  check(await vis('#scr-handover') && (await st()).stars === 0, 'короткое нажатие не подтверждает');
   await hold('#btn-confirm');
-  check(await vis('#scr-result'), 'экран итога');
-  check((await p.textContent('#result-title')) === (await T('result.star')), 'звезда выдана при возврате вовремя');
-  await sleep(1200); await shot('09-result-star');
-  await p.click('#res-tantrum button:nth-child(2)'); await p.click('#res-mission button[data-v="1"]'); await p.fill('#res-notes', LANG === 'ru' ? 'Отдал сам, пошёл укрывать капибару' : 'Gave it back himself, went to tuck in the capybara');
-  await p.click('#btn-res-save'); await sleep(400);
-  check((await p.textContent('#home-stars')) === '1', 'звёзд на главной: 1');
-  // Копилка
-  await p.click('#btn-open-jar'); await sleep(500);
-  await shot('10-jar');
-  // Второй сеанс с опозданием: ставим грейс 30 с через localStorage-логику настроек
-  await p.click('[data-back="scr-home"] >> nth=0').catch(()=>{}); await p.evaluate(() => show('scr-home'));
-  await p.click('#btn-open-settings'); await hold('#gate-hold'); await sleep(300);
-  check(await vis('#scr-settings'), 'настройки открылись');
-  check((await p.inputValue('#p0-dat')) === (LANG === 'ru' ? 'маме' : 'Mom'), 'родитель по умолчанию: ' + (await p.inputValue('#p0-dat')));
-  // смена языка в настройках и обратно
-  await p.click(`#lang-pick-settings button[data-lang="${other}"]`); await sleep(200);
-  const st1 = await p.textContent('#scr-settings h2'); const pd = await p.inputValue('#p0-dat');
-  await p.click(`#lang-pick-settings button[data-lang="${LANG}"]`); await sleep(200);
-  check(st1 !== (await p.textContent('#scr-settings h2')) && pd !== (await p.inputValue('#p0-dat')), `язык в настройках: ${st1} / ${pd}`);
-  await p.click('#set-grace button[data-v="30"]');
-  await shot('11-settings');
-  await p.evaluate(() => show('scr-home')); await sleep(300);
-  await p.click('#dur-chips button:nth-child(1)'); await sleep(200);
-  await hold('#btn-start');
-  // перезагрузка посреди сеанса — сеанс продолжается
-  await sleep(1000); await p.reload(); await sleep(800);
-  check(await vis('#scr-session'), 'после перезагрузки сеанс продолжается');
-  await p.waitForSelector('#handover:not(.hidden)', { timeout: 20000 });
-  await sleep(31000);
-  await hold('#btn-confirm');
-  check((await p.textContent('#result-title')) !== (await T('result.star')), 'при опоздании звезды нет');
-  await shot('12-result-late-no-star');
-  await p.click('#btn-res-skip'); await sleep(300);
-  check((await p.textContent('#home-stars')) === '1', 'звёзды не сгорели: 1');
-  // ещё звёзды для проверки награды
-  await p.evaluate(() => { S.stars = 3; S.starsEarned = 3; save(); show('scr-jar'); }); await sleep(400);
-  check(await p.locator('.reward .btn').count() === 1, 'кнопка «Получить» для награды за 3 ⭐');
-  await p.click('.reward .btn'); await hold('#gate-hold'); await sleep(500);
+  check(await vis('#scr-result'), 'экран благодарности');
+  check(await p.evaluate(() => resPet.stage.classList.contains('m-thanks')), 'состояние «благодарность»');
+  check((await st()).stars === 1, 'звезда после подтверждения взрослым: 1');
+  check((await p.textContent('#play-idea')).length > 5, 'предложение настоящей игры: ' + (await p.textContent('#play-idea')));
+  await sleep(1400); await shot('09-result-star');
+  await p.click('#res-tantrum button:nth-child(2)'); await p.click('#res-mission button[data-v="1"]'); await p.fill('#res-notes', 'ok');
+  await p.click('#btn-res-save'); await p.waitForSelector('#scr-home.active'); await sleep(500);
+  check(await p.evaluate(() => homePet.stage.classList.contains('m-rest') || homePet.moodName === 'rest'), 'состояние «отдых»');
+  await sleep(2800);
+  check(await p.evaluate(() => homePet.stage.classList.contains('sleep')), 'после отдыха — снова сон');
+  s = await st();
+  check(s.sessions.length === 1 && s.sessions[0].missionDone === true && s.sessions[0].tantrum === 1 && s.sessions[0].ctx === 'restaurant', 'запись сессии в истории');
+  // ---------- тестовый режим: 2 мин, напоминание через 1 мин ----------
+  await p.click('#btn-test-session'); await unlock();
+  check(await vis('#scr-play'), 'тестовая сессия началась');
+  s = await st();
+  check(s.active.test && s.active.minutes === 2 && Math.abs((s.active.warnAt - s.active.start) - 60000 / 60) < 5 && Math.abs((s.active.end - s.active.start) - 120000 / 60) < 5, 'тест: 2 мин, напоминание через 1 мин');
+  // родитель заканчивает раньше
+  await p.evaluate(() => show('scr-parent')); await sleep(300);
+  check((await p.textContent('#parent-session')).length > 5, 'в родительской части видна активная сессия');
+  await p.click('#parent-session .btn.primary'); await p.waitForSelector('#scr-mission.active');
+  await p.click('#letter'); await p.waitForSelector('#btn-ready:not(.hidden)', { timeout: 10000 }); await p.click('#btn-ready');
+  await hold('#btn-confirm'); await p.click('#btn-res-save'); await sleep(300);
+  check((await st()).stars === 2, 'вторая звезда: 2');
+  // ---------- отмена сессии ----------
+  await hold('#btn-start'); await sleep(500);
+  await p.evaluate(() => show('scr-parent')); await sleep(300);
+  await p.click('#parent-session .btn.danger'); await unlock(); await sleep(300);
+  s = await st(); check(!s.active && s.sessions.length === 2 && s.stars === 2, 'отмена: без записи и без потери звёзд');
+  // ---------- восстановление с сервера, если локальные данные потерялись ----------
+  await p.evaluate(() => show('scr-home')); await hold('#btn-start');
+  await p.waitForFunction(() => S.active && S.active.server != null, null, { timeout: 10000 });
+  const sid = (await st()).active.id;
+  await p.evaluate(() => { const x = JSON.parse(localStorage.getItem('capy.v1')); x.active = null; localStorage.setItem('capy.v1', JSON.stringify(x)); });
+  await p.goto(ROOT + '?speed=60'); await sleep(2500);
+  s = await st(); check(s.active && s.active.id === sid && await vis('#scr-play'), 'сессия восстановлена с сервера');
+  await p.evaluate(() => cancelSession()); await sleep(300);
+  // ---------- уведомление → экран миссии ----------
+  await hold('#btn-start'); await sleep(300);
+  await p.goto(ROOT + '?speed=60&go=mission&from=warn'); await p.waitForSelector('#scr-mission.active', { timeout: 8000 });
+  check(true, 'ссылка из уведомления (?go=mission) открывает миссию');
+  await p.evaluate(() => cancelSession()); await sleep(300);
+  // ---------- награды ----------
+  await p.evaluate(() => { S.stars = 3; save(); show('scr-jar'); }); await sleep(400);
+  check(await p.locator('.reward .btn').count() === 1, 'можно получить награду за 3 ★');
+  await shot('10-rewards');
+  await p.click('.reward .btn'); await unlock(); await sleep(400);
   check((await p.textContent('#jar-count')) === '0', 'награда списала 3 звезды');
-  await p.click('#btn-edit-rewards'); await hold('#gate-hold'); await sleep(300);
-  await p.click('#btn-add-reward'); await sleep(200);
-  await shot('13-rewards-edit');
-  await p.click('#btn-rewards-done'); await sleep(200);
-  // Дневник
-  await p.evaluate(() => show('scr-home'));
-  await p.click('#btn-open-diary'); await hold('#gate-hold'); await sleep(400);
-  check(await vis('#scr-diary'), 'дневник открылся');
-  await p.click('#day-interest button:nth-child(4)');
-  await shot('14-diary');
-    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btn-csv-sessions')]);
-  const path = OUT + '../test-sessions.csv'; await dl.saveAs('/tmp/test-sessions.csv');
-  const csv = fs.readFileSync('/tmp/test-sessions.csv', 'utf8'); console.log(csv.slice(0, 400));
-  check(csv.split('\n').length === 3, 'CSV: заголовок + 2 сеанса'); check(csv.replace('\ufeff','').startsWith((await p.evaluate(() => tv('diary.csvS')[0]))), 'CSV-заголовки на нужном языке');
-  // офлайн: service worker
+  // ---------- родитель: аналитика ----------
+  await p.evaluate(() => show('scr-home')); await p.click('#btn-open-parent'); await unlock();
+  check(await vis('#scr-parent'), 'родительская часть открылась через замок');
+  await shot('11-parent');
+  await p.click('#btn-p-diary'); await sleep(400);
+  check((await p.textContent('#scr-diary .strong-note')) === (await T('analytics.only')), 'подпись: только сессии Капибары, не всё экранное время');
+  check(await p.locator('#weeks .wk').count() === 6, 'тренд по неделям (6 недель)');
+  const statsTxt = await p.textContent('#stats'); check(statsTxt.includes('100%') || statsTxt.includes('50%') || statsTxt.includes('0%'), 'доля «вовремя» посчитана');
+  await shot('12-analytics');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btn-csv-sessions')]);
+  await dl.saveAs('/tmp/test-sessions-' + LANG + '.csv'); const csv = fs.readFileSync('/tmp/test-sessions-' + LANG + '.csv', 'utf8');
+  check(csv.trim().split('\n').length === 3, 'CSV: заголовок + 2 сессии');
+  // ---------- настройки ----------
+  await p.evaluate(() => show('scr-settings')); await sleep(300);
+  await p.click(`#lang-pick-settings button[data-lang="${other}"]`); await sleep(150); const h2o = await p.textContent('#scr-settings h2');
+  await p.click(`#lang-pick-settings button[data-lang="${LANG}"]`); await sleep(150);
+  check(h2o !== (await p.textContent('#scr-settings h2')), 'язык меняется в настройках');
+  await p.click('#set-warn button[data-v="1"]'); check((await st()).settings.warnMin === 1, 'напоминание за 1 мин в настройках');
+  // service worker
   const sw = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && (r.active || r.installing || r.waiting)); });
   check(sw, 'service worker зарегистрирован');
-  const cyr = await p.evaluate(() => /[а-яё]/i.test(document.body.innerText));
-  if (LANG === 'en') { await p.evaluate(() => show('scr-home')); await sleep(300); const txt = await p.evaluate(() => document.body.innerText); const m = txt.replace(/Русский/g, '').match(/.{0,20}[а-яё]+.{0,20}/gi); check(!m, 'в английском интерфейсе нет кириллицы ' + (m ? JSON.stringify(m.slice(0,5)) : '')); }
+  if (LANG === 'en') { await p.evaluate(() => show('scr-home')); await sleep(300); const txt = await p.evaluate(() => document.querySelector('.screen.active').innerText); check(!/[а-яё]/i.test(txt), 'EN: на главной нет кириллицы'); }
+  // ---------- iPhone в Safari: сначала установка на экран «Домой» ----------
+  const ios = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: LANG === 'ru' ? 'ru-RU' : 'en-US', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' });
+  const ip = await ios.newPage(); await ip.goto(ROOT); await ip.waitForSelector('#scr-install.active', { timeout: 10000 }); await sleep(600);
+  check(true, 'iPhone Safari: экран установки на экран «Домой»');
+  await ip.screenshot({ path: OUT + PFX + '00-ios-install.png' });
+  await ip.click('#btn-install-skip'); await ip.waitForSelector('#scr-welcome.active'); check(true, 'можно продолжить без установки');
+  const ip2 = await ios.newPage(); await ip2.goto(ROOT + '?standalone=1'); await ip2.waitForSelector('#scr-welcome.active', { timeout: 10000 }); check(true, 'iPhone с экрана «Домой»: сразу приветствие');
+  await ios.close();
   console.log('ERRORS:', errs.length ? errs.join('\n') : 'none');
+  check(!errs.length, 'нет ошибок в консоли');
+  console.log(fails ? `FAILED: ${fails}` : 'ALL PASSED');
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

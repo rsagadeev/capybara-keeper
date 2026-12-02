@@ -47,3 +47,17 @@ const HAT = {
 };
 const HAT_IDS = Object.keys(HAT), FOOD_IDS = Object.keys(FOOD);
 function applyIcons(root = document) { root.querySelectorAll('[data-icon]').forEach(el => { if (!el.dataset.done) { el.innerHTML = ICON[el.dataset.icon] || ''; el.dataset.done = 1; } }); }
+/* v0.4: иконки для сессий, уведомлений и установки на экран «Домой» */
+Object.assign(ICON, {
+  bell: _s('<path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5z"/><path d="M10 20.500a2.200 2.200 0 0 0 4 0"/>'),
+  bellOff: _s('<path d="M6.500 16.500V11a5.500 5.500 0 0 1 8.300-4.700M17.500 11v5.500l1.500 1.500H5"/><path d="M10 20.500a2.200 2.200 0 0 0 4 0"/><path d="M4 4l16 16"/>'),
+  share: _s('<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/>'),
+  addHome: _s('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>'),
+  house: _s('<path d="M4 11l8-6.500 8 6.500"/><path d="M6.500 9.500V19a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V9.500"/><path d="M10 20v-4.500a2 2 0 0 1 4 0V20"/>'),
+  clock: _s('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>'),
+  chart: _s('<path d="M5 19V11M10 19V6M15 19v-5M20 19V9"/>'),
+  gift: _s('<rect x="4" y="9" width="16" height="4" rx="1"/><path d="M5.500 13v6a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-6M12 9v11"/><path d="M12 9C10.500 5 7 5.500 7.500 7.500S12 9 12 9zM12 9c1.500-4 5-3.500 4.500-1.500S12 9 12 9z"/>'),
+  mail: _s('<rect x="3.500" y="6" width="17" height="12.500" rx="2.500"/><path d="M4.500 7.500l7.500 6 7.500-6"/>'),
+  play: _s('<path d="M8 5.500v13l10-6.500z"/>'),
+  x: _s('<path d="M6 6l12 12M18 6L6 18"/>'),
+});
