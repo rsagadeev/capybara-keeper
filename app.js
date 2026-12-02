@@ -326,7 +326,7 @@ function useDemo() {
   const im = new Image();
   im.onload = () => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, 0, 0, 512, 512);
-    draftPet = { img: cv.toDataURL('image/png'), headTop: .1484, eyes: [{ x: .3683, y: .3099 }, { x: .5861, y: .3099 }], eyeR: .026, hatX: .4772, lidColor: ['#A0703F', '#A0703F'] };
+    draftPet = { img: cv.toDataURL('image/png'), headTop: .1523, eyes: [{ x: 183/512, y: 160/512 }, { x: 317/512, y: 161/512 }], eyeR: 25/512, hatX: 250/512, lidColor: ['#C18249', '#9D693C'] };
     openName();
   };
   im.src = 'capybara-plush.png';
