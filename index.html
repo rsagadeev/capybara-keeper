@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.4.2';
+window.APP_VERSION = 'v0.4.3';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -27,10 +27,10 @@ window.APP_VERSION = 'v0.4.2';
 <meta name="apple-mobile-web-app-title" content="Capybara">
 <title>Capybara</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=v0.4.2">
-<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.4.2">
-<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.4.2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=v0.4.2">
+<link rel="icon" href="icons/icon-192.png?v=v0.4.3">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.4.3">
+<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.4.3" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=v0.4.3">
 </head>
 <body>
 <div id="app">
@@ -39,7 +39,7 @@ window.APP_VERSION = 'v0.4.2';
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
       <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="hero"><img src="capybara-plush.png?v=v0.4.2" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
+      <div class="hero"><img src="capybara-plush.png?v=v0.4.3" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
       <p class="slogan" data-i18n="app.slogan"></p>
       <p class="lead" data-i18n="welcome.lead"></p>
@@ -63,7 +63,7 @@ window.APP_VERSION = 'v0.4.2';
   <section class="screen" id="scr-install">
     <div class="pad col gap">
       <div class="lang-pick center-self" id="lang-pick-install"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="install-hero"><img src="icons/icon-192.png?v=v0.4.2" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
+      <div class="install-hero"><img src="icons/icon-192.png?v=v0.4.3" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
       <ol class="steps">
         <li><span class="step-n">1</span><span><span data-i18n="install.s1"></span> <i class="ic inline" data-icon="share"></i></span></li>
         <li><span class="step-n">2</span><span><span data-i18n="install.s2"></span> <i class="ic inline" data-icon="addHome"></i></span></li>
@@ -154,7 +154,7 @@ window.APP_VERSION = 'v0.4.2';
   <section class="screen" id="scr-notify">
     <header class="topbar"><button class="icon-btn" id="btn-notify-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="notify.title"></h2><span class="sp"></span></header>
     <div class="pad col gap center">
-      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.4.2" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
+      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.4.3" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
       <p class="lead" data-i18n="notify.lead"></p>
       <div class="notify-status" id="notify-status"></div>
       <button class="btn big primary" id="btn-notify-enable"><i class="ic" data-icon="bell"></i><span data-i18n="notify.enable"></span></button>
@@ -290,23 +290,32 @@ window.APP_VERSION = 'v0.4.2';
     <header class="session-top"><div class="time-pill warm"><i class="ic" data-icon="clock"></i><b id="remind-left">1:00</b></div><span class="sp"></span><button class="adult-btn" id="btn-remind-adult" data-i18n-aria="common.forAdult"><span class="hold-fill"></span><span data-i18n="common.forAdult"></span></button></header>
     <div class="scene-main"><div class="pet-host play" id="pet-remind-host"></div></div>
     <div class="scene-card">
+      <div class="remind-ico" id="remind-ico"></div>
       <div class="scene-title" id="remind-title"></div>
       <div class="scene-text" id="remind-text"></div>
-      <button class="btn big primary" id="btn-remind-go"><i class="ic" data-icon="mail"></i><span data-i18n="remind.go"></span></button>
+      <button class="btn big primary" id="btn-remind-go"><i class="ic" data-icon="play"></i><span data-i18n="remind.go"></span></button>
     </div>
   </section>
 
-  <!-- ===== Миссия: 10–20 секунд на экране ===== -->
+  <!-- ===== Финальная игра с капибарой: 30–45 секунд, в конце питомец засыпает ===== -->
   <section class="screen scene dusk" id="scr-mission">
-    <div class="scene-main top"><div class="pet-host mid" id="pet-mission-host"></div></div>
-    <div class="scene-card mission">
-      <button class="letter" id="letter"><i class="ic" data-icon="mail"></i><span id="letter-text"></span></button>
-      <div class="mission-open hidden" id="mission-open">
-        <div class="mission-cat" id="mission-cat"></div>
-        <div class="mission-row"><div class="mission-ico" id="mission-ico"></div><div class="mission-text" id="mission-text"></div><button class="icon-btn speak-btn" id="btn-mission-say" data-i18n-aria="mission.repeat"><i class="ic" data-icon="speaker"></i></button></div>
-        <button class="btn big primary ready-btn hidden" id="btn-ready" data-i18n="mission.ready"></button>
+    <header class="session-top"><div class="game-dots" id="game-dots" aria-hidden="true"></div><span class="sp"></span><button class="adult-btn" id="btn-mission-adult" data-i18n-aria="common.forAdult"><span class="hold-fill"></span><span data-i18n="common.forAdult"></span></button></header>
+    <div class="game-stage" id="game-stage">
+      <div class="game-pet" id="game-pet"><div class="pet-host game" id="pet-mission-host"></div><div class="game-over" id="game-over"></div></div>
+    </div>
+    <div class="game-bottom" id="game-bottom">
+      <div class="game-intro scene-card hidden" id="game-intro">
+        <div class="game-intro-ico" id="game-intro-ico"></div>
+        <div class="scene-text" id="game-intro-text"></div>
+        <button class="btn big primary" id="btn-game-start"><i class="ic" data-icon="play"></i><span id="btn-game-start-t"></span></button>
+      </div>
+      <div class="game-tray hidden" id="game-tray"></div>
+      <div class="game-end scene-card hidden" id="game-end">
+        <div class="scene-text" id="game-end-text"></div>
+        <button class="btn big primary ready-btn" id="btn-ready"><i class="ic" data-icon="phone"></i><span data-i18n="mission.ready"></span></button>
       </div>
     </div>
+    <div class="game-fx" id="game-fx"></div>
   </section>
 
   <!-- ===== Передача телефона: подтверждает взрослый ===== -->
@@ -332,12 +341,10 @@ window.APP_VERSION = 'v0.4.2';
       <div class="card col gap play-card">
         <div class="panel-label" data-i18n="result.playLabel"></div>
         <div class="mission-row"><div class="mission-ico" id="play-ico"></div><div class="mission-text" id="play-idea"></div></div>
-        <button class="btn link tiny" id="btn-play-other" data-i18n="result.other"></button>
       </div>
       <div class="card col gap diary-card">
         <h3 data-i18n="result.diaryTitle"></h3>
         <div class="field"><span data-i18n="result.conflict"></span><div class="scale" id="res-tantrum"></div></div>
-        <div class="field"><span data-i18n="result.mission"></span><div class="seg" id="res-mission"><button data-v="1" data-i18n="common.yes"></button><button data-v="0" data-i18n="common.no"></button><button data-v="" data-i18n="common.later"></button></div></div>
         <textarea id="res-notes" class="text-input area" data-i18n-ph="result.notes"></textarea>
       </div>
       <button class="btn big primary" id="btn-res-save" data-i18n="result.done"></button>
@@ -421,6 +428,11 @@ window.APP_VERSION = 'v0.4.2';
         <div class="field"><span data-i18n="settings.grace"></span><div class="seg" id="set-grace"><button data-v="30" data-i18n="settings.g30"></button><button data-v="60" data-i18n="settings.g60"></button><button data-v="120" data-i18n="settings.g120"></button><button data-v="300" data-i18n="settings.g300"></button></div></div>
       </div>
       <div class="card col gap">
+        <h3 data-i18n="settings.games"></h3>
+        <div class="chips game-chips" id="set-games"></div>
+        <p class="small-text" data-i18n="settings.gamesHint"></p>
+      </div>
+      <div class="card col gap">
         <label class="field"><span data-i18n="settings.petName"></span><input type="text" id="set-name" class="text-input" maxlength="20"></label>
         <button class="btn" id="btn-new-photo"><i class="ic" data-icon="camera"></i><span data-i18n="settings.newPhoto"></span></button>
       </div>
@@ -455,10 +467,11 @@ window.APP_VERSION = 'v0.4.2';
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
-<script src="locales/ru.js?v=v0.4.2"></script>
-<script src="locales/en.js?v=v0.4.2"></script>
-<script src="i18n.js?v=v0.4.2"></script>
-<script src="icons.js?v=v0.4.2"></script>
-<script src="app.js?v=v0.4.2"></script>
+<script src="locales/ru.js?v=v0.4.3"></script>
+<script src="locales/en.js?v=v0.4.3"></script>
+<script src="i18n.js?v=v0.4.3"></script>
+<script src="icons.js?v=v0.4.3"></script>
+<script src="app.js?v=v0.4.3"></script>
+<script src="games.js?v=v0.4.3"></script>
 </body>
 </html>

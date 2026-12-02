@@ -1,8 +1,9 @@
-/* Главный сквозной тест v0.4.2: сон → сессия → напоминание → миссия → «Я готов!» → подтверждение взрослым → звезда.
+/* Главный сквозной тест v0.4.3: сон → сессия → напоминание → игра с капибарой (покорми / мяч / купание / расчёска) → засыпает → «Отдать телефон» → подтверждение взрослым → звезда.
  * Запуск: сервер `PORT=8765 node server/server.js` (после `sh build.sh`), затем
  *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-main.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
 const fs = require('fs');
+const H = require('./game-helpers.js');
 const OUT = '/workspace/capybara-pet/screenshots-review/v04/';
 const LANG = process.env.TEST_LANG || 'ru';
 const ROOT = process.env.BASE_URL || 'http://localhost:8765/';
@@ -24,6 +25,7 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   const vis = sel => p.locator(sel).isVisible();
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('capy.v1')));
   const T = (k, v) => p.evaluate(([k, v]) => t(k, v), [k, v]);
+  const gameIco = id => ({ feed: '🥕', ball: '⚽', bath: '🛁', brush: '🪮' })[id];
   const unlock = async () => { await sleep(200); await hold('#gate-hold'); };
 
   // ---------- приветствие и язык ----------
@@ -70,6 +72,10 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(await vis('#scr-play') && await vis('#play-greet'), 'сессия началась: ритуал приветствия, не список игр');
   s = await st(); const a = s.active;
   check(a && a.minutes === 10 && a.ctx === 'restaurant' && Math.abs((a.end - a.warnAt) - 120000 / 60) < 5, 'сессия: 10 мин, напоминание за 2 мин, контекст «в кафе»');
+  const gid = a.game;
+  check(['feed', 'ball', 'bath', 'brush'].includes(gid), 'игра выбрана заранее, при старте сессии: ' + gid);
+  const pt = await p.evaluate(() => pushTexts());
+  check(pt.warn.title.includes(gameIco(gid)) && pt.end.title.includes(gameIco(gid)) && pt.end.body.length > 10, 'тексты пушей называют игру: «' + pt.warn.title + '» / «' + pt.end.title + '»');
   await sleep(600);
   check(await p.evaluate(() => playPet.stage.classList.contains('m-joy')), 'состояние «радость» при приветствии');
   const greet = await p.textContent('#greet-bubble');
@@ -116,19 +122,27 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   await p.waitForSelector('#scr-remind.active', { timeout: 15000 }); await sleep(500);
   check(await p.evaluate(() => remindPet.stage.classList.contains('m-remind')), 'состояние «напоминание»');
   const spoken = await p.evaluate(() => window.__spoken.join(' | '));
-  check(spoken.includes((await T('remind.voice')).slice(0, 20)), 'голосовое напоминание прозвучало');
+  check(spoken.includes((await T('remind.title')).slice(0, 20)), 'голосовое напоминание прозвучало');
+  check((await p.textContent('#remind-text')) === (await T(`games.${gid}.remind`)), 'напоминание называет игру: ' + (await p.textContent('#remind-text')));
   await shot('06-remind');
-  // ждём конец — автоматически экран миссии
-  await p.waitForSelector('#scr-mission.active', { timeout: 15000 }); await sleep(600);
+  // ждём конец — автоматически экран игры
+  await p.waitForSelector('#scr-mission.active', { timeout: 15000 }); await sleep(900);
   check(await p.evaluate(() => missionPet.stage.classList.contains('m-help')), 'состояние «просьба о помощи»');
-  await p.click('#letter'); const t0 = Date.now();
-  await p.waitForSelector('#btn-ready:not(.hidden)', { timeout: 10000 }); const dt = Date.now() - t0;
-  check(dt > 3000 && dt < 8000, '«Я готов!» появляется через ' + dt + ' мс (экран миссии 10–20 с)');
-  s = await st(); const mid = s.active.mission.id;
-  const ctxOk = await p.evaluate(id => MISSIONS.find(m => m.id === id).ctx.includes('restaurant'), mid);
-  check(ctxOk, 'миссия подходит для кафе: ' + mid);
-  check((await p.textContent('#mission-text')).length > 10, 'текст миссии: ' + (await p.textContent('#mission-text')));
-  await sleep(700); await shot('07-mission');
+  check(await vis('#btn-game-start') && !(await vis('#btn-ready')), 'сначала приглашение поиграть, кнопки «Отдать телефон» ещё нет');
+  check(!(await p.locator('#letter, #mission-text, .mission-open').count()), 'письма и офлайн-задания (придумай/нарисуй) больше нет');
+  await shot('07-game-intro');
+  await p.click('#btn-game-start'); await sleep(700);
+  check(await vis('#game-tray') && !(await vis('#btn-ready')), 'игра идёт, кнопки передачи пока нет');
+  const tg = Date.now();
+  for (let i = 0; i < 5; i++) await H.playStep(p, gid, i, { mid: async k => { if (k === 1) await shot('07b-game-' + gid); } });
+  await p.waitForSelector('#btn-ready', { state: 'visible', timeout: 15000 }); const dg = Date.now() - tg;
+  check(dg > 12000 && dg < 60000, 'игра заняла ' + Math.round(dg / 1000) + ' с (30–45 с у ребёнка; тест быстрее)');
+  check(await p.evaluate(() => missionPet.state === 'sleep' && missionPet.stage.classList.contains('sleep')), 'в конце капибара спит');
+  const spokenEnd = await p.evaluate(() => window.__spoken.join(' | '));
+  check(spokenEnd.includes((await T(`games.${gid}.thanks`, { to: '{to}' })).slice(0, 14)), 'голос: спасибо и «хочу спать»');
+  check(!(await vis('#btn-game-start')) && (await p.textContent('#btn-ready')).trim() === (await T('mission.ready')), 'большая кнопка: «' + (await p.textContent('#btn-ready')).trim() + '»');
+  s = await st(); check(s.active.gameDone === true, 'игра отмечена завершённой');
+  await sleep(500); await shot('07c-game-sleepy-end');
   await p.click('#btn-ready'); await p.waitForSelector('#scr-handover.active');
   check((await st()).stars === 0, 'звезды нет, пока взрослый не подтвердил');
   await shot('08-handover');
@@ -136,11 +150,12 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(await vis('#scr-handover') && (await st()).stars === 0, 'короткое нажатие не подтверждает');
   await hold('#btn-confirm');
   check(await vis('#scr-result'), 'экран благодарности');
+  check(await p.evaluate(() => !document.querySelector('#res-mission, #btn-play-other')), 'без вопроса «задание выполнено?» и кнопки «другая идея»');
   check(await p.evaluate(() => resPet.stage.classList.contains('m-thanks')), 'состояние «благодарность»');
   check((await st()).stars === 1, 'звезда после подтверждения взрослым: 1');
   check((await p.textContent('#play-idea')).length > 5, 'предложение настоящей игры: ' + (await p.textContent('#play-idea')));
   await sleep(1400); await shot('09-result-star');
-  await p.click('#res-tantrum button:nth-child(2)'); await p.click('#res-mission button[data-v="1"]'); await p.fill('#res-notes', 'ok');
+  await p.click('#res-tantrum button:nth-child(2)'); await p.fill('#res-notes', 'ok');
   await p.click('#btn-res-save'); await p.waitForSelector('#scr-home.active'); await sleep(500);
   check(await p.evaluate(() => homePet.stage.classList.contains('m-rest') || homePet.moodName === 'rest'), 'состояние «отдых»');
   await sleep(2800);
@@ -148,7 +163,7 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check((await st()).seenHow === true, 'подсказка «как это работает» больше не навязывается');
   check(await p.locator('#how-it-works').getAttribute('open') === null, 'на следующих заходах шаги свёрнуты');
   s = await st();
-  check(s.sessions.length === 1 && s.sessions[0].missionDone === true && s.sessions[0].tantrum === 1 && s.sessions[0].ctx === 'restaurant', 'запись сессии в истории');
+  check(s.sessions.length === 1 && s.sessions[0].missionDone === true && s.sessions[0].game === gid && s.sessions[0].missionCat === gid && s.sessions[0].tantrum === 1 && s.sessions[0].ctx === 'restaurant', 'запись сессии в истории');
   // ---------- тестовый режим: 2 мин, напоминание через 1 мин ----------
   await p.click('#btn-test-session'); await unlock();
   check(await vis('#scr-play'), 'тестовая сессия началась');
@@ -158,7 +173,9 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   await p.evaluate(() => show('scr-parent')); await sleep(300);
   check((await p.textContent('#parent-session')).length > 5, 'в родительской части видна активная сессия');
   await p.click('#parent-session .btn.primary'); await p.waitForSelector('#scr-mission.active');
-  await p.click('#letter'); await p.waitForSelector('#btn-ready:not(.hidden)', { timeout: 10000 }); await p.click('#btn-ready');
+  await p.waitForSelector('#btn-game-start', { state: 'visible' });
+  await hold('#btn-mission-adult'); await p.waitForSelector('#scr-handover.active');
+  check((await st()).active.gameDone === false, 'взрослый пропустил игру: она не засчитана');
   await hold('#btn-confirm'); await p.click('#btn-res-save'); await sleep(300);
   check((await st()).stars === 2, 'вторая звезда: 2');
   // ---------- отмена сессии ----------
@@ -177,7 +194,7 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   // ---------- уведомление → экран миссии ----------
   await hold('#btn-start'); await sleep(300);
   await p.goto(ROOT + '?speed=60&go=mission&from=warn'); await p.waitForSelector('#scr-mission.active', { timeout: 8000 });
-  check(true, 'ссылка из уведомления (?go=mission) открывает миссию');
+  check(await vis('#btn-game-start'), 'ссылка из уведомления (?go=mission) открывает игру');
   await p.evaluate(() => cancelSession()); await sleep(300);
   // ---------- награды ----------
   await p.evaluate(() => { S.stars = 3; save(); show('scr-jar'); }); await sleep(400);
@@ -202,6 +219,16 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   await p.click(`#lang-pick-settings button[data-lang="${other}"]`); await sleep(150); const h2o = await p.textContent('#scr-settings h2');
   await p.click(`#lang-pick-settings button[data-lang="${LANG}"]`); await sleep(150);
   check(h2o !== (await p.textContent('#scr-settings h2')), 'язык меняется в настройках');
+  check(await p.locator('#set-games .game-chip').count() === 4, 'в настройках 4 игры, которые можно включать и выключать');
+  for (const id of ['ball', 'bath']) await p.click(`#set-games .game-chip:nth-child(${['feed', 'ball', 'bath', 'brush'].indexOf(id) + 1})`);
+  await p.click('#set-games .game-chip:nth-child(1)'); await p.click('#set-games .game-chip:nth-child(4)'); await sleep(200);
+  check(Object.values((await st()).settings.games).filter(x => x !== false).length === 1, 'нельзя выключить последнюю игру: остаётся ровно одна');
+  await p.evaluate(() => { S.settings.games = { feed: false, ball: true, bath: false, brush: false }; save(); });
+  const picks = await p.evaluate(() => Array.from({ length: 12 }, () => pickGame()));
+  check(picks.every(x => x === 'ball'), 'выбираются только разрешённые игры');
+  await p.evaluate(() => { S.settings.games = { feed: true, ball: true, bath: true, brush: true }; save(); });
+  const seq = await p.evaluate(() => { const r = []; for (let i = 0; i < 20; i++) r.push(pickGame()); return r; });
+  check(seq.every((x, i) => i === 0 || x !== seq[i - 1]), 'игры не повторяются подряд');
   await p.click('#set-warn button[data-v="1"]'); check((await st()).settings.warnMin === 1, 'напоминание за 1 мин в настройках');
   // service worker
   const sw = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && (r.active || r.installing || r.waiting)); });

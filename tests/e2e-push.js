@@ -2,7 +2,7 @@
  * A) Сервер + mock-сервис пушей (локальный HTTPS с самоподписанным сертификатом — только в тесте): настоящая подпись VAPID (ES256) и шифрование aes128gcm, расшифровка на стороне «телефона»,
  *    время доставки, отмена, догоняющая отправка после перезапуска, удаление протухшей подписки (410).
  * B) Настоящий Chrome: подписка PushManager через интерфейс приложения → сервер → FCM (Google) принимает (201);
- *    доставка в service worker через CDP → системное уведомление → нажатие открывает экран миссии.
+ *    доставка в service worker через CDP → системное уведомление → нажатие открывает экран игры.
  * Запуск: sh build.sh && NODE_PATH=/tmp/pwtest/node_modules xvfb-run -a node tests/e2e-push.js   (B без xvfb: SKIP_BROWSER=1) */
 const https = require('https'), { execSync } = require('child_process'), crypto = require('crypto'), path = require('path'), fs = require('fs'), { spawn } = require('child_process');
 const ece = require('http_ece'), webpush = require('web-push');
@@ -53,7 +53,7 @@ const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t
   check((await post('/api/subscribe', { deviceId, subscription: dev.sub, lang: 'ru' })).status === 200, 'POST /api/subscribe');
   check((await post('/api/subscribe', { deviceId, subscription: { endpoint: 'http://evil.example/x', keys: dev.sub.keys } })).status === 400, 'endpoint без https отклонён');
   const now = Date.now(), sid = 'stest' + crypto.randomBytes(5).toString('hex');
-  const texts = { warn: { title: 'Капа: скоро заканчиваем 🐾', body: 'Ух ты, как быстро пролетело время!' }, end: { title: 'Капа ждёт тебя 💌', body: 'Время вышло!' } };
+  const texts = { warn: { title: 'Капа скоро проголодается 🥕', body: 'Скоро заканчиваем. Капа попросит покормить её — открой меня!' }, end: { title: 'Капа ждёт тебя 💌', body: 'Время вышло!' } };
   const r1 = await post('/api/session', Object.assign({ deviceId, sid, startAt: now, warnAt: now + 1500, endAt: now + 3000, minutes: 2 }, texts));
   check(r1.status === 200 && r1.body.subscribed === true, 'POST /api/session: расписание принято, подписка есть');
   const w = await waitFor(() => recv.find(x => decrypt(dev, x).kind === 'warn'), 6000);
@@ -126,16 +126,16 @@ const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t
     const cdp = await ctx.newCDPSession(p); await cdp.send('ServiceWorker.enable');
     let regId = null; cdp.on('ServiceWorker.workerRegistrationUpdated', ev => { const r = ev.registrations.find(x => x.scopeURL.startsWith(BASE)); if (r) regId = r.registrationId; });
     await cdp.send('ServiceWorker.disable'); await cdp.send('ServiceWorker.enable'); await waitFor(() => regId, 3000);
-    const payload = JSON.stringify({ kind: 'warn', sid: sidC, title: 'Капа: скоро заканчиваем 🐾', body: 'Ух ты, как быстро пролетело время!', tag: 'capy-' + sidC, url: '/?go=mission&sid=' + sidC + '&from=warn' });
+    const payload = JSON.stringify({ kind: 'warn', sid: sidC, title: 'Капа скоро проголодается 🥕', body: 'Скоро заканчиваем. Капа попросит покормить её — открой меня!', tag: 'capy-' + sidC, url: '/?go=mission&sid=' + sidC + '&from=warn' });
     await cdp.send('ServiceWorker.deliverPushMessage', { origin: BASE, registrationId: regId, data: payload });
     await p.waitForSelector('#scr-remind.active', { timeout: 5000 }).catch(() => {});
     const notes = await p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => ({ title: n.title, body: n.body, url: n.data && n.data.url, ri: n.requireInteraction })));
-    check(notes.some(n => n.title.includes('скоро заканчиваем') && n.url.includes('go=mission')), 'service worker показал системное уведомление: ' + JSON.stringify(notes[0]));
+    check(notes.some(n => n.title.includes('проголодается') && n.url.includes('go=mission')), 'service worker показал системное уведомление: ' + JSON.stringify(notes[0]));
     check(await p.locator('#scr-remind').isVisible(), 'открытое приложение сразу показывает напоминание (голос + экран)');
     const sw = ctx.serviceWorkers().find(w => w.url().startsWith(BASE));
     const how = await sw.evaluate(async () => { const [n] = await self.registration.getNotifications(); n.close(); return self.openFromNotification(n.data); });
     await p.waitForSelector('#scr-mission.active', { timeout: 5000 }).catch(() => {});
-    check(await p.locator('#scr-mission').isVisible(), 'нажатие на уведомление открывает экран миссии (' + how + ')');
+    check(await p.locator('#scr-mission').isVisible(), 'нажатие на уведомление открывает экран игры (' + how + ')');
     await p.evaluate(() => cancelSession());
     check(!errs.length, 'нет ошибок на странице ' + errs.join('; '));
     await ctx.close(); fs.rmSync(prof, { recursive: true, force: true });

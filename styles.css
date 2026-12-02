@@ -427,3 +427,78 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 #play-wait .scene-title{text-align:center}
 #play-wait .scene-text{text-align:center;min-height:1.2em}
 #play-wait .push-chip{margin-top:2px;text-align:center}
+
+/* ===== v0.4.3: финальная игра с капибарой ===== */
+#scr-mission{overflow:hidden}
+.game-dots{display:flex;gap:7px;align-items:center;padding:9px 12px;background:rgba(255,255,255,.7);border-radius:999px}
+.game-dots i{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 2px #E7C6C3;transition:background .3s,transform .3s}
+.game-dots i.on{background:#F2A0AE;box-shadow:inset 0 0 0 2px #F2A0AE;transform:scale(1.15)}
+.game-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative;user-select:none;-webkit-user-select:none}
+.game-pet{position:relative;width:min(80vw,340px,46vh);aspect-ratio:1;transform-origin:50% 94%;transform:scale(calc(1 + var(--full,0) * .02));transition:transform .6s cubic-bezier(.3,1.5,.5,1)}
+.pet-host.game{width:100%}
+.game-over{position:absolute;inset:0;pointer-events:none;z-index:5}
+.pet-host.game .bubble{left:50%;top:-14%;width:max-content;max-width:min(90vw,330px);white-space:normal;text-align:center;font-size:18px;line-height:1.25;border-radius:24px;transform:translateX(-50%) scale(.6);transform-origin:50% 100%;z-index:8}
+.pet-host.game .bubble.show{transform:translateX(-50%) scale(1)}
+.pet-host.game .bubble::after{left:calc(50% - 7px)}
+.game-bottom{position:relative;z-index:6;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end}
+.game-intro,.game-end{animation:slideup .4s cubic-bezier(.3,1.4,.5,1)}
+.game-intro-ico{width:68px;height:68px;display:grid;place-items:center}
+.game-intro-ico svg{width:100%;height:100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.14))}
+.game-intro .btn,.game-end .btn{width:100%;font-size:22px;padding:18px}
+.game-intro .scene-text{font-size:19px;font-weight:800;color:var(--ink)}
+.game-end .scene-text{font-size:17px;font-weight:800}
+.game-tray{display:flex;justify-content:center;align-items:center;gap:14px;padding:12px 14px calc(18px + env(safe-area-inset-bottom));min-height:130px;position:relative;touch-action:none}
+.game-tray .slot{width:92px;height:92px;display:grid;place-items:center;border-radius:28px;background:rgba(255,255,255,.7);box-shadow:var(--shadow-s);position:relative}
+.game-tray .slot.big{width:118px;height:118px;border-radius:36px}
+.prop{position:relative;border:0;background:none;padding:0;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;display:block}
+.prop.food{width:80px;height:80px}
+.prop.ball{width:96px;height:96px}
+.prop svg,.rub-ico svg{width:100%;height:100%;display:block;pointer-events:none;filter:drop-shadow(0 5px 6px rgba(54,64,75,.2))}
+.prop.drag{z-index:40;cursor:grabbing}
+.prop.appear{animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+.prop.nudge{animation:nudge2 1s ease 2}
+.prop.flying{pointer-events:none;z-index:40}
+.swipe-hand{position:absolute;left:calc(50% + 48px);bottom:10px;width:40px;height:40px;color:var(--slate2);animation:swipeup 1.8s ease-in-out infinite;pointer-events:none;opacity:.85}
+.swipe-hand svg{width:100%;height:100%}
+.rub-hint{display:flex;align-items:center;gap:6px;pointer-events:none}
+.rub-ico{width:84px;height:84px;display:grid;place-items:center;font-size:56px;line-height:1}
+.rub-ico svg{height:auto}
+.rub-hand{width:56px;height:56px;color:var(--slate2);animation:rubhand 1.3s ease-in-out infinite;display:block}
+.rub-hand svg{width:100%;height:100%}
+@keyframes rubhand{0%,100%{transform:translateX(-14px) rotate(-8deg)}50%{transform:translateX(18px) rotate(8deg)}}
+.game-fx{position:absolute;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.fx{position:absolute;transform:translate(-50%,-50%)}
+.fx.bub{border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0 18%,rgba(255,255,255,.35) 42%,rgba(140,200,240,.28) 100%);box-shadow:inset 0 0 0 2px rgba(120,185,235,.65);animation:bubup 1.5s ease-out forwards}
+.fx.spark{font-size:19px;animation:bubup 1.3s ease-out forwards}
+@keyframes bubup{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-190%) scale(1.15)}}
+.fx-prop{position:absolute;left:0;top:0;width:96px;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(54,64,75,.25));transition:opacity .2s}
+.fx-prop.brush{width:112px}
+.fx-prop svg{display:block;width:100%;height:auto}
+.fx-prop.hidden{display:none}
+/* ванна */
+.g-bath .game-over .tub{position:absolute;left:-3%;right:-3%;bottom:-1%;width:106%;height:40%;pointer-events:none}
+.foam{position:absolute;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 40%,#EAF5FB 75%,#D3E8F4 100%);box-shadow:0 2px 4px rgba(90,140,180,.25);animation:foamin .45s cubic-bezier(.3,1.6,.5,1) both;transition:opacity .5s,transform .5s;pointer-events:none}
+.foam.gone{opacity:0;transform:scale(.3) translateY(-20px)}
+@keyframes foamin{0%{transform:scale(0)}100%{transform:scale(1)}}
+.duck{position:absolute;right:6%;bottom:21%;width:21%;padding:0;border:0;background:none;pointer-events:auto;touch-action:none;animation:duckbob 2.6s ease-in-out infinite;z-index:3}
+.duck svg{width:100%;display:block;filter:drop-shadow(0 4px 4px rgba(54,64,75,.2))}
+.duck.squeak{animation:wiggle .5s ease}
+@keyframes duckbob{50%{transform:translateY(5px) rotate(-3deg)}}
+.spark{position:absolute;font-size:26px;animation:sparkle 1.6s ease-in-out both}
+@keyframes sparkle{0%{opacity:0;transform:scale(.2) rotate(0)}40%{opacity:1;transform:scale(1.15) rotate(20deg)}100%{opacity:0;transform:scale(.8) translateY(-24px) rotate(40deg)}}
+/* рот */
+.mouth{position:absolute;aspect-ratio:1.15;transform:translate(-50%,-30%) scale(.2);opacity:0;border-radius:46% 46% 54% 54%;background:radial-gradient(ellipse at 50% 78%,#E58A8E 0 30%,#5B2D22 32% 100%);box-shadow:inset 0 3px 5px rgba(0,0,0,.35);pointer-events:none;z-index:3;transition:opacity .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+.pet-stage.mouth-open .mouth{opacity:1;transform:translate(-50%,-30%) scale(1)}
+.pet-stage.chew .mouth{animation:chewm .34s ease-in-out infinite}
+@keyframes chewm{0%,100%{transform:translate(-50%,-30%) scale(1,1)}50%{transform:translate(-50%,-30%) scale(.9,.45)}}
+/* сонные глаза: веко опущено частично, на мигание и сон — полностью */
+.pet-stage.drowsy .lid-shape{transform:scaleY(var(--drowsy,.3));opacity:1;transition:transform 1s ease,opacity .4s}
+.pet-stage.drowsy .lid-lash{opacity:.45}
+.pet-stage.drowsy.blink .lid-shape,.pet-stage.drowsy.yawning .lid-shape,.pet-stage.drowsy.sleep .lid-shape{transform:scaleY(1)}
+.remind-ico{font-size:46px;line-height:1}
+.sess-ok{color:#3C9A6B;font-weight:800;font-size:18px;min-width:18px;text-align:right}
+.game-chips{display:flex;flex-wrap:wrap;gap:8px}
+.game-chip{display:inline-flex;align-items:center;gap:6px;opacity:.55}
+.game-chip.sel{opacity:1}
+.gc-ico{font-size:18px}
+@media (max-height:700px){.game-bottom{min-height:130px}.game-tray{min-height:112px}.game-tray .slot{width:80px;height:80px}.prop.food{width:68px;height:68px}}

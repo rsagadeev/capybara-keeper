@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.4.2';
+const APP_VER = window.APP_VERSION || 'v0.4.3';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -52,12 +52,12 @@ function defaults() {
     pet: null, // {name, img, eyes:[{x,y},{x,y}]|null, eyeR, lidColor:[c,c], headTop, hatX, hat}
     settings: {
       voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, ctx: 'home', age: 5, parentIdx: 0, mode: 'test',
-      parents: null, lang: null, baselineStart: null,
+      parents: null, lang: null, baselineStart: null, games: { feed: true, ball: true, bath: true, brush: true },
     },
     push: { ok: false }, vapid: null,
     stars: 0, starsEarned: 0,
     rewards: defaultRewards(),
-    redemptions: [], sessions: [], days: {}, active: null, mstats: {}, lastMission: null, lastCat: null, seenHow: false,
+    redemptions: [], sessions: [], days: {}, active: null, mstats: {}, lastGame: null, seenHow: false,
   };
 }
 function defaultRewards() {
@@ -73,6 +73,8 @@ function load() {
   try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch (e) { S = defaults(); }
   S.settings = Object.assign(defaults().settings, S.settings || {});
+  S.settings.games = Object.assign({ feed: true, ball: true, bath: true, brush: true }, S.settings.games || {});
+  if (!Object.values(S.settings.games).some(Boolean)) S.settings.games = { feed: true, ball: true, bath: true, brush: true };
   if (!LANGS.includes(S.settings.lang)) S.settings.lang = detectLang();
   I18N.lang = S.settings.lang;
   if (!S.settings.parents) S.settings.parents = defaultParents(S.settings.lang);
@@ -199,7 +201,7 @@ class Pet {
   constructor(host) {
     this.host = host; host.innerHTML = '';
     this.stage = document.createElement('div'); this.stage.className = 'pet-stage';
-    this.stage.innerHTML = '<div class="pet-shadow"></div><div class="pet-anim idle"><div class="pet-body"><img alt=""><svg class="lids" viewBox="0 0 512 512" aria-hidden="true"></svg><div class="hat"></div></div></div><div class="zzz hidden"><span>z</span><span>z</span><span>Z</span></div><div class="pet-badge"></div><div class="bubble"></div>';
+    this.stage.innerHTML = '<div class="pet-shadow"></div><div class="pet-anim idle"><div class="pet-body"><img alt=""><svg class="lids" viewBox="0 0 512 512" aria-hidden="true"></svg><div class="mouth"></div><div class="hat"></div></div></div><div class="zzz hidden"><span>z</span><span>z</span><span>Z</span></div><div class="pet-badge"></div><div class="bubble"></div>';
     host.appendChild(this.stage);
     this.anim = $('.pet-anim', this.stage); this.body = $('.pet-body', this.stage); this.img = $('img', this.stage);
     this.lidsSvg = $('svg.lids', this.stage); this.hatEl = $('.hat', this.stage); this.zzz = $('.zzz', this.stage); this.bubble = $('.bubble', this.stage); this.badge = $('.pet-badge', this.stage);
@@ -212,7 +214,14 @@ class Pet {
     this.img.src = p.img;
     if (p.kind === 'demo' && p.asset === DEMO_ASSET) p.lidColor = ['#C88E5A', '#9B673A'];
     this.drawLids(p);
+    this.placeMouth(p);
     this.setHat(p.hat, false);
+  }
+  /* Ротик для игр «покорми»: открывается под носом, между глазами по центру */
+  placeMouth(p) {
+    const m = $('.mouth', this.stage); if (!m) return;
+    const g = mouthSpot(p);
+    Object.assign(m.style, { left: g.x * 100 + '%', top: g.y * 100 + '%', width: g.w * 100 + '%' });
   }
   drawLids(p) {
     const svg = this.lidsSvg; if (!svg) return;
@@ -286,6 +295,12 @@ class Pet {
   }
   yawn() { this.stage.classList.add('yawning'); this.play('yawn', 2600); SFX.yawn(); setTimeout(() => this.stage.classList.remove('yawning'), 2300); }
   rect() { return this.body.getBoundingClientRect(); }
+}
+/* Где у питомца рот (доли картинки): по центру глаз, ниже на ~0,76 расстояния между ними */
+function mouthSpot(p) {
+  const e = p && p.eyes, d = e ? Math.abs(e[1].x - e[0].x) : .26;
+  const x = e ? (e[0].x + e[1].x) / 2 : .5, y = e ? (e[0].y + e[1].y) / 2 + d * .76 : .52;
+  return { x, y, w: Math.max(.07, Math.min(.14, d * .42)) };
 }
 function refreshPets() { pets.forEach(p => p.refresh()); }
 const N = () => (S.pet && S.pet.name) || t('app.defaultPet');
@@ -536,7 +551,10 @@ async function sendTestPush(retry = true) {
     const gone = e.body && (e.body.status === 404 || e.body.status === 410 || e.body.error === 'no-subscription');
     if (retry && gone) { await syncPush(true); if (S.push.ok) return sendTestPush(false); } toast(t('notify.testFail', { e: (e.body && (e.body.error || e.body.status)) || e.message })); return false; }
 }
-function pushTexts() { const v = { name: N() }; return { warn: { title: t('push.warnTitle', v), body: t('push.warnBody', v) }, end: { title: t('push.endTitle', v), body: t('push.endBody', v) } }; }
+function pushTexts() {
+  const a = S.active, g = (a && a.game) || (a && (a.game = pickGame())) || 'feed', v = { name: N() };
+  return { warn: { title: t(`games.${g}.warnTitle`, v), body: t(`games.${g}.warnBody`, v) }, end: { title: t(`games.${g}.endTitle`, v), body: t(`games.${g}.endBody`, v) } };
+}
 let schedTimer = null;
 async function scheduleServer(tries = 0) {
   const a = S.active; if (!a) return;
@@ -568,30 +586,8 @@ async function restoreFromServer() {
   } catch (e) { if (S.active && !S.active.server) { S.active.server = 'error'; save(); renderSessionBits(); } }
 }
 
-/* ================= Миссии и офлайн-игры ================= */
-// ctx: где подходит; min/max: возраст (включительно)
-const MISSIONS = [
-  { id: 'carrot', cat: 'care', ico: '🥕', ctx: ['home', 'guests'] },
-  { id: 'water', cat: 'care', ico: '💧', ctx: ['home', 'guests'] },
-  { id: 'bed', cat: 'care', ico: '🛏️', ctx: ['home', 'guests'] },
-  { id: 'pillow', cat: 'care', ico: '🏠', ctx: ['home'], min: 4 },
-  { id: 'tidy', cat: 'care', ico: '🧺', ctx: ['home'], min: 4 },
-  { id: 'napkin', cat: 'care', ico: '🧻', ctx: ['restaurant'] },
-  { id: 'window', cat: 'care', ico: '🪟', ctx: ['travel', 'restaurant'] },
-  { id: 'color5', cat: 'search', ico: '🎨', ctx: ['home', 'guests'], color: true },
-  { id: 'toy', cat: 'search', ico: '🧸', ctx: ['home', 'guests'], max: 9 },
-  { id: 'round3', cat: 'search', ico: '⚪', ctx: ['restaurant', 'travel', 'home', 'guests'] },
-  { id: 'cars', cat: 'search', ico: '🚗', ctx: ['travel'], color: true },
-  { id: 'draw', cat: 'creative', ico: '🖍️', ctx: ['home', 'restaurant', 'guests'] },
-  { id: 'story', cat: 'creative', ico: '📖', ctx: ['home', 'restaurant', 'guests', 'travel'], min: 4 },
-  { id: 'tower', cat: 'creative', ico: '🧱', ctx: ['home'], max: 9 },
-  { id: 'song', cat: 'creative', ico: '🎵', ctx: ['travel', 'home', 'guests'], max: 8 },
-  { id: 'riddle', cat: 'creative', ico: '❓', ctx: ['restaurant', 'travel', 'guests', 'home'], min: 5 },
-  { id: 'warmup', cat: 'active', ico: '🤸', ctx: ['home', 'guests'] },
-  { id: 'capywalk', cat: 'active', ico: '🐾', ctx: ['home'], max: 8 },
-  { id: 'quiet', cat: 'active', ico: '🙌', ctx: ['restaurant', 'travel'] },
-  { id: 'stretch', cat: 'active', ico: '🦒', ctx: ['travel', 'restaurant', 'home', 'guests'] },
-];
+/* ================= Идеи игр без телефона (небольшая строка после звезды) ================= */
+// ctx: где подходит; min/max: возраст (включительно). Сами игры с капибарой — в games.js
 const PLAYS = [
   { id: 'tower', ico: '🧱', ctx: ['home'], max: 9 }, { id: 'color5', ico: '🎨', ctx: ['home', 'guests'] }, { id: 'draw', ico: '🖍️', ctx: ['home', 'restaurant', 'guests'] },
   { id: 'pillow', ico: '🏠', ctx: ['home'] }, { id: 'story', ico: '📖', ctx: ['home', 'guests', 'travel', 'restaurant'], min: 4 }, { id: 'toy', ico: '🧸', ctx: ['home', 'guests'], max: 9 },
@@ -599,20 +595,7 @@ const PLAYS = [
   { id: 'ispy', ico: '👀', ctx: ['travel', 'restaurant', 'guests'] }, { id: 'words', ico: '🔤', ctx: ['travel', 'restaurant'], min: 6 },
   { id: 'napkin', ico: '✏️', ctx: ['restaurant'] }, { id: 'clap', ico: '👏', ctx: ['restaurant', 'travel', 'home'] },
 ];
-const CATS = ['care', 'search', 'creative', 'active'];
 const fits = (m, ctx, age) => m.ctx.includes(ctx) && (m.min == null || age >= m.min) && (m.max == null || age <= m.max);
-function pickMission(ctx, age) {
-  let pool = MISSIONS.filter(m => fits(m, ctx, age)); if (!pool.length) pool = MISSIONS.filter(m => m.ctx.includes(ctx)); if (!pool.length) pool = MISSIONS;
-  // чередуем категории и не повторяем прошлую миссию
-  const cats = CATS.filter(c => c !== S.lastCat && pool.some(m => m.cat === c));
-  const cat = cats.length ? cats[Math.random() * cats.length | 0] : pool[0].cat;
-  let opts = pool.filter(m => m.cat === cat && m.id !== S.lastMission); if (!opts.length) opts = pool.filter(m => m.cat === cat);
-  const m = opts[Math.random() * opts.length | 0];
-  S.lastMission = m.id; S.lastCat = m.cat;
-  return { id: m.id, color: m.color ? Math.random() * 4 | 0 : null };
-}
-const missionMeta = id => MISSIONS.find(m => m.id === id) || MISSIONS[0];
-function missionText(ms) { if (!ms) return ''; return t('missions.' + ms.id, { name: N(), color: ms.color != null ? tv('colors')[ms.color] : '' }); }
 function pickPlay(ctx, age, exclude) {
   let pool = PLAYS.filter(p => fits(p, ctx, age) && p.id !== exclude); if (!pool.length) pool = PLAYS.filter(p => p.id !== exclude);
   return pool[Math.random() * pool.length | 0].id;
@@ -672,7 +655,7 @@ function startSession(opts = {}) {
   const test = !!opts.test;
   const minutes = test ? 2 : st.minutes, warnMin = test ? 1 : Math.min(st.warnMin, minutes - 1);
   const dur = minutes * 60000 / SPEED;
-  S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, mission: null };
+  S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, game: pickGame(), gameDone: false };
   S.seenHow = true; const how = $('#how-it-works'); if (how) how.open = false; save(); ac(); primeSpeech();
   scheduleServer();
   openPlay(true);
@@ -789,35 +772,10 @@ function tryOpenApp(scheme, httpsUrl) {
 }
 function openRemind(fresh) { clearPlayTimers();
   show('scr-remind'); remindPet.refresh(); remindPet.mood('remind');
-  $('#remind-title').textContent = t('remind.title'); $('#remind-text').textContent = t('remind.text');
+  const g = (S.active && S.active.game) || (S.active && (S.active.game = pickGame())) || 'feed', rt = t(`games.${g}.remind`, { name: N() });
+  $('#remind-title').textContent = t('remind.title'); $('#remind-text').textContent = rt; $('#remind-ico').textContent = gameMeta(g).ico;
   renderSessionBits(); startTick();
-  if (fresh) { SFX.chime(); speak(t('remind.voice')); }
-}
-let missionRevealT = null;
-function openMission(fresh) { clearPlayTimers();
-  const a = S.active; if (!a) return show('scr-home');
-  if (!a.mission) { a.mission = pickMission(a.ctx, S.settings.age); const ms = S.mstats[a.mission.id] || (S.mstats[a.mission.id] = { shown: 0, done: 0 }); ms.shown++; }
-  if (a.phase !== 'mission' && a.phase !== 'ready') a.phase = 'mission';
-  if (a.early == null) a.early = !a.endedAt && Date.now() < (a.warnAt || a.end);
-  save(); clearInterval(tickT);
-  show('scr-mission'); missionPet.refresh(); missionPet.mood('help');
-  const m = missionMeta(a.mission.id);
-  $('#mission-ico').textContent = m.ico; $('#mission-text').textContent = missionText(a.mission); $('#mission-cat').textContent = t('mission.cats.' + m.cat);
-  $('#letter-text').textContent = t('mission.letter', { name: N() });
-  $('#letter').classList.remove('hidden', 'opening'); $('#mission-open').classList.add('hidden'); $('#btn-ready').classList.add('hidden');
-  clearTimeout(missionRevealT);
-  const line = a.early ? t('mission.early', { name: N() }) : (Date.now() >= a.end ? t('mission.timeUp') : t('mission.ask'));
-  if (!a.opened) setTimeout(() => missionPet.say(t('mission.ask'), line + ' ' + t('mission.tapLetter'), 3400), 300);
-  if (a.opened) revealMission(false);
-}
-function revealMission(voice = true) {
-  const a = S.active; if (!a) return;
-  a.opened = true; save();
-  $('#letter').classList.add('opening');
-  setTimeout(() => { $('#letter').classList.add('hidden'); $('#mission-open').classList.remove('hidden'); }, voice ? 350 : 0);
-  if (voice) { SFX.chime(); missionPet.play('boing'); setTimeout(() => speak(missionText(a.mission)), 400); }
-  // «Я готов!» появляется через несколько секунд — ребёнок успевает услышать задание (всего 10–20 с на экране)
-  clearTimeout(missionRevealT); missionRevealT = setTimeout(() => $('#btn-ready').classList.remove('hidden'), voice ? 4500 : 300);
+  if (fresh) { SFX.chime(); speak(t('remind.title') + ' ' + rt); }
 }
 function childReady() {
   const a = S.active; if (!a) return;
@@ -827,11 +785,11 @@ function childReady() {
 }
 function openHandover(fresh) {
   const a = S.active; if (!a) return show('scr-home');
-  show('scr-handover'); handPet.refresh(); handPet.mood('wait');
+  show('scr-handover'); handPet.refresh(); handPet.mood('sleep');
   const par = S.settings.parents[a.parentIdx] || S.settings.parents[0];
   $('#hand-parent').textContent = par.emoji;
   $('#handover-text').textContent = t('handover.text', { to: par.dat });
-  $('#handover-mission').textContent = t('handover.mission', { mission: missionText(a.mission) });
+  $('#handover-mission').textContent = a.game ? t(`games.${a.game}.doneLine`, { name: N() }) : '';
   if (fresh) speak(t('handover.text', { to: par.dat }));
 }
 function endNow() { // взрослый заканчивает раньше: сразу к заданию
@@ -854,8 +812,8 @@ function confirmReturn() {
     id: a.id, date: todayKey(new Date(a.start)), start: new Date(a.start).toISOString(), minutes: a.minutes,
     actualMin: Math.round((now - a.start) * SPEED / 600) / 100, endAt: new Date(a.end).toISOString(), handedAt: new Date(now).toISOString(),
     delaySec: Math.max(0, Math.round((now - a.end) * SPEED / 1000)), onTime, early: !!a.early, parentEnded: !!a.parentEnded, star: true,
-    ctx: a.ctx, test: !!a.test, mission: a.mission ? a.mission.id : null, missionCat: a.mission ? missionMeta(a.mission.id).cat : null, missionText: missionText(a.mission),
-    play: pickPlay(a.ctx, S.settings.age, a.mission && a.mission.id), tantrum: null, missionDone: null, notes: '', phase: S.settings.mode,
+    ctx: a.ctx, test: !!a.test, mission: a.game || null, missionCat: a.game || null, missionText: a.game ? t(`games.${a.game}.title`, { name: N() }) : '', game: a.game || null,
+    play: pickPlay(a.ctx, S.settings.age), tantrum: null, missionDone: !!a.gameDone, notes: '', phase: S.settings.mode,
   };
   S.sessions.push(rec); S.stars++; S.starsEarned++;
   cancelServer(a.id, 'returned');
@@ -871,9 +829,8 @@ function openResult(rec) {
   const can = S.rewards.filter(r => r.cost <= S.stars).sort((a, b) => b.cost - a.cost)[0];
   $('#result-sub').textContent = can ? t('result.canGet', { stars: S.stars, title: rTitle(can), icon: can.icon }) : next ? t('result.toNext', { stars: S.stars, left: next.cost - S.stars, title: rTitle(next), icon: next.icon }) : t('result.stars', { stars: S.stars });
   showPlayIdea(rec);
-  speak(t('result.thanksVoice', { name: N() }) + ' ' + t('result.playVoice', { play: t('plays.' + rec.play) }));
+  speak(t('result.thanksVoice', { name: N() }));
   scale($('#res-tantrum'), 0, 5, null, v => { resRec.tantrum = v; });
-  seg($('#res-mission'), '', v => { resRec.missionDone = v === '' ? null : v === '1'; });
   $('#res-notes').value = '';
 }
 function showPlayIdea(rec) { const p = playMeta(rec.play); $('#play-ico').textContent = p.ico; $('#play-idea').textContent = t('plays.' + p.id); }
@@ -881,7 +838,6 @@ function saveResult() {
   const r = S.sessions.find(x => x.id === resRec.id);
   if (r) {
     r.tantrum = resRec.tantrum; r.notes = $('#res-notes').value.trim(); r.play = resRec.play;
-    if (resRec.missionDone != null && r.mission) { r.missionDone = resRec.missionDone; if (r.missionDone) { const ms = S.mstats[r.mission] || (S.mstats[r.mission] = { shown: 1, done: 0 }); ms.done++; } }
   }
   save(); show('scr-home');
   homePet.mood('rest'); setTimeout(() => homePet.say(t('home.resting'), false, 2400), 200);
@@ -1010,9 +966,9 @@ function renderDiary() {
   const max = Math.max(1, ...weeks.map(w => w.n));
   $('#weeks').innerHTML = ss.length ? '<div class="weeks">' + weeks.map(w => `<div class="wk"><div class="wk-bar" style="height:${w.n / max * 100}%"><div class="wk-on" style="height:${w.n ? w.on / w.n * 100 : 0}%"></div></div><b>${w.n}</b><span>${t('analytics.week', { d: w.ws.toLocaleDateString(t('meta.locale'), { day: 'numeric', month: 'numeric' }) })}</span></div>`).join('') + '</div>' : `<p class="small-text">${t('analytics.noData')}</p>`;
   // миссии по категориям
-  const byCat = {}; CATS.forEach(c => byCat[c] = { n: 0, d: 0 });
-  S.sessions.filter(x => x.missionCat).forEach(x => { byCat[x.missionCat].n++; if (x.missionDone) byCat[x.missionCat].d++; });
-  $('#mission-stats').innerHTML = CATS.map(c => `<div class="sess-row"><span>${t('mission.cats.' + c)}</span><span>${t('analytics.of', { a: byCat[c].d, b: byCat[c].n })}</span></div>`).join('');
+  const byCat = {}; GAMES.forEach(g => byCat[g.id] = { n: 0, d: 0 });
+  S.sessions.filter(x => byCat[x.missionCat]).forEach(x => { byCat[x.missionCat].n++; if (x.missionDone) byCat[x.missionCat].d++; });
+  $('#mission-stats').innerHTML = GAMES.map(g => `<div class="sess-row"><span>${g.ico} ${t('games.' + g.id + '.name')}</span><span>${t('analytics.of', { a: byCat[g.id].d, b: byCat[g.id].n })}</span></div>`).join('');
   // список сессий
   const sl = $('#sessions-list');
   if (!S.sessions.length) sl.innerHTML = `<p class="small-text">${t('diary.noSessions')}</p>`;
@@ -1021,12 +977,11 @@ function renderDiary() {
     [...S.sessions].reverse().slice(0, 40).forEach(x => {
       const row = document.createElement('div'); row.className = 'sess-row';
       const d = new Date(x.start), tm = d.toLocaleString(t('meta.locale'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      const ico = x.mission ? missionMeta(x.mission).ico : '';
-      row.innerHTML = `<span class="sess-main"><b></b><small></small></span><select><option value="">${t('diary.missionQ')}</option><option value="1">✓ ${t('common.yes')}</option><option value="0">✗ ${t('common.no')}</option></select>`;
+      const gm = GAMES.find(g => g.id === x.mission), ico = gm ? gm.ico : '';
+      row.innerHTML = `<span class="sess-main"><b></b><small></small></span><span class="sess-ok"></span>`;
       $('b', row).textContent = `${tm} · ${t('common.min', { n: x.minutes })}${x.test ? ' · ' + t('diary.testMark') : ''}`;
-      $('small', row).textContent = `${x.onTime ? '✓ ' + t('diary.onTime') : '⏱ ' + t('diary.late')} · ${t('ctx.' + (x.ctx || 'home'))} · ${ico} ${x.missionText || ''}`;
-      const sel = $('select', row); sel.value = x.missionDone == null ? '' : x.missionDone ? '1' : '0';
-      sel.onchange = () => { const was = x.missionDone; x.missionDone = sel.value === '' ? null : sel.value === '1'; if (x.mission) { const ms = S.mstats[x.mission] || (S.mstats[x.mission] = { shown: 1, done: 0 }); if (x.missionDone && !was) ms.done++; if (!x.missionDone && was) ms.done = Math.max(0, ms.done - 1); } save(); renderDiary(); };
+      $('small', row).textContent = `${x.onTime ? '✓ ' + t('diary.onTime') : '⏱ ' + t('diary.late')} · ${t('ctx.' + (x.ctx || 'home'))}${gm ? ' · ' + ico + ' ' + t('games.' + gm.id + '.name') : ''}`;
+      $('.sess-ok', row).textContent = x.missionDone ? '✓' : '';
       sl.appendChild(row);
     });
   }
@@ -1060,6 +1015,7 @@ function renderSettings() {
   seg($('#set-grace'), st.graceSec, v => { st.graceSec = Number(v); save(); });
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
+  renderGameToggles();
 }
 
 /* ================= Связываем всё ================= */
@@ -1136,12 +1092,9 @@ function init() {
   })($('#pet-play-host'));
   $('#pet-wait-host').addEventListener('pointerdown', () => { waitPet.play('boing'); waitPet.say(t('play.tapWait'), t('play.tapWait'), 2200); });
   $('#btn-remind-go').onclick = () => { SFX.click(); const a = S.active; if (a) { a.phase = 'mission'; save(); } openMission(true); };
-  $('#letter').onclick = () => { ac(); revealMission(true); };
-  $('#btn-mission-say').onclick = () => { const a = S.active; if (a) speak(missionText(a.mission)); };
-  $('#pet-mission-host').addEventListener('pointerdown', () => { missionPet.play('boing'); SFX.boing(); });
+  initGames();
   $('#btn-ready').onclick = childReady;
   holdable($('#btn-confirm'), confirmReturn);
-  $('#btn-play-other').onclick = () => { if (!resRec) return; resRec.play = pickPlay(resRec.ctx, S.settings.age, resRec.play); showPlayIdea(resRec); SFX.click(); speak(t('plays.' + resRec.play)); };
   $('#btn-res-save').onclick = saveResult;
   // родитель
   $('#btn-parent-push').onclick = async () => { const s = pushStatus(); if (s === 'install' || s === 'unsupported') { show('scr-install'); return; } try { const r = await enablePush(); renderParentPush(); if (r === 'on') toast(t('notify.on')); else toast(t('notify.' + r)); } catch (e) { toast(t('notify.error', { e: e.message || e })); } };
