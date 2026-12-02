@@ -367,3 +367,59 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 @keyframes tilt{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(3deg) translateY(-1.5%)}}
 .m-thanks .pet-anim.idle{animation:hop 1s ease-in-out 3}
 .pet-host.tiny .bubble,.pet-host.tiny .pet-badge{display:none}
+
+/* ================= v0.4.1: ритуал приветствия, подсказка «пошли играть», ожидание без замка ================= */
+.adult-btn{position:relative;overflow:hidden;border:0;background:rgba(255,255,255,.92);border-radius:999px;padding:8px 12px;font:inherit;font-size:12.5px;font-weight:800;color:var(--slate2);box-shadow:var(--shadow-s);cursor:pointer;touch-action:none;-webkit-touch-callout:none;flex:none;white-space:nowrap;line-height:1.2}
+.adult-btn .hold-fill{position:absolute;inset:0;background:linear-gradient(90deg,#DCE3EA,#C9D3DD);transform-origin:0 50%;transform:scaleX(var(--p,0))}
+.adult-btn span:last-child{position:relative}
+.adult-btn.shake{animation:shake .35s}
+#scr-home:has(#how-it-works[open]) .home-scene{min-height:0;flex:0 1 auto;padding:2px 0 0}
+#scr-home:has(#how-it-works[open]) .house{width:min(50vw,188px)}
+#scr-home:has(#how-it-works[open]) .pet-name,#scr-home:has(#how-it-works[open]) .home-status{font-size:12px}
+.how-card{background:var(--pill);border-radius:22px;padding:0 14px;font-size:13.5px;color:var(--ink2);line-height:1.3}
+.how-card summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:800;color:var(--slate);padding:8px 0;user-select:none}
+.how-card summary::-webkit-details-marker{display:none}
+.how-card summary .ic{width:18px;height:18px;color:var(--slate2)}
+.how-card summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s;flex:none}
+.how-card[open] summary::after{transform:rotate(225deg)}
+.how-steps{margin:0 0 8px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.how-steps li{display:flex;gap:10px;align-items:flex-start;font-weight:700}
+.how-ico{width:24px;height:24px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none;box-shadow:var(--shadow-s)}
+.play-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 16px 18px;min-height:0}
+.play-stage.hidden{display:none!important}
+.greet-pet{position:relative;display:flex;align-items:flex-end;justify-content:center;width:100%;flex:1;min-height:0}
+.greet-pet .pet-host{margin-bottom:0}
+.stroke-hand{position:absolute;right:8%;bottom:22%;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;color:var(--slate);animation:handpet 1.2s ease-in-out infinite;pointer-events:none;z-index:6}
+.stroke-hand .ic{width:34px;height:34px}
+@keyframes handpet{0%,100%{transform:translate(-4px,8px) rotate(-16deg)}50%{transform:translate(10px,-10px) rotate(8deg)}}
+.greet-bubble{background:#fff;color:var(--ink);padding:16px 18px;border-radius:24px;font-size:18px;font-weight:800;line-height:1.35;text-align:center;box-shadow:var(--shadow);max-width:100%;opacity:0;transform:translateY(8px) scale(.96);transition:all .3s cubic-bezier(.3,1.4,.5,1)}
+.greet-bubble.show{opacity:1;transform:none}
+.stroke-hint{font-size:22px;font-weight:800;color:var(--slate);text-align:center;animation:bob 1.2s ease-in-out infinite}
+.go-play-btn{width:100%;max-width:360px;font-size:22px;padding:18px 22px;box-shadow:0 10px 24px rgba(62,73,88,.28)}
+.pet-body.squish{animation:squish .42s ease}
+@keyframes squish{0%{transform:scale(1)}35%{transform:scale(1.08,.84)}70%{transform:scale(.94,1.08)}100%{transform:scale(1)}}
+.swipe-scene{flex:1;display:flex;align-items:center;justify-content:center;width:100%;min-height:280px}
+.swipe-phone{position:relative;width:min(54vw,210px);height:min(64vh,420px);border:6px solid #D5DCE4;border-radius:36px;background:linear-gradient(180deg,#F4F7FA,#fff);box-shadow:var(--shadow);overflow:hidden}
+.swipe-apps{position:absolute;inset:28px 18px 70px;background:repeating-linear-gradient(90deg,#E8EEF4 0 28px,transparent 28px 44px),repeating-linear-gradient(#E8EEF4 0 28px,transparent 28px 44px);background-size:100% 44px,44px 100%;opacity:.7;border-radius:12px}
+.swipe-bar{position:absolute;left:50%;bottom:12px;width:86px;height:5px;margin-left:-43px;border-radius:999px;background:#C5CDD6}
+.swipe-chevrons{position:absolute;left:50%;bottom:86px;width:28px;margin-left:-14px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.swipe-chevrons span{width:16px;height:16px;border-left:3px solid #8AA0B5;border-top:3px solid #8AA0B5;transform:rotate(45deg);opacity:0;animation:chev 1.4s ease-in-out infinite}
+.swipe-chevrons span:nth-child(2){animation-delay:.15s}
+.swipe-chevrons span:nth-child(3){animation-delay:.3s}
+@keyframes chev{0%,70%,100%{opacity:0;transform:rotate(45deg) translateY(8px)}30%{opacity:1;transform:rotate(45deg) translateY(0)}}
+.swipe-finger{position:absolute;left:50%;bottom:22px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#5B6B7C;box-shadow:0 6px 12px rgba(54,64,75,.25),inset 0 2px 0 rgba(255,255,255,.25);animation:swipeup 1.4s ease-in-out infinite;z-index:2}
+@keyframes swipeup{0%{transform:translateY(0);opacity:0}15%{opacity:1}70%{transform:translateY(-170px);opacity:1}100%{transform:translateY(-200px);opacity:0}}
+.app-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.app-chip{border:0;background:#fff;border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;font-size:14.5px;color:var(--slate);box-shadow:var(--shadow-s);cursor:pointer}
+#play-hint .scene-title{text-align:center;padding:0 8px}
+#play-hint .btn{margin-top:4px}
+.wait-scene{position:relative;width:min(78vw,300px);aspect-ratio:1;display:flex;align-items:center;justify-content:center;margin-top:4px}
+.wait-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+.wait-ring circle{fill:none;stroke-width:10;stroke-linecap:round}
+.wait-ring .ring-bg{stroke:#E3EAF1}
+.wait-ring .ring-fg{stroke:#7C9A80;transition:stroke-dashoffset .5s linear}
+.wait-house{width:72%;position:relative;z-index:1}
+.wait-time{font-size:28px;font-weight:800;color:var(--slate);letter-spacing:.02em;margin-top:2px}
+#play-wait .scene-title{text-align:center}
+#play-wait .scene-text{text-align:center;min-height:1.2em}
+#play-wait .push-chip{margin-top:2px;text-align:center}

@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.4.0';
+const APP_VER = window.APP_VERSION || 'v0.4.1';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C18249', '#9D693C'], kind: 'demo', asset: DEMO_ASSET };
@@ -57,7 +57,7 @@ function defaults() {
     push: { ok: false }, vapid: null,
     stars: 0, starsEarned: 0,
     rewards: defaultRewards(),
-    redemptions: [], sessions: [], days: {}, active: null, mstats: {}, lastMission: null, lastCat: null,
+    redemptions: [], sessions: [], days: {}, active: null, mstats: {}, lastMission: null, lastCat: null, seenHow: false,
   };
 }
 function defaultRewards() {
@@ -89,6 +89,7 @@ function load() {
   }
   if (!S.push) S.push = { ok: false };
   if (!S.mstats) S.mstats = {};
+  if (!S.seenHow) S.seenHow = false;
   save();
 }
 function defaultParents(lang) { const p = tv('parents', lang); return [{ emoji: '👩', dat: p[0] }, { emoji: '👨', dat: p[1] }]; }
@@ -229,7 +230,7 @@ class Pet {
     this.zzz.classList.toggle('hidden', s !== 'sleep');
     this.body.classList.toggle('tired', s === 'tired');
   }
-  play(cls, ms = 700) { this.body.classList.remove('boing', 'chomp', 'wiggle', 'yawn', 'stretch'); void this.body.offsetWidth; this.body.classList.add(cls); clearTimeout(this._pt); this._pt = setTimeout(() => this.body.classList.remove(cls), ms); }
+  play(cls, ms = 700) { this.body.classList.remove('boing', 'chomp', 'wiggle', 'yawn', 'stretch', 'squish'); void this.body.offsetWidth; this.body.classList.add(cls); clearTimeout(this._pt); this._pt = setTimeout(() => this.body.classList.remove(cls), ms); }
   blink() { if (this.state === 'sleep') return; this.stage.classList.add('blink'); setTimeout(() => this.stage.classList.remove('blink'), 160); }
   blinkLoop() { const next = () => { this._bt = setTimeout(() => { if (this.host.offsetParent) this.blink(); next(); }, 2200 + Math.random() * 3200); }; next(); }
   say(text, voiceText, ms = 3600) {
@@ -568,7 +569,7 @@ function pickPlay(ctx, age, exclude) {
 const playMeta = id => PLAYS.find(p => p.id === id) || PLAYS[0];
 
 /* ================= Главный экран: сон в домике ================= */
-let homePet, playPet, remindPet, missionPet, handPet, resPet;
+let homePet, playPet, waitPet, remindPet, missionPet, handPet, resPet;
 function nextReward() { const sorted = [...S.rewards].sort((a, b) => a.cost - b.cost); return sorted.find(r => r.cost > S.stars) || sorted[sorted.length - 1]; }
 function renderHome() {
   const st = S.settings;
@@ -603,6 +604,7 @@ function renderHome() {
   $('#baseline-day').textContent = t('home.baselineDay', { n: Math.max(1, n) });
   scale($('#home-int-scale'), 0, 5, d.maxIntensity, v => { day().maxIntensity = v; save(); });
   if (homePet.moodName !== 'rest') homePet.mood('sleep');
+  const how = $('#how-it-works'); if (how && !S.seenHow) how.open = true;
 }
 function refreshPushUi() {
   const s = pushStatus(), el = $('#push-line'); if (!el) return;
@@ -619,8 +621,8 @@ function startSession(opts = {}) {
   const test = !!opts.test;
   const minutes = test ? 2 : st.minutes, warnMin = test ? 1 : Math.min(st.warnMin, minutes - 1);
   const dur = minutes * 60000 / SPEED;
-  S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', server: null, mission: null };
-  save(); ac(); primeSpeech();
+  S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, mission: null };
+  S.seenHow = true; const how = $('#how-it-works'); if (how) how.open = false; save(); ac(); primeSpeech();
   scheduleServer();
   openPlay(true);
 }
@@ -637,6 +639,14 @@ function renderSessionBits() {
   const a = S.active; if (!a) return; const now = Date.now();
   const left = Math.max(0, a.end - now) * (SPEED > 1 ? SPEED : 1);
   const el = $('#play-left'); if (el) el.textContent = mmss(left);
+  const ring = $('#wait-ring-fg');
+  if (ring) {
+    const total = Math.max(1, a.end - a.start);
+    const p = Math.max(0, Math.min(1, (a.end - now) / total));
+    const c = 2 * Math.PI * 100;
+    ring.style.strokeDasharray = c.toFixed(2);
+    ring.style.strokeDashoffset = (c * (1 - p)).toFixed(2);
+  }
   const rl = $('#remind-left'); if (rl) rl.textContent = mmss(left);
   const pp = $('#play-push');
   if (pp) {
@@ -658,25 +668,82 @@ function route(go) {
   if (a.warnAt && now >= a.warnAt) { const fresh = a.phase !== 'remind'; a.phase = 'remind'; save(); return openRemind(fresh); }
   openPlay(false);
 }
-function openPlay(fresh) {
-  const a = S.active; show('scr-play'); playPet.refresh();
-  $('#play-title').textContent = t('play.title');
-  $('#play-text').textContent = a.test ? t('play.textTest') : t('play.text', { w: a.warnMin });
-  renderSessionBits(); startTick();
-  if (fresh) {
-    playPet.mood('wake'); SFX.soft();
-    setTimeout(() => { if (!S.active || S.active.id !== a.id) return; playPet.mood('joy'); SFX.boing(); playPet.say(t('play.greet'), t('play.greetVoice', { name: N() }), 5200); }, 1900);
-    setTimeout(() => { if (S.active && S.active.id === a.id && S.active.phase === 'play') playPet.mood('wait'); }, 7600);
-  } else playPet.mood('wait');
+function playStage() { const el = $('#scr-play'); return (el && el.dataset.stage) || 'wait'; }
+function showPlayStage(stage) {
+  const root = $('#scr-play'); if (root) root.dataset.stage = stage;
+  ['greet', 'hint', 'wait'].forEach(s => { const el = $('#play-' + s); if (el) el.classList.toggle('hidden', s !== stage); });
 }
-function openRemind(fresh) {
+let greetT = 0, hintT = 0, greetGiggle = false;
+const ritualMs = () => SPEED > 1 ? 800 : 12000;
+const hintAutoMs = () => SPEED > 1 ? 1600 : 8000;
+function clearPlayTimers() { clearTimeout(greetT); clearTimeout(hintT); }
+function openPlay(fresh) {
+  const a = S.active; if (!a) return show('scr-home');
+  show('scr-play'); renderSessionBits(); startTick();
+  if (fresh && !a.greeted) openGreet(a);
+  else openWait();
+}
+function openGreet(a) {
+  clearPlayTimers(); greetGiggle = false;
+  showPlayStage('greet');
+  playPet.refresh(); playPet.mood('wake'); SFX.soft();
+  const line = t('play.greet', { n: a.minutes });
+  const bubble = $('#greet-bubble'); bubble.textContent = line; bubble.classList.add('show');
+  $('#stroke-hint').classList.add('hidden'); $('#stroke-hand').classList.add('hidden'); $('#btn-go-play').classList.add('hidden');
+  setTimeout(() => {
+    if (!S.active || S.active.id !== a.id || playStage() !== 'greet') return;
+    playPet.mood('joy'); SFX.boing(); speak(t('play.greetVoice', { n: a.minutes }));
+    $('#stroke-hint').classList.remove('hidden'); $('#stroke-hand').classList.remove('hidden');
+  }, SPEED > 1 ? 200 : 900);
+  greetT = setTimeout(() => {
+    if (!S.active || S.active.id !== a.id || playStage() !== 'greet') return;
+    $('#btn-go-play').classList.remove('hidden');
+  }, ritualMs());
+}
+function onGreetPet() {
+  if (playStage() !== 'greet' || !S.active) return;
+  playPet.play('squish', 480); playPet.hearts(); SFX.giggle();
+  if (!greetGiggle) { greetGiggle = true; setTimeout(() => { if (playStage() === 'greet') speak(t('play.giggle')); }, SPEED > 1 ? 50 : 1600); }
+  if ($('#btn-go-play').classList.contains('hidden') && ritualMs() > 2000) {
+    clearTimeout(greetT);
+    greetT = setTimeout(() => { if (playStage() === 'greet') $('#btn-go-play').classList.remove('hidden'); }, SPEED > 1 ? 200 : 2500);
+  }
+}
+function goPlayHint() {
+  const a = S.active; if (!a) return;
+  a.greeted = true; a.stage = 'hint'; save();
+  clearPlayTimers(); showPlayStage('hint');
+  $('#hint-title').textContent = t('play.hintVoice');
+  SFX.soft(); speak(t('play.hintVoice'));
+  hintT = setTimeout(() => { if (S.active && playStage() === 'hint') openWait(); }, hintAutoMs());
+}
+function openWait() {
+  const a = S.active; if (!a) return show('scr-home');
+  a.greeted = true; a.stage = 'wait'; save();
+  clearPlayTimers(); showPlayStage('wait');
+  waitPet.refresh(); waitPet.mood('wait');
+  $('#wait-title').textContent = t('play.wait');
+  $('#wait-text').textContent = a.test ? t('play.waitTest') : '';
+  renderSessionBits(); startTick();
+}
+function tryOpenApp(scheme, httpsUrl) {
+  let left = false;
+  const hide = () => { if (document.visibilityState === 'hidden') left = true; };
+  document.addEventListener('visibilitychange', hide);
+  try { location.href = scheme; } catch (e) {}
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', hide);
+    if (!left) { const a = document.createElement('a'); a.href = httpsUrl; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  }, 650);
+}
+function openRemind(fresh) { clearPlayTimers();
   show('scr-remind'); remindPet.refresh(); remindPet.mood('remind');
   $('#remind-title').textContent = t('remind.title'); $('#remind-text').textContent = t('remind.text');
   renderSessionBits(); startTick();
   if (fresh) { SFX.chime(); speak(t('remind.voice')); }
 }
 let missionRevealT = null;
-function openMission(fresh) {
+function openMission(fresh) { clearPlayTimers();
   const a = S.active; if (!a) return show('scr-home');
   if (!a.mission) { a.mission = pickMission(a.ctx, S.settings.age); const ms = S.mstats[a.mission.id] || (S.mstats[a.mission.id] = { shown: 0, done: 0 }); ms.shown++; }
   if (a.phase !== 'mission' && a.phase !== 'ready') a.phase = 'mission';
@@ -960,7 +1027,7 @@ function init() {
   const after = () => {
   applyI18n(); applyIcons(); markLang();
   $$('.lang-pick button').forEach(b => b.onclick = () => { SFX.click(); setLang(b.dataset.lang); });
-  homePet = new Pet($('#pet-home-host')); playPet = new Pet($('#pet-play-host')); remindPet = new Pet($('#pet-remind-host'));
+  homePet = new Pet($('#pet-home-host')); playPet = new Pet($('#pet-play-host')); waitPet = new Pet($('#pet-wait-host')); remindPet = new Pet($('#pet-remind-host'));
   missionPet = new Pet($('#pet-mission-host')); handPet = new Pet($('#pet-hand-host')); resPet = new Pet($('#pet-res-host'));
   // онбординг
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
@@ -993,14 +1060,30 @@ function init() {
   $('#push-line').onclick = () => { const s = pushStatus(); if (s === 'install') show('scr-install'); else openNotify(S.active ? 'scr-parent' : 'scr-home'); };
   $('#btn-open-jar').onclick = () => { jarBack = 'scr-home'; show('scr-jar'); };
   $('#btn-jar-back').onclick = () => show(jarBack);
-  $('#btn-open-parent').onclick = () => gate(t('parent.title'), () => show('scr-parent'));
+  holdable($('#btn-open-parent'), () => show('scr-parent'));
+  const howEl = $('#how-it-works'); if (howEl) howEl.addEventListener('toggle', () => { if (!howEl.open) { S.seenHow = true; save(); } });
   const bump = (id, k) => { const d = day(); d[k]++; save(); renderHome(); const b = $(id); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); SFX.click(); };
   $('#btn-req-plus').onclick = () => bump('#btn-req-plus', 'requests');
   $('#btn-tan-plus').onclick = () => bump('#btn-tan-plus', 'tantrums');
   $('#btn-go-test').onclick = () => gate(t('home.goTestGate'), () => { S.settings.mode = 'test'; { const d = day(); if (!d.requests && !d.tantrums) d.phase = 'test'; } save(); renderHome(); toast(t('home.testStarted')); });
   // сессия
-  $('#pet-play-host').addEventListener('pointerdown', () => { playPet.play('boing'); playPet.say(t('play.tap'), false, 1800); });
-  holdable($('#btn-stop'), endNow);
+  holdable($('#btn-play-adult'), () => show('scr-parent'));
+  holdable($('#btn-remind-adult'), () => show('scr-parent'));
+  $('#btn-go-play').onclick = () => { SFX.click(); goPlayHint(); };
+  $('#btn-hint-ok').onclick = () => { SFX.click(); openWait(); };
+  $('#btn-how-leave').onclick = () => { SFX.click(); goPlayHint(); };
+  $('#btn-open-yt').onclick = () => tryOpenApp('youtube://www.youtube.com', 'https://www.youtube.com');
+  $('#btn-open-roblox').onclick = () => tryOpenApp('roblox://', 'https://www.roblox.com');
+  (function bindStroke(el) {
+    if (!el) return;
+    let down = false, last = null, moved = 0, lastPet = 0;
+    const fire = kind => { const now = performance.now(); if (now - lastPet < 420 && kind !== 'tap') return; lastPet = now; onGreetPet(); };
+    el.addEventListener('pointerdown', e => { down = true; last = { x: e.clientX, y: e.clientY }; moved = 0; try { el.setPointerCapture(e.pointerId); } catch (_) {} fire('tap'); });
+    el.addEventListener('pointermove', e => { if (!down || !last) return; moved += Math.hypot(e.clientX - last.x, e.clientY - last.y); last = { x: e.clientX, y: e.clientY }; if (moved > 22) { fire('stroke'); moved = 0; } });
+    const up = () => { down = false; last = null; };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  })($('#pet-play-host'));
+  $('#pet-wait-host').addEventListener('pointerdown', () => { waitPet.play('boing'); waitPet.say(t('play.tapWait'), t('play.tapWait'), 2200); });
   $('#btn-remind-go').onclick = () => { SFX.click(); const a = S.active; if (a) { a.phase = 'mission'; save(); } openMission(true); };
   $('#letter').onclick = () => { ac(); revealMission(true); };
   $('#btn-mission-say').onclick = () => { const a = S.active; if (a) speak(missionText(a.mission)); };

@@ -2,8 +2,8 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. Version 0.4" },
-  common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. Version 0.4.1" },
+  common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
     tip1: 'A grown-up starts a session — the capybara wakes up and lets them play', tip2: '1–2 minutes before the end — a notification and an important mission', tip3: 'A star when the phone comes back. You choose the rewards',
@@ -43,13 +43,20 @@ window.LOCALES.en = {
     baseline: 'Baseline week', baselineDay: 'day {n} of 7', baselineText: 'Give the phone as usual for now, without the app. Mark every request and every tantrum.',
     request: 'Request', tantrum: 'Tantrum', strongest: 'Strongest tantrum today:', goTest: 'Start using Capybara →',
     goTestGate: 'Finish the baseline week?', testStarted: 'Done! You can start sessions now',
+    howTitle: 'How it works',
+    how1: 'Start the timer and hand over the phone',
+    how2: 'The child plays in any app — YouTube, games, anything',
+    how3: 'The capybara calls with a mission. The child brings the phone back, you confirm, and they get a star',
   },
   ctx: { home: 'At home', restaurant: 'At a café', guests: 'Visiting', travel: 'On the road' },
   play: {
-    greet: "Hi! I'm awake! 🎉", greetVoice: "Hi! I'm {name}. I'm awake! You can play for a bit. I'll call you when it's time to finish.",
-    title: "Go play! I'll wait here", text: "You can leave the app. I'll call you {w} min before the end.", textTest: 'Test: reminder in 1 minute, end in 2.',
+    greet: "Hi! You can play on the phone for {n} min. When time's up, I'll call you — and I'll have a mission for you!",
+    greetVoice: "Hi! You can play on the phone for {n} minutes. When time's up, I'll call you — and I'll have a mission for you!",
+    stroke: 'Pet me!', giggle: 'Hee-hee!', go: "Let's go play!",
+    hintVoice: "Close me and go play, I'll wait", hintOk: 'OK!',
+    wait: "I'm waiting for you. I'll call when it's time", waitTest: "Test: I'll remind you in 1 minute",
+    howLeave: 'How do I leave the app?', tapWait: "I'm here! Go play — I'll call when it's time.",
     pushOn: "🔔 I'll send a notification", pushOff: "🔕 Notifications are off — I'll remind by voice only while the app is open", pushWait: '⏳ Connecting to the notification server…', pushErr: "⚠️ No connection to the server — I'll remind only inside the app. Retrying…",
-    stop: 'Finish now (grown-up, hold)', tap: "I'm here! Go play 😊",
   },
   remind: { title: 'Wow, time flew by!', text: 'We need to finish soon. But I have an important mission for you!', voice: 'Wow, time flew by! We need to finish soon. But I have an important mission for you!', go: "What's the mission?" },
   push: {
@@ -93,7 +100,7 @@ window.LOCALES.en = {
   result: {
     thanks: 'Thank you for helping me! 💛', thanksVoice: "Thank you for helping me! You're a true friend. Here's a star for you!",
     canGet: 'Stars: {stars}. Enough for “{title}” {icon}', toNext: 'Stars: {stars}. {left} more to “{title}” {icon}', stars: 'Stars: {stars}',
-    playLabel: "Now — let's play for real", other: 'Another idea ↻', playVoice: "Now let's play for real: {play}.",
+    playLabel: "An off-phone play idea", other: 'Another idea ↻', playVoice: "Now let's play for real: {play}.",
     diaryTitle: 'For grown-ups (optional)', conflict: 'Was it hard to finish? (0 — easy, 5 — conflict)', mission: 'Mission done?', notes: 'Notes', done: 'Done — Capy is resting',
   },
   pet: {

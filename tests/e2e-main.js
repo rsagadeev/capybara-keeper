@@ -1,4 +1,4 @@
-/* Главный сквозной тест v0.4: сон → сессия → напоминание → миссия → «Я готов!» → подтверждение взрослым → звезда.
+/* Главный сквозной тест v0.4.1: сон → сессия → напоминание → миссия → «Я готов!» → подтверждение взрослым → звезда.
  * Запуск: сервер `PORT=8765 node server/server.js` (после `sh build.sh`), затем
  *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-main.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
@@ -49,6 +49,9 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(s.onboarded && s.settings.age === 7, 'онбординг сохранён, возраст 7');
   check(s.rewards.map(r => r.cost).join(',') === '3,5,10,15', 'награды по умолчанию 3/5/10/15');
   check(await p.evaluate(() => homePet.stage.classList.contains('sleep')), 'на главной капибара спит');
+  check(await p.locator('#how-it-works').getAttribute('open') !== null, 'на первом запуске развёрнуто «Как это работает»');
+  const howTxt = await p.textContent('#how-it-works');
+  check(howTxt.includes(await T('home.how1')) && howTxt.includes(await T('home.how3')), 'три шага: запустить, играть в любом приложении, капибара позовёт');
   await p.click('#pet-home-host'); await sleep(700);
   check(await p.evaluate(() => homePet.stage.classList.contains('sleep')), 'нажатие не будит (без зазывания)');
   await sleep(2000);
@@ -64,20 +67,41 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   await p.click('#btn-start'); await sleep(300);
   check(await vis('#scr-home'), 'короткое нажатие не запускает сессию');
   await hold('#btn-start');
-  check(await vis('#scr-play'), 'сессия началась: капибара просыпается');
+  check(await vis('#scr-play') && await vis('#play-greet'), 'сессия началась: ритуал приветствия, не список игр');
   s = await st(); const a = s.active;
   check(a && a.minutes === 10 && a.ctx === 'restaurant' && Math.abs((a.end - a.warnAt) - 120000 / 60) < 5, 'сессия: 10 мин, напоминание за 2 мин, контекст «в кафе»');
-  await sleep(2600);
+  await sleep(600);
   check(await p.evaluate(() => playPet.stage.classList.contains('m-joy')), 'состояние «радость» при приветствии');
-  await shot('05-session-start');
+  const greet = await p.textContent('#greet-bubble');
+  const greetT = await T('play.greet', { n: 10 });
+  check(greet === greetT, 'большое облачко приветствия: ' + greet.slice(0, 80));
+  check(await vis('#stroke-hint'), 'подсказка «Погладь меня!»');
+  await p.click('#pet-play-host'); await sleep(200);
+  check(await p.evaluate(() => !!document.querySelector('#pet-play-host .heart, #pet-play-host .pet-body.squish')), 'поглаживание: сердечки или сжимание');
+  await p.waitForSelector('#btn-go-play:not(.hidden)', { timeout: 5000 });
+  await shot('05-greet-ritual');
+  await p.click('#btn-go-play');
+  await p.waitForSelector('#play-hint:not(.hidden)', { timeout: 5000 });
+  check((await p.textContent('#hint-title')) === (await T('play.hintVoice')), 'подсказка «закрой меня и играй»');
+  const spokenGo = await p.evaluate(() => window.__spoken.join(' | '));
+  check(spokenGo.includes((await T('play.hintVoice')).slice(0, 16)), 'голос: «Закрывай меня и играй»');
+  check(await vis('#btn-open-yt') && await vis('#btn-open-roblox'), 'дополнительно можно открыть YouTube и Roblox');
+  await sleep(400); await shot('05b-go-play-hint');
+  await p.click('#btn-hint-ok');
+  await p.waitForSelector('#play-wait:not(.hidden)', { timeout: 5000 });
+  check((await p.textContent('#wait-title')) === (await T('play.wait')), 'экран ожидания: «Я жду тебя»');
+  check(!(await p.locator('#btn-stop, .lock-btn').count()), 'замка в углу больше нет');
+  check(await vis('#btn-play-adult'), 'есть кнопка «Для взрослого»');
+  check(await p.evaluate(() => waitPet.stage.classList.contains('m-wait')), 'состояние «ожидание» в домике');
+  await sleep(300); await shot('05c-waiting');
   await p.waitForFunction(() => S.active && S.active.server != null, null, { timeout: 10000 });
   s = await st(); check(s.active.server === 'nopush', 'сервер принял расписание (без подписки — nopush): ' + s.active.server);
   const srv = await p.evaluate(() => fetch('/api/session?deviceId=' + S.deviceId).then(r => r.json()));
   check(srv.session && srv.session.sid === s.active.id && srv.session.warnAt && srv.session.endAt, 'на сервере есть сессия с warnAt и endAt');
-  // перезагрузка посреди сессии
+  // перезагрузка посреди сессии — снова ожидание, не ритуал и не игры
   await p.reload(); await p.waitForSelector('#scr-play.active', { timeout: 10000 });
-  check(true, 'после перезагрузки сессия восстановлена');
-  check(await p.evaluate(() => playPet.stage.classList.contains('m-wait')), 'состояние «ожидание»');
+  check(await vis('#play-wait'), 'после перезагрузки — экран ожидания');
+  check(await p.evaluate(() => waitPet.stage.classList.contains('m-wait')), 'состояние «ожидание»');
   // напоминание в приложении (фолбэк без пушей) + голос
   await p.waitForSelector('#scr-remind.active', { timeout: 15000 }); await sleep(500);
   check(await p.evaluate(() => remindPet.stage.classList.contains('m-remind')), 'состояние «напоминание»');
@@ -111,6 +135,8 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(await p.evaluate(() => homePet.stage.classList.contains('m-rest') || homePet.moodName === 'rest'), 'состояние «отдых»');
   await sleep(2800);
   check(await p.evaluate(() => homePet.stage.classList.contains('sleep')), 'после отдыха — снова сон');
+  check((await st()).seenHow === true, 'подсказка «как это работает» больше не навязывается');
+  check(await p.locator('#how-it-works').getAttribute('open') === null, 'на следующих заходах шаги свёрнуты');
   s = await st();
   check(s.sessions.length === 1 && s.sessions[0].missionDone === true && s.sessions[0].tantrum === 1 && s.sessions[0].ctx === 'restaurant', 'запись сессии в истории');
   // ---------- тестовый режим: 2 мин, напоминание через 1 мин ----------
@@ -150,8 +176,8 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   await p.click('.reward .btn'); await unlock(); await sleep(400);
   check((await p.textContent('#jar-count')) === '0', 'награда списала 3 звезды');
   // ---------- родитель: аналитика ----------
-  await p.evaluate(() => show('scr-home')); await p.click('#btn-open-parent'); await unlock();
-  check(await vis('#scr-parent'), 'родительская часть открылась через замок');
+  await p.evaluate(() => show('scr-home')); await hold('#btn-open-parent');
+  check(await vis('#scr-parent'), 'родительская часть открылась через «Для взрослого»');
   await shot('11-parent');
   await p.click('#btn-p-diary'); await sleep(400);
   check((await p.textContent('#scr-diary .strong-note')) === (await T('analytics.only')), 'подпись: только сессии Капибары, не всё экранное время');

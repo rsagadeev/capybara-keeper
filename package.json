@@ -1,6 +1,6 @@
 {
   "name": "capybara-keeper",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Capybara: From Screen Time to Play Time — PWA + push server",
   "main": "server/server.js",

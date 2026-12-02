@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.4.0';
+window.APP_VERSION = 'v0.4.1';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -27,10 +27,10 @@ window.APP_VERSION = 'v0.4.0';
 <meta name="apple-mobile-web-app-title" content="Capybara">
 <title>Capybara</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=v0.4.0">
-<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.4.0">
-<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.4.0" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=v0.4.0">
+<link rel="icon" href="icons/icon-192.png?v=v0.4.1">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.4.1">
+<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.4.1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=v0.4.1">
 </head>
 <body>
 <div id="app">
@@ -39,7 +39,7 @@ window.APP_VERSION = 'v0.4.0';
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
       <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="hero"><img src="capybara-plush.png?v=v0.4.0" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
+      <div class="hero"><img src="capybara-plush.png?v=v0.4.1" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
       <p class="slogan" data-i18n="app.slogan"></p>
       <p class="lead" data-i18n="welcome.lead"></p>
@@ -63,7 +63,7 @@ window.APP_VERSION = 'v0.4.0';
   <section class="screen" id="scr-install">
     <div class="pad col gap">
       <div class="lang-pick center-self" id="lang-pick-install"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="install-hero"><img src="icons/icon-192.png?v=v0.4.0" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
+      <div class="install-hero"><img src="icons/icon-192.png?v=v0.4.1" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
       <ol class="steps">
         <li><span class="step-n">1</span><span><span data-i18n="install.s1"></span> <i class="ic inline" data-icon="share"></i></span></li>
         <li><span class="step-n">2</span><span><span data-i18n="install.s2"></span> <i class="ic inline" data-icon="addHome"></i></span></li>
@@ -154,7 +154,7 @@ window.APP_VERSION = 'v0.4.0';
   <section class="screen" id="scr-notify">
     <header class="topbar"><button class="icon-btn" id="btn-notify-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="notify.title"></h2><span class="sp"></span></header>
     <div class="pad col gap center">
-      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.4.0" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
+      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.4.1" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
       <p class="lead" data-i18n="notify.lead"></p>
       <div class="notify-status" id="notify-status"></div>
       <button class="btn big primary" id="btn-notify-enable"><i class="ic" data-icon="bell"></i><span data-i18n="notify.enable"></span></button>
@@ -169,7 +169,7 @@ window.APP_VERSION = 'v0.4.0';
     <header class="topbar home-top">
       <button class="lvl-chip" id="btn-open-jar"><i class="ic star" data-icon="star"></i><span id="home-stars">0</span></button>
       <div class="dashes" id="home-dashes"></div>
-      <button class="icon-btn" id="btn-open-parent" data-i18n-aria="home.parent"><i class="ic" data-icon="sliders"></i></button>
+      <button class="adult-btn" id="btn-open-parent" data-i18n-aria="common.forAdult"><span class="hold-fill"></span><span data-i18n="common.forAdult"></span></button>
     </header>
     <div class="home-scene">
       <div class="house" id="house">
@@ -190,6 +190,14 @@ window.APP_VERSION = 'v0.4.0';
       <div class="home-status" id="home-status"></div>
     </div>
     <div class="parent-panel" id="panel-start">
+      <details class="how-card" id="how-it-works">
+        <summary><i class="ic" data-icon="sparkle"></i><span data-i18n="home.howTitle"></span></summary>
+        <ol class="how-steps">
+          <li><span class="how-ico" aria-hidden="true">⏱️</span><span data-i18n="home.how1"></span></li>
+          <li><span class="how-ico" aria-hidden="true">📱</span><span data-i18n="home.how2"></span></li>
+          <li><span class="how-ico" aria-hidden="true">⭐</span><span data-i18n="home.how3"></span></li>
+        </ol>
+      </details>
       <div class="panel-label" data-i18n="home.forAdult"></div>
       <div class="rings" id="dur-rings"></div>
       <div class="custom-dur hidden" id="custom-dur"><button class="mini-btn" id="dur-minus">−5</button><b id="dur-val">25</b><span data-i18n="common.minShort"></span><button class="mini-btn" id="dur-plus">+5</button></div>
@@ -217,23 +225,69 @@ window.APP_VERSION = 'v0.4.0';
   <!-- ===== Сессия идёт: проснулась, поздоровалась, ждёт ===== -->
   <section class="screen scene day" id="scr-play">
     <header class="session-top">
-      <div class="time-pill"><i class="ic" data-icon="clock"></i><b id="play-left">10:00</b></div>
       <span class="sp"></span>
-      <button class="lock-btn" id="btn-stop" data-i18n-aria="play.stop"><span class="hold-fill"></span><i class="ic" data-icon="lock"></i></button>
+      <button class="adult-btn" id="btn-play-adult" data-i18n-aria="common.forAdult"><span class="hold-fill"></span><span data-i18n="common.forAdult"></span></button>
     </header>
-    <div class="scene-main">
-      <div class="pet-host play" id="pet-play-host"></div>
+
+    <div class="play-stage" id="play-greet">
+      <div class="greet-pet">
+        <div class="pet-host play" id="pet-play-host"></div>
+        <div class="stroke-hand hidden" id="stroke-hand" aria-hidden="true"><i class="ic" data-icon="hand"></i></div>
+      </div>
+      <div class="greet-bubble" id="greet-bubble"></div>
+      <div class="stroke-hint hidden" id="stroke-hint" data-i18n="play.stroke"></div>
+      <button class="btn big primary go-play-btn hidden" id="btn-go-play"><i class="ic" data-icon="play"></i><span data-i18n="play.go"></span></button>
     </div>
-    <div class="scene-card" id="play-card">
-      <div class="scene-title" id="play-title"></div>
-      <div class="scene-text" id="play-text"></div>
+
+    <div class="play-stage hidden" id="play-hint">
+      <div class="swipe-scene" aria-hidden="true">
+        <div class="swipe-phone">
+          <div class="swipe-apps"></div>
+          <div class="swipe-chevrons"><span></span><span></span><span></span></div>
+          <div class="swipe-finger"></div>
+          <div class="swipe-bar"></div>
+        </div>
+      </div>
+      <div class="scene-title" id="hint-title"></div>
+      <div class="app-row">
+        <button type="button" class="app-chip" id="btn-open-yt">YouTube</button>
+        <button type="button" class="app-chip" id="btn-open-roblox">Roblox</button>
+      </div>
+      <button class="btn" id="btn-hint-ok" data-i18n="play.hintOk"></button>
+    </div>
+
+    <div class="play-stage hidden" id="play-wait">
+      <div class="wait-scene">
+        <svg class="wait-ring" viewBox="0 0 220 220" aria-hidden="true">
+          <circle class="ring-bg" cx="110" cy="110" r="100"/>
+          <circle class="ring-fg" id="wait-ring-fg" cx="110" cy="110" r="100"/>
+        </svg>
+        <div class="house wait-house" id="wait-house">
+          <svg class="house-svg" viewBox="0 0 360 300" aria-hidden="true">
+            <ellipse cx="180" cy="288" rx="168" ry="12" fill="#E9EEF3"/>
+            <rect x="248" y="34" width="26" height="52" rx="6" fill="#E2B8A5"/>
+            <path d="M28 128 L168 22 Q180 13 192 22 L332 128 Q340 136 330 140 L30 140 Q20 136 28 128Z" fill="#EDC3B0"/>
+            <path d="M44 132 L180 30 L316 132" fill="none" stroke="#F6D9CC" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+            <rect x="52" y="128" width="256" height="158" rx="26" fill="#FBF1E7"/>
+            <path d="M96 286 V196 a84 84 0 0 1 168 0 V286 Z" fill="#EADBCB"/>
+            <path d="M110 286 V200 a70 70 0 0 1 140 0 V286 Z" fill="#E3D2C0"/>
+            <circle cx="282" cy="166" r="15" fill="#E7EEF7"/><path d="M286 158a9 9 0 1 0 4 13 7 7 0 1 1-4-13z" fill="#C7D3E6"/>
+            <g fill="#F2B84B"><circle cx="76" cy="164" r="3"/><circle cx="92" cy="152" r="2.200"/></g>
+          </svg>
+          <div class="pet-host inhouse" id="pet-wait-host"></div>
+        </div>
+      </div>
+      <div class="wait-time" id="play-left">10:00</div>
+      <div class="scene-title" id="wait-title"></div>
+      <div class="scene-text" id="wait-text"></div>
+      <button class="btn link tiny" id="btn-how-leave" data-i18n="play.howLeave"></button>
       <div class="push-chip" id="play-push"></div>
     </div>
   </section>
 
   <!-- ===== Напоминание (если приложение открыто) ===== -->
   <section class="screen scene dusk" id="scr-remind">
-    <header class="session-top"><div class="time-pill warm"><i class="ic" data-icon="clock"></i><b id="remind-left">1:00</b></div><span class="sp"></span></header>
+    <header class="session-top"><div class="time-pill warm"><i class="ic" data-icon="clock"></i><b id="remind-left">1:00</b></div><span class="sp"></span><button class="adult-btn" id="btn-remind-adult" data-i18n-aria="common.forAdult"><span class="hold-fill"></span><span data-i18n="common.forAdult"></span></button></header>
     <div class="scene-main"><div class="pet-host play" id="pet-remind-host"></div></div>
     <div class="scene-card">
       <div class="scene-title" id="remind-title"></div>
@@ -392,8 +446,8 @@ window.APP_VERSION = 'v0.4.0';
   <!-- ===== Замок для взрослых ===== -->
   <div class="modal hidden" id="gate">
     <div class="modal-card col gap center">
-      <div class="gate-ico"><i class="ic" data-icon="lock"></i></div>
-      <h3 id="gate-title" data-i18n="common.forAdults"></h3>
+      <h3 id="gate-title" data-i18n="common.forAdult"></h3>
+      <p class="small-text" data-i18n="common.holdHint"></p>
       <button class="hold-btn" id="gate-hold"><span class="hold-fill"></span><span class="hold-text" data-i18n="common.holdHint"></span></button>
       <button class="btn link" id="gate-cancel" data-i18n="common.cancel"></button>
     </div>
@@ -401,10 +455,10 @@ window.APP_VERSION = 'v0.4.0';
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
-<script src="locales/ru.js?v=v0.4.0"></script>
-<script src="locales/en.js?v=v0.4.0"></script>
-<script src="i18n.js?v=v0.4.0"></script>
-<script src="icons.js?v=v0.4.0"></script>
-<script src="app.js?v=v0.4.0"></script>
+<script src="locales/ru.js?v=v0.4.1"></script>
+<script src="locales/en.js?v=v0.4.1"></script>
+<script src="i18n.js?v=v0.4.1"></script>
+<script src="icons.js?v=v0.4.1"></script>
+<script src="app.js?v=v0.4.1"></script>
 </body>
 </html>
