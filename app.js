@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.4.4';
+const APP_VER = window.APP_VERSION || 'v0.5.0';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -339,7 +339,8 @@ function initCrop() {
   $('#btn-crop-next').onclick = () => {
     const out = $('#bg-canvas'), g = out.getContext('2d', { willReadFrequently: true });
     g.clearRect(0, 0, 512, 512); g.drawImage(c, 0, 0, 512, 512);
-    bgOrig = g.getImageData(0, 0, 512, 512); bgHistory = []; show('scr-bg');
+    bgOrig = g.getImageData(0, 0, 512, 512); bgHistory = [];
+    if (navigator.onLine === false) { show('scr-bg'); toast(t('magic.err.offline')); } else startMagic();
   };
 }
 /* Стирание фона заливкой: всё, что похоже по цвету на точку касания и связано с ней */
@@ -385,8 +386,8 @@ function initBg() {
   $('#btn-bg-next').onclick = () => finishImage();
 }
 /* Обрезаем пустые края, кладём игрушку в квадрат 512 по центру, низом к полу */
-function finishImage() {
-  const c = $('#bg-canvas'), g = c.getContext('2d', { willReadFrequently: true }); const d = g.getImageData(0, 0, 512, 512).data;
+function finishImage(srcCanvas, extra) {
+  const c = srcCanvas || $('#bg-canvas'), g = c.getContext('2d', { willReadFrequently: true }); const d = g.getImageData(0, 0, 512, 512).data;
   let x0 = 512, y0 = 512, x1 = -1, y1 = -1;
   for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (d[(y * 512 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) { toast(t('bg.allErased')); return; }
@@ -395,10 +396,67 @@ function finishImage() {
   const dw = w * k, dh = h * k, dx = (512 - dw) / 2, dy = 506 - dh;
   o.imageSmoothingQuality = 'high'; o.drawImage(c, x0, y0, w, h, dx, dy, dw, dh);
   draftPet = { img: out.toDataURL('image/png'), headTop: dy / 512, eyes: null, eyeR: .045, hatX: .5, kind: 'photo', asset: null, _canvas: out };
+  if (extra && extra.restyled) draftPet.restyled = true;
   openEyes();
 }
+
+/* ================= Волшебство: сервер перерисовывает игрушку плюшевой (OpenAI) ================= */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let magic = { token: 0, left: null, img: null }, magicStepT = 0;
+function magicSteps(on) {
+  clearInterval(magicStepT); if (!on) return;
+  const steps = tv('magic.steps') || []; let i = 0; const el = $('#magic-step');
+  const put = () => { el.textContent = steps[i % steps.length] || ''; i++; }; put(); magicStepT = setInterval(put, 6000);
+  const bar = $('.magic-bar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+}
+function magicFallback(code) {
+  magic.token++; magicSteps(false);
+  const k = ['limit', 'limit-global', 'busy', 'busy-device', 'timeout', 'offline', 'blocked', 'too-large', 'not-configured', 'org-not-verified', 'quota'].includes(code) ? code : 'failed';
+  const key = { 'limit-global': 'limit', 'busy-device': 'busy', 'org-not-verified': 'off', 'quota': 'off', 'not-configured': 'off' }[k] || k;
+  show('scr-bg'); toast(t('magic.err.' + key));
+}
+async function startMagic() {
+  const tok = ++magic.token; $('#scr-magic').dataset.state = 'loading'; magicSteps(true); show('scr-magic');
+  try {
+    const img = $('#crop-canvas').toDataURL('image/jpeg', .88);
+    const r = await api('/restyle', { deviceId: S.deviceId, image: img }, 60000);
+    if (tok !== magic.token) return;
+    magic.left = r.left; const t0 = Date.now();
+    while (tok === magic.token) {
+      await sleep(2500); if (tok !== magic.token) return;
+      if (Date.now() - t0 > 160000) throw new Error('timeout');
+      let q; try { q = await api('/restyle?id=' + encodeURIComponent(r.id) + '&deviceId=' + encodeURIComponent(S.deviceId), null, 30000); }
+      catch (e) { if (e.status === 404) throw e; continue; } // сеть моргнула — спросим ещё раз
+      if (q.status === 'error') throw new Error(q.error);
+      if (q.status === 'done') { await magicShow(q.image, tok); return; }
+    }
+  } catch (e) { if (tok === magic.token) magicFallback(e.message); }
+}
+function magicShow(dataUrl, tok) {
+  return new Promise((ok, no) => {
+    const im = new Image();
+    im.onload = () => {
+      if (tok !== magic.token) return ok();
+      magic.img = im; $('#magic-img').src = dataUrl; magicSteps(false); $('#scr-magic').dataset.state = 'done'; SFX.chime && SFX.chime();
+      $('#magic-left').textContent = magic.left == null ? '' : t('magic.left', { n: magic.left });
+      $('#btn-magic-retry').disabled = magic.left === 0; ok();
+    };
+    im.onerror = () => { magicFallback('failed'); ok(); };
+    im.src = dataUrl;
+  });
+}
+function initMagic() {
+  $('#btn-magic-back').addEventListener('click', () => { magic.token++; magicSteps(false); });
+  $('#btn-magic-orig').onclick = () => { magic.token++; magicSteps(false); show('scr-bg'); };
+  $('#btn-magic-retry').onclick = () => startMagic();
+  $('#btn-magic-keep').onclick = () => {
+    if (!magic.img) return;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high'; g.drawImage(magic.img, 0, 0, 512, 512); finishImage(cv, { restyled: true });
+  };
+}
 let draftPet = null, eyeTaps = [];
-function openEyes() { $('#eyes-img').src = draftPet.img; eyeTaps = []; $('#eyes-marks').innerHTML = ''; $('#btn-eyes-next').disabled = true; show('scr-eyes'); }
+function openEyes() { $('#scr-eyes [data-back]').dataset.back = draftPet.restyled ? 'scr-magic' : 'scr-bg'; $('#eyes-img').src = draftPet.img; eyeTaps = []; $('#eyes-marks').innerHTML = ''; $('#btn-eyes-next').disabled = true; show('scr-eyes'); }
 function initEyes() {
   $('#eyes-stage').addEventListener('pointerdown', e => {
     if (eyeTaps.length >= 2) return; const r = $('#eyes-stage').getBoundingClientRect();
@@ -1094,7 +1152,7 @@ function init() {
   $('#btn-photo-back').onclick = () => show(photoFrom || 'scr-home');
   $('#btn-photo-restore').onclick = () => { SFX.click(); useDemo({ keep: true }); };
   $('#btn-restore-demo').onclick = () => { SFX.click(); photoFrom = 'scr-settings'; useDemo({ keep: true }); };
-  initCrop(); initBg(); initEyes();
+  initCrop(); initBg(); initMagic(); initEyes();
   $$('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
   $('#btn-install-skip').onclick = () => { try { sessionStorage.setItem('capy-skip-install', '1'); } catch (e) {} show(S.onboarded && S.pet ? 'scr-home' : 'scr-welcome'); };
   $('#btn-name-next').onclick = () => {

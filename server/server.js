@@ -41,7 +41,7 @@ webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
 function fileStore() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const f = path.join(DATA_DIR, 'store.json');
-  let db = { subs: {}, jobs: {} };
+  let db = { subs: {}, jobs: {}, rl: {} };
   try { db = Object.assign(db, JSON.parse(fs.readFileSync(f, 'utf8'))); } catch (e) {}
   const flush = () => { try { fs.writeFileSync(f + '.tmp', JSON.stringify(db)); fs.renameSync(f + '.tmp', f); } catch (e) { log('store write failed', e.message); } };
   return {
@@ -125,10 +125,10 @@ function sendJson(res, code, obj) {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(b) });
   res.end(b);
 }
-function readBody(req) {
+function readBody(req, max = 32 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 32 * 1024) { reject(new Error('too-large')); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > max) { reject(new Error('too-large')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { reject(new Error('bad-json')); } });
     req.on('error', reject);
   });
@@ -139,6 +139,83 @@ const msg = m => ({ title: clip(m && m.title, 80), body: clip(m && m.body, 240) 
 const publicJob = j => j && ({ sid: j.sid, warnAt: j.warnAt, endAt: j.endAt, startAt: j.startAt, minutes: j.minutes, warnSent: j.warnSent || null, endSent: j.endSent || null, warnResult: j.warnResult || null, endResult: j.endResult || null, cancelled: !!j.cancelled, meta: j.meta || null });
 const lastTest = new Map();
 
+/* ---------- Игрушка → плюшевый стиль (OpenAI image edit) ----------
+   Ключ OPENAI_API_KEY живёт только в переменных окружения сервиса; нигде не логируется и не уходит клиенту. */
+const RESTYLE = {
+  model: process.env.RESTYLE_MODEL || 'gpt-image-2.5-flare',
+  quality: process.env.RESTYLE_QUALITY || 'medium',
+  size: '1024x1024',
+  perDevice: Number(process.env.RESTYLE_PER_DEVICE) || 5,   // в сутки на устройство
+  perIp: Number(process.env.RESTYLE_PER_IP) || 12,          // в сутки на IP (несколько устройств за одним Wi-Fi)
+  perDay: Number(process.env.RESTYLE_PER_DAY) || 80,        // всего в сутки — потолок расходов
+  maxBody: 3 * 1024 * 1024, maxImage: 2 * 1024 * 1024, concurrency: 2, timeoutMs: 170000, keepMs: 10 * 60 * 1000,
+};
+const RESTYLE_PROMPT = `Image 1 is a photo of a real toy that belongs to a child. Image 2 is the style reference: a soft, fluffy plush capybara.
+Redraw the toy from image 1 as a cute plush figure in EXACTLY the same style as image 2: Pixar-like soft 3D render, fluffy plush fur texture, soft even studio lighting, big round glossy dark eyes wide open and looking straight ahead, a gentle friendly face.
+Keep the toy's species, colours, markings, ears, tail, clothes, accessories and proportions from image 1 faithfully - it must be clearly recognisable as the same toy.
+Pose: sitting, front view facing the camera, full body visible including feet, centred, filling about 80% of the frame with a small margin on all sides.
+Background: completely transparent, no floor, no wall, no props, no text, no watermark.`;
+let STYLE_REF = null;
+try { STYLE_REF = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, 'style-ref.jpg')).toString('base64'); } catch (e) { log('style-ref.jpg missing — restyle off'); }
+const restyleJobs = new Map();
+let restyleRunning = 0;
+const scrub = s => String(s || '').replace(/sk-[A-Za-z0-9_\-]{8,}/g, 'sk-***').replace(/Bearer\s+\S+/gi, 'Bearer ***').slice(0, 300);
+const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim() || 'unknown';
+const DAY = 24 * 3600 * 1000;
+async function rlUsed(key) { const r = await store.get('rl', key); return ((r && r.t) || []).filter(x => x > Date.now() - DAY); }
+async function rlAdd(key) { const t = await rlUsed(key); t.push(Date.now()); await store.set('rl', key, { t }); }
+async function rlRefund(key) { const t = await rlUsed(key); t.pop(); await store.set('rl', key, { t }); }
+const imageKind = buf => (buf[0] === 0xff && buf[1] === 0xd8 ? 'jpeg' : buf.slice(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? 'png' : buf.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);
+function restyleError(status, body) {
+  const code = String((body && body.error && body.error.code) || ''), m = String((body && body.error && body.error.message) || '');
+  if (status === 401) return 'auth';
+  if (/verif/i.test(m) || /verif/i.test(code)) return 'org-not-verified';
+  if (status === 429 && /quota|billing|credit/i.test(m + code)) return 'quota';
+  if (status === 429) return 'busy';
+  if (/moderation|safety|content_policy/i.test(m + code)) return 'blocked';
+  if (status >= 500) return 'upstream';
+  return 'failed';
+}
+async function runRestyle(job, imageDataUrl) {
+  const t0 = Date.now(); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), RESTYLE.timeoutMs);
+  try {
+    const r = await fetch('https://api.openai.com/v1/images/edits', {
+      method: 'POST', signal: ctl.signal,
+      headers: { authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: RESTYLE.model, prompt: RESTYLE_PROMPT, images: [{ image_url: imageDataUrl }, { image_url: STYLE_REF }], size: RESTYLE.size, quality: RESTYLE.quality, background: 'transparent', output_format: 'png', n: 1 }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.data || !j.data[0] || !j.data[0].b64_json) { job.error = restyleError(r.status, j); log('restyle failed', job.id, r.status, job.error, scrub(j && j.error && j.error.message)); return; }
+    const u = j.usage || {}, it = u.input_tokens_details || {}, ot = u.output_tokens_details || {};
+    const cost = ((it.text_tokens || 0) * 5 + (it.image_tokens || 0) * 8 + (ot.image_tokens || u.output_tokens || 0) * 30) / 1e6;
+    job.image = 'data:image/png;base64,' + j.data[0].b64_json; job.cost = Math.round(cost * 10000) / 10000; job.status = 'done';
+    log('restyle ok', job.id, RESTYLE.model, RESTYLE.quality, Date.now() - t0, 'ms tokens', u.total_tokens || '?', 'cost $' + cost.toFixed(4));
+  } catch (e) { job.error = e.name === 'AbortError' ? 'timeout' : 'failed'; log('restyle error', job.id, e.name, scrub(e.message)); }
+  finally { clearTimeout(tm); }
+}
+async function startRestyle(req, res, b) {
+  if (!process.env.OPENAI_API_KEY || !STYLE_REF) return sendJson(res, 503, { error: 'not-configured' });
+  const m = typeof b.image === 'string' && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return sendJson(res, 400, { error: 'image' });
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 2000 || buf.length > RESTYLE.maxImage || imageKind(buf) !== m[1]) return sendJson(res, 400, { error: buf.length > RESTYLE.maxImage ? 'too-large' : 'image' });
+  for (const j of restyleJobs.values()) if (j.deviceId === b.deviceId && j.status === 'pending') return sendJson(res, 429, { error: 'busy-device' });
+  if (restyleRunning >= RESTYLE.concurrency) return sendJson(res, 503, { error: 'busy' });
+  const kd = 'd:' + b.deviceId, ki = 'i:' + clientIp(req), kg = 'all';
+  const [ud, ui, ug] = [(await rlUsed(kd)).length, (await rlUsed(ki)).length, (await rlUsed(kg)).length];
+  if (ud >= RESTYLE.perDevice || ui >= RESTYLE.perIp) return sendJson(res, 429, { error: 'limit', limit: RESTYLE.perDevice, left: 0 });
+  if (ug >= RESTYLE.perDay) return sendJson(res, 429, { error: 'limit-global' });
+  await Promise.all([rlAdd(kd), rlAdd(ki), rlAdd(kg)]);
+  const job = { id: 'r' + crypto.randomBytes(9).toString('hex'), deviceId: b.deviceId, status: 'pending', at: Date.now() };
+  restyleJobs.set(job.id, job); restyleRunning++;
+  log('restyle start', job.id, b.deviceId.slice(0, 6), Math.round(buf.length / 1024) + 'KB', 'today', ud + 1 + '/' + RESTYLE.perDevice);
+  runRestyle(job, b.image).then(async () => {
+    if (job.status !== 'done') { job.status = 'error'; await Promise.all([rlRefund(kd), rlRefund(ki), rlRefund(kg)]).catch(() => {}); } // не списываем попытку за сбой
+  }).finally(() => { restyleRunning--; setTimeout(() => restyleJobs.delete(job.id), RESTYLE.keepMs).unref(); });
+  return sendJson(res, 200, { ok: true, id: job.id, left: Math.max(0, RESTYLE.perDevice - ud - 1) });
+}
+
+
 async function api(req, res, url) {
   const p = url.pathname;
   if (req.method === 'GET' && p === '/api/config') return sendJson(res, 200, { publicKey: VAPID_PUBLIC, now: Date.now(), store: store.kind });
@@ -148,8 +225,15 @@ async function api(req, res, url) {
     const sub = await store.get('subs', d);
     return sendJson(res, 200, { now: Date.now(), session: publicJob(best), subscribed: !!sub });
   }
+  if (req.method === 'GET' && p === '/api/restyle') {
+    const j = restyleJobs.get(url.searchParams.get('id') || ''); const d = url.searchParams.get('deviceId');
+    if (!j || j.deviceId !== d) return sendJson(res, 404, { error: 'not-found' });
+    if (j.status === 'done') return sendJson(res, 200, { status: 'done', image: j.image, cost: j.cost });
+    if (j.status === 'error') return sendJson(res, 200, { status: 'error', error: j.error || 'failed' });
+    return sendJson(res, 200, { status: 'pending', age: Date.now() - j.at });
+  }
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'method' });
-  let b; try { b = await readBody(req); } catch (e) { return sendJson(res, 400, { error: e.message }); }
+  let b; try { b = await readBody(req, p === '/api/restyle' ? RESTYLE.maxBody : undefined); } catch (e) { return sendJson(res, 400, { error: e.message }); }
   if (!okId(b.deviceId)) return sendJson(res, 400, { error: 'deviceId' });
   if (p === '/api/subscribe') {
     const s = b.subscription;
@@ -158,6 +242,7 @@ async function api(req, res, url) {
     log('subscribed', b.deviceId.slice(0, 6), new URL(s.endpoint).host);
     return sendJson(res, 200, { ok: true });
   }
+  if (p === '/api/restyle') return await startRestyle(req, res, b);
   if (p === '/api/unsubscribe') { await store.del('subs', b.deviceId); return sendJson(res, 200, { ok: true }); }
   if (p === '/api/session') {
     const now = Date.now(), endAt = Number(b.endAt), warnAt = b.warnAt ? Number(b.warnAt) : null;

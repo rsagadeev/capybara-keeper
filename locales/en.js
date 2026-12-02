@@ -2,13 +2,13 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. Version 0.4.4" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.5.0" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
     tip1: 'A grown-up starts a session — the capybara wakes up and lets them play', tip2: '1–2 minutes before the end — a notification and an important mission', tip3: 'A star when the phone comes back. You choose the rewards',
     demo: 'Start with plush Capy', camera: 'Take a photo of your own toy', gallery: 'or choose a toy photo from the gallery',
-    privacy: 'No sign-up. Photos and the diary stay on this phone.',
+    privacy: 'No sign-up. The diary stays on this phone; a toy photo is only sent once to be redrawn as a plush and is not stored.',
     photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background',
     photoError: "Couldn't open the photo",
   },
@@ -19,6 +19,14 @@ window.LOCALES.en = {
     skip: 'Continue in the browser without notifications',
   },
   crop: { title: 'Step 1 of 4 · Frame', hint: 'Drag the photo so the toy is inside the frame. Zoom with the slider or two fingers.', zoom: 'Zoom' },
+  magic: {
+    title: 'Step 2 of 4 · Magic', loadingTitle: 'Drawing your plush friend…',
+    steps: ['The capybara is studying the toy photo 🔍', 'Picking colours and markings 🎨', 'Fluffing up the soft fur ☁️', 'Drawing big kind eyes 👀', 'Almost there, just a moment ✨'],
+    wait: 'This takes about a minute. Please keep the app open.',
+    doneTitle: 'Done! Meet your plush friend', doneHint: 'Like it? Keep it, or draw it again.',
+    keep: 'Keep it!', retry: 'Try again', original: 'Use my photo instead', left: 'Tries left today: {n}',
+    err: { failed: "Couldn't draw it — let's continue with the regular photo.", limit: "You've used today's magic tries — let's continue with the regular photo.", busy: "The magic helper is busy right now — let's continue with the regular photo.", timeout: "Drawing took too long — let's continue with the regular photo.", offline: "No internet — let's continue with the regular photo.", blocked: "This photo couldn't be drawn — let's continue with the regular photo.", 'too-large': "The photo is too large — let's continue with the regular photo.", off: "Magic isn't available yet — let's continue with the regular photo." },
+  },
   bg: { title: 'Step 2 of 4 · Background', hint: 'Tap the background around the toy to erase it. Or tap “Auto”.', auto: 'Auto', undo: 'Undo', reset: 'Start over', strength: 'Erase strength', keep: 'Keep background', allErased: 'Everything got erased — tap “Start over”' },
   eyes: { title: 'Step 3 of 4 · Eyes', hint: "Tap the toy's left eye, then the right one — it will learn to blink and fall asleep.", reset: 'Redo' },
   name: { title: 'Pet name', hint: "What's the capybara's name? Let your child pick it.", placeholder: 'For example, Capy', chips: ['Capy', 'Coco', 'Bara', 'Fluffy', 'Biscuit'], need: 'Pick a name', done: 'Next →' },
