@@ -1,5 +1,5 @@
 // Офлайн-кэш / offline cache. Меняйте VERSION при каждом релизе — старые кэши удалятся.
-const VERSION = 'v0.5.0';
+const VERSION = 'v0.5.1';
 const CACHE = 'capybara-' + VERSION;
 const V = '?v=' + VERSION;
 const PRECACHE = [

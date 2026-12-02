@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.5.0';
+const APP_VER = window.APP_VERSION || 'v0.5.1';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -299,7 +299,8 @@ class Pet {
 /* Где у питомца рот (доли картинки): по центру глаз, ниже на ~0,76 расстояния между ними */
 function mouthSpot(p) {
   const e = p && p.eyes, d = e ? Math.abs(e[1].x - e[0].x) : .26;
-  const x = e ? (e[0].x + e[1].x) / 2 : .5, y = e ? (e[0].y + e[1].y) / 2 + d * .76 : .52;
+  const x = (p && p.mouth && Number.isFinite(p.mouth.x)) ? p.mouth.x : (e ? (e[0].x + e[1].x) / 2 : .5);
+  const y = (p && p.mouth && Number.isFinite(p.mouth.y)) ? p.mouth.y : (e ? (e[0].y + e[1].y) / 2 + d * .76 : .52);
   return { x, y, w: Math.max(.07, Math.min(.14, d * .42)) };
 }
 function refreshPets() { pets.forEach(p => p.refresh()); }
@@ -340,7 +341,7 @@ function initCrop() {
     const out = $('#bg-canvas'), g = out.getContext('2d', { willReadFrequently: true });
     g.clearRect(0, 0, 512, 512); g.drawImage(c, 0, 0, 512, 512);
     bgOrig = g.getImageData(0, 0, 512, 512); bgHistory = [];
-    if (navigator.onLine === false) { show('scr-bg'); toast(t('magic.err.offline')); } else startMagic();
+    openMarks();
   };
 }
 /* Стирание фона заливкой: всё, что похоже по цвету на точку касания и связано с ней */
@@ -397,6 +398,7 @@ function finishImage(srcCanvas, extra) {
   o.imageSmoothingQuality = 'high'; o.drawImage(c, x0, y0, w, h, dx, dy, dw, dh);
   draftPet = { img: out.toDataURL('image/png'), headTop: dy / 512, eyes: null, eyeR: .045, hatX: .5, kind: 'photo', asset: null, _canvas: out };
   if (extra && extra.restyled) draftPet.restyled = true;
+  autoPlaceFace(draftPet, out);
   openEyes();
 }
 
@@ -418,8 +420,10 @@ function magicFallback(code) {
 async function startMagic() {
   const tok = ++magic.token; $('#scr-magic').dataset.state = 'loading'; magicSteps(true); show('scr-magic');
   try {
-    const img = $('#crop-canvas').toDataURL('image/jpeg', .88);
-    const r = await api('/restyle', { deviceId: S.deviceId, image: img }, 60000);
+    const img = $('#bg-canvas').toDataURL('image/jpeg', .88);
+    const payload = { deviceId: S.deviceId, image: img };
+    const mk = marksPayload(); if (mk) { payload.marks = mk; const g = marksGuide(); if (g) payload.guide = g; }
+    const r = await api('/restyle', payload, 60000);
     if (tok !== magic.token) return;
     magic.left = r.left; const t0 = Date.now();
     while (tok === magic.token) {
@@ -455,8 +459,155 @@ function initMagic() {
     g.imageSmoothingQuality = 'high'; g.drawImage(magic.img, 0, 0, 512, 512); finishImage(cv, { restyled: true });
   };
 }
+
+/* ================= Отметки лица на исходном фото (до перерисовки) ================= */
+const FACE_STEPS = ['leftEye', 'rightEye', 'nose', 'mouth'];
+const FACE_COLORS = { leftEye: '#3b9bff', rightEye: '#1aa89a', nose: '#f0a14a', mouth: '#e56b8a' };
+let faceMarks = {};
+function rgbToHex(s) {
+  const m = String(s).match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/); if (!m) return '#888888';
+  return '#' + [+m[1], +m[2], +m[3]].map(n => n.toString(16).padStart(2, '0')).join('');
+}
+function openMarks() {
+  faceMarks = {};
+  $('#marks-img').src = $('#bg-canvas').toDataURL('image/jpeg', .92);
+  renderFaceMarks(); show('scr-marks');
+}
+function renderFaceMarks() {
+  const box = $('#marks-dots'); box.innerHTML = '';
+  const order = FACE_STEPS.filter(k => faceMarks[k]);
+  order.forEach(k => {
+    const p = faceMarks[k], el = document.createElement('div');
+    el.className = 'face-mark m-' + k; el.style.left = p.x * 100 + '%'; el.style.top = p.y * 100 + '%';
+    el.innerHTML = '<span></span>'; el.querySelector('span').textContent = t('marks.labels.' + k);
+    box.appendChild(el);
+  });
+  const next = FACE_STEPS.find(k => !faceMarks[k]);
+  const hint = $('#marks-hint');
+  if (hint) hint.textContent = next ? t('marks.step.' + next) : t('marks.done');
+  $('#btn-marks-next').disabled = !!next;
+  $('#btn-marks-undo').disabled = order.length === 0;
+  const leg = $('#marks-legend'); leg.innerHTML = '';
+  FACE_STEPS.forEach(k => {
+    const s = document.createElement('span'); s.className = 'lg' + (faceMarks[k] ? ' on' : '');
+    s.innerHTML = '<i></i>'; s.querySelector('i').style.background = FACE_COLORS[k]; s.querySelector('i').style.color = FACE_COLORS[k];
+    s.appendChild(document.createTextNode(t('marks.labels.' + k)));
+    leg.appendChild(s);
+  });
+}
+function marksPayload() {
+  if (FACE_STEPS.some(k => !faceMarks[k])) return null;
+  const cv = $('#bg-canvas'), o = {};
+  FACE_STEPS.forEach(k => { const p = faceMarks[k]; o[k] = { x: +p.x.toFixed(3), y: +p.y.toFixed(3), color: rgbToHex(sampleColor(cv, p.x, p.y)) }; });
+  return o;
+}
+function marksGuide() {
+  const mk = marksPayload(); if (!mk) return null;
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.drawImage($('#bg-canvas'), 0, 0);
+  const labels = { leftEye: 'L EYE', rightEye: 'R EYE', nose: 'NOSE', mouth: 'MOUTH' };
+  FACE_STEPS.forEach(k => {
+    const x = mk[k].x * 512, y = mk[k].y * 512;
+    g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fillStyle = FACE_COLORS[k]; g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke();
+    g.font = 'bold 16px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.lineWidth = 4; g.strokeStyle = '#fff'; g.strokeText(labels[k], x, y - 18);
+    g.fillStyle = FACE_COLORS[k]; g.fillText(labels[k], x, y - 18);
+  });
+  return c.toDataURL('image/jpeg', .88);
+}
+function goAfterMarks() {
+  if (navigator.onLine === false) { show('scr-bg'); toast(t('magic.err.offline')); } else startMagic();
+}
+function initMarks() {
+  $('#marks-stage').addEventListener('pointerdown', e => {
+    const next = FACE_STEPS.find(k => !faceMarks[k]); if (!next) return;
+    const r = $('#marks-stage').getBoundingClientRect();
+    faceMarks[next] = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    SFX.pop(); renderFaceMarks();
+  });
+  $('#btn-marks-undo').onclick = () => { const last = [...FACE_STEPS].reverse().find(k => faceMarks[k]); if (last) delete faceMarks[last]; renderFaceMarks(); };
+  $('#btn-marks-reset').onclick = () => { faceMarks = {}; renderFaceMarks(); };
+  $('#btn-marks-skip').onclick = () => { faceMarks = {}; goAfterMarks(); };
+  $('#btn-marks-next').onclick = () => goAfterMarks();
+}
+/* На плюшевом рисунке ищем пару тёмных глазок; если есть отметки с фото — переносим нос и рот. */
+function detectPlushEyes(cv) {
+  const W = 512, g = cv.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, W, W).data;
+  const seen = new Uint8Array(W * W), blobs = [];
+  const isEye = i => d[i + 3] > 200 && (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) < 55 && d[i] < 80;
+  for (let y = 36; y < 310; y++) for (let x = 36; x < 476; x++) {
+    const p = y * W + x; if (seen[p] || !isEye(p * 4)) continue;
+    let minx = x, maxx = x, miny = y, maxy = y, sx = 0, sy = 0, n = 0, st = [p];
+    while (st.length) {
+      const q = st.pop(); if (seen[q]) continue; if (!isEye(q * 4)) continue;
+      seen[q] = 1; const qx = q % W, qy = (q / W) | 0;
+      sx += qx; sy += qy; n++;
+      if (qx < minx) minx = qx; if (qx > maxx) maxx = qx; if (qy < miny) miny = qy; if (qy > maxy) maxy = qy;
+      if (qx > 0) st.push(q - 1); if (qx < W - 1) st.push(q + 1); if (qy > 0) st.push(q - W); if (qy < W - 1) st.push(q + W);
+    }
+    if (n < 18 || n > 1400) continue;
+    const bw = maxx - minx + 1, bh = maxy - miny + 1, asp = bw / bh;
+    if (asp < 0.4 || asp > 2.3) continue;
+    blobs.push({ x: (sx / n) / W, y: (sy / n) / W, n, r: Math.max(bw, bh) / 2 / W });
+  }
+  let best = null, bestScore = -999;
+  for (let i = 0; i < blobs.length; i++) for (let j = i + 1; j < blobs.length; j++) {
+    const A = blobs[i], B = blobs[j], dx = Math.abs(A.x - B.x), dy = Math.abs(A.y - B.y), midy = (A.y + B.y) / 2;
+    if (dx < 0.08 || dx > 0.42 || dy > 0.13 || midy > 0.36) continue;
+    const ratio = Math.max(A.n, B.n) / Math.max(Math.min(A.n, B.n), 1);
+    if (ratio > 10) continue;
+    const score = 1 / (dy + 0.01) + Math.min(A.n, B.n) / 200 + (0.25 - Math.abs(dx - 0.2)) * 3 - (ratio - 1) * 0.25 - midy * 2;
+    if (score > bestScore) { bestScore = score; best = [A, B]; }
+  }
+  if (!best) return null;
+  const [a, b] = best[0].x < best[1].x ? best : [best[1], best[0]];
+  return { eyes: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], eyeR: Math.max(.025, Math.min(.08, (a.r + b.r) * 0.7)) };
+}
+function mapFace(src, outEyes) {
+  const sL = src.leftEye, sR = src.rightEye, oL = outEyes[0], oR = outEyes[1];
+  const sx = sR.x - sL.x, sy = sR.y - sL.y, ox = oR.x - oL.x, oy = oR.y - oL.y;
+  const sl = Math.hypot(sx, sy), ol = Math.hypot(ox, oy); if (sl < 1e-4) return null;
+  const scale = ol / sl, ang = Math.atan2(oy, ox) - Math.atan2(sy, sx), cs = Math.cos(ang), sn = Math.sin(ang);
+  const rot = p => { const dx = p.x - sL.x, dy = p.y - sL.y; return { x: oL.x + scale * (dx * cs - dy * sn), y: oL.y + scale * (dx * sn + dy * cs) }; };
+  return { nose: rot(src.nose), mouth: rot(src.mouth) };
+}
+function autoPlaceFace(pet, cv) {
+  const det = detectPlushEyes(cv);
+  const mk = marksPayload();
+  let eyes = det && det.eyes, eyeR = det && det.eyeR;
+  if (!eyes && mk && !pet.restyled) { // исходное фото: отметки уже в той же системе координат
+    eyes = [mk.leftEye, mk.rightEye]; eyeR = Math.max(.025, Math.min(.08, Math.hypot(mk.rightEye.x - mk.leftEye.x, mk.rightEye.y - mk.leftEye.y) * .22));
+    pet.mouth = { x: mk.mouth.x, y: mk.mouth.y };
+  }
+  if (!eyes) return;
+  const [a, b] = eyes[0].x < eyes[1].x ? eyes : [eyes[1], eyes[0]];
+  pet.eyes = [a, b]; pet.eyeR = eyeR || .045; pet.hatX = (a.x + b.x) / 2;
+  pet.lidColor = [a, b].map(pt => sampleLidColor(cv, pt.x, pt.y, pet.eyeR));
+  if (pet.restyled && mk) {
+    const mapped = mapFace(mk, [a, b]);
+    if (mapped && mapped.mouth.y > Math.min(a.y, b.y)) pet.mouth = mapped.mouth;
+  }
+  pet._faceSource = 'auto';
+}
 let draftPet = null, eyeTaps = [];
-function openEyes() { $('#scr-eyes [data-back]').dataset.back = draftPet.restyled ? 'scr-magic' : 'scr-bg'; $('#eyes-img').src = draftPet.img; eyeTaps = []; $('#eyes-marks').innerHTML = ''; $('#btn-eyes-next').disabled = true; show('scr-eyes'); }
+function openEyes() {
+  $('#scr-eyes [data-back]').dataset.back = draftPet.restyled ? 'scr-magic' : 'scr-bg';
+  $('#eyes-img').src = draftPet.img; eyeTaps = []; $('#eyes-marks').innerHTML = '';
+  const hint = $('#scr-eyes .hint');
+  if (draftPet.eyes && draftPet.eyes.length === 2) {
+    eyeTaps = draftPet.eyes.map(p => ({ x: p.x, y: p.y }));
+    eyeTaps.forEach(p => {
+      const m = document.createElement('div'); m.className = 'eye-mark'; m.style.left = p.x * 100 + '%'; m.style.top = p.y * 100 + '%'; $('#eyes-marks').appendChild(m);
+    });
+    $('#btn-eyes-next').disabled = false;
+    if (hint) hint.textContent = t('eyes.confirm');
+  } else {
+    $('#btn-eyes-next').disabled = true;
+    if (hint) hint.textContent = t('eyes.hint');
+  }
+  show('scr-eyes');
+}
 function initEyes() {
   $('#eyes-stage').addEventListener('pointerdown', e => {
     if (eyeTaps.length >= 2) return; const r = $('#eyes-stage').getBoundingClientRect();
@@ -464,12 +615,13 @@ function initEyes() {
     const m = document.createElement('div'); m.className = 'eye-mark'; m.style.left = p.x * 100 + '%'; m.style.top = p.y * 100 + '%'; $('#eyes-marks').appendChild(m);
     if (eyeTaps.length === 2) $('#btn-eyes-next').disabled = false;
   });
-  $('#btn-eyes-reset').onclick = () => { eyeTaps = []; $('#eyes-marks').innerHTML = ''; $('#btn-eyes-next').disabled = true; };
+  $('#btn-eyes-reset').onclick = () => { eyeTaps = []; $('#eyes-marks').innerHTML = ''; $('#btn-eyes-next').disabled = true; if (draftPet) draftPet._faceSource = 'manual'; const h = $('#scr-eyes .hint'); if (h) h.textContent = t('eyes.hint'); };
   $('#btn-eyes-skip').onclick = () => { draftPet.eyes = null; openName(); };
   $('#btn-eyes-next').onclick = () => {
     const [a, b] = eyeTaps[0].x < eyeTaps[1].x ? eyeTaps : [eyeTaps[1], eyeTaps[0]];
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     draftPet.eyes = [a, b]; draftPet.eyeR = Math.max(.025, Math.min(.08, dist * .22)); draftPet.hatX = (a.x + b.x) / 2;
+    if (draftPet._faceSource !== 'auto') delete draftPet.mouth;
     draftPet.lidColor = [a, b].map(pt => sampleLidColor(draftPet._canvas, pt.x, pt.y, draftPet.eyeR));
     openName();
   };
@@ -1152,7 +1304,7 @@ function init() {
   $('#btn-photo-back').onclick = () => show(photoFrom || 'scr-home');
   $('#btn-photo-restore').onclick = () => { SFX.click(); useDemo({ keep: true }); };
   $('#btn-restore-demo').onclick = () => { SFX.click(); photoFrom = 'scr-settings'; useDemo({ keep: true }); };
-  initCrop(); initBg(); initMagic(); initEyes();
+  initCrop(); initBg(); initMarks(); initMagic(); initEyes();
   $$('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
   $('#btn-install-skip').onclick = () => { try { sessionStorage.setItem('capy-skip-install', '1'); } catch (e) {} show(S.onboarded && S.pet ? 'scr-home' : 'scr-welcome'); };
   $('#btn-name-next').onclick = () => {

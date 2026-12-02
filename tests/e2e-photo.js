@@ -27,6 +27,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.mouse.move(st.x + st.width/2, st.y + st.height/2); await p.mouse.down(); await p.mouse.move(st.x + st.width/2 - 20, st.y + st.height/2 - 40, { steps: 8 }); await p.mouse.up();
   await p.screenshot({ path: OUTM + PFX + '15-onboarding-crop.png' });
   await p.click('#btn-crop-next'); await sleep(500);
+  console.log('marks visible', await p.locator('#scr-marks.active').isVisible());
+  if (await p.locator('#scr-marks.active').isVisible()) {
+    await p.screenshot({ path: (MODE === 'real' ? OUT5 : '/tmp/') + PFX + 'marks.png' });
+    const ms = await p.locator('#marks-stage').boundingBox();
+    // левый глаз, правый, нос, рот — по тёмным точкам на кадре, иначе разумные доли
+    let pts = await p.evaluate(() => {
+      const im = document.querySelector('#marks-img'); if (!im || !im.naturalWidth) return null;
+      const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 512, 512);
+      const d = g.getImageData(0, 0, 512, 512).data; const dark = [];
+      for (let y = 80; y < 300; y++) for (let x = 80; x < 432; x++) { const i = (y * 512 + x) * 4; if (d[i+3] > 200 && d[i] < 45 && d[i+1] < 35 && d[i+2] < 30) dark.push([x, y]); }
+      const L = dark.filter(pt => pt[0] < 256), R = dark.filter(pt => pt[0] >= 256);
+      const mid = a => a.length ? [a.reduce((s,pt)=>s+pt[0],0)/a.length/512, a.reduce((s,pt)=>s+pt[1],0)/a.length/512] : null;
+      const a = mid(L), b = mid(R);
+      if (!a || !b || Number.isNaN(a[0]) || Number.isNaN(b[0])) return null;
+      const nx = (a[0] + b[0]) / 2, ny = (a[1] + b[1]) / 2, dlt = Math.abs(b[0] - a[0]);
+      return [a, b, [nx, ny + dlt * 0.45], [nx, ny + dlt * 0.85]];
+    });
+    if (!pts) pts = [[0.38, 0.36], [0.62, 0.36], [0.50, 0.46], [0.50, 0.55]];
+    console.log('mark pts', JSON.stringify(pts));
+    for (const [x, y] of pts) { await p.mouse.click(ms.x + x * ms.width, ms.y + y * ms.height); await sleep(180); }
+    await p.screenshot({ path: (MODE === 'real' ? OUT5 : '/tmp/') + PFX + 'marks-done.png' });
+    await p.click('#btn-marks-next'); await sleep(500);
+  }
   if (MODE !== 'fallback') {
     console.log('magic loading visible', await p.locator('#scr-magic.active').isVisible(), await p.evaluate(() => document.querySelector('.screen.active').id + ' | ' + document.querySelector('#toast').textContent));
     await p.screenshot({ path: (MODE === 'real' ? OUT5 : '/tmp/') + PFX + 'magic-1-loading.png' });

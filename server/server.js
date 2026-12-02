@@ -150,11 +150,49 @@ const RESTYLE = {
   perDay: Number(process.env.RESTYLE_PER_DAY) || 80,        // всего в сутки — потолок расходов
   maxBody: 3 * 1024 * 1024, maxImage: 2 * 1024 * 1024, concurrency: 2, timeoutMs: 170000, keepMs: 10 * 60 * 1000,
 };
-const RESTYLE_PROMPT = `Image 1 is a photo of a real toy that belongs to a child. Image 2 is the style reference: a soft, fluffy plush capybara.
-Redraw the toy from image 1 as a cute plush figure in EXACTLY the same style as image 2: Pixar-like soft 3D render, fluffy plush fur texture, soft even studio lighting, big round glossy dark eyes wide open and looking straight ahead, a gentle friendly face.
-Keep the toy's species, colours, markings, ears, tail, clothes, accessories and proportions from image 1 faithfully - it must be clearly recognisable as the same toy.
-Pose: sitting, front view facing the camera, full body visible including feet, centred, filling about 80% of the frame with a small margin on all sides.
-Background: completely transparent, no floor, no wall, no props, no text, no watermark.`;
+function parseMarks(m) {
+  if (!m || typeof m !== 'object') return null;
+  const keys = ['leftEye', 'rightEye', 'nose', 'mouth'], out = {};
+  for (const k of keys) {
+    const p = m[k]; if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
+    if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+    out[k] = { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };
+    if (typeof p.color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(p.color)) out[k].color = p.color.toLowerCase();
+  }
+  return out;
+}
+function parseImageDataUrl(s) {
+  const m = typeof s === 'string' && s.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 2000 || buf.length > RESTYLE.maxImage || imageKind(buf) !== m[1]) return null;
+  return s;
+}
+function restylePrompt(marks, hasGuide) {
+  const lines = [
+    'Image 1 is a photograph of a child\'s real toy. Redraw THIS exact toy as a cute soft plush.',
+    'Image 2 is a STYLE REFERENCE only: a Pixar-like soft 3D plush render with fluffy fur and even studio lighting. Copy only the rendering style (soft plush material, lighting, clean edges, gentle expression). Do NOT copy the species, face shape, snout, ear shape, body proportions or colours from image 2. The toy in image 1 is not necessarily a capybara — if it is a cat, bunny, bear, dog or any other animal, it must stay that animal.',
+  ];
+  if (hasGuide) {
+    lines.push('Image 3 is the same photo as image 1 with coloured landmark dots added by the parent: blue = left eye (viewer\'s left), teal = right eye, orange = nose, pink = mouth. Use these landmarks to place the face correctly. Do NOT draw the dots, circles, arrows, labels or any annotation in the output.');
+  }
+  if (marks) {
+    const fmt = p => '(' + p.x.toFixed(2) + ', ' + p.y.toFixed(2) + ')' + (p.color ? ', colour ' + p.color : '');
+    const dx = marks.rightEye.x - marks.leftEye.x, dy = marks.rightEye.y - marks.leftEye.y;
+    const tilt = Math.abs(dy) < 0.02 ? 'level' : (dy > 0 ? 'slightly tilted, right eye a little lower' : 'slightly tilted, right eye a little higher');
+    lines.push('Face landmarks from the parent, in image coordinates where (0,0) is the top-left and (1,1) is the bottom-right of image 1:');
+    lines.push('- Left eye: ' + fmt(marks.leftEye));
+    lines.push('- Right eye: ' + fmt(marks.rightEye));
+    lines.push('- Nose: ' + fmt(marks.nose));
+    lines.push('- Mouth: ' + fmt(marks.mouth));
+    lines.push('Eye spacing is ' + Math.hypot(dx, dy).toFixed(2) + ' of the image width. The eyes are ' + tilt + '. Preserve this face layout: the same relative positions of eyes, nose and mouth, the real eye size, and the real nose and mouth shape and colour from the photo. Do not invent a capybara face or move the features to match image 2.');
+  }
+  lines.push('The result must be clearly recognisable as the same individual toy: keep its species, colours, markings, fur pattern, ear shape, nose shape, eye colour, whiskers, clothes, ribbons and accessories from image 1.');
+  lines.push('Pose: sitting, front view facing the camera, full body visible including feet, centred, filling about 80% of the frame with a small margin on all sides.');
+  lines.push('Eyes: open, looking forward, glossy, but keep the toy\'s real eye colour, size and placement.');
+  lines.push('Background: completely transparent, no floor, no wall, no props, no text, no watermark, no arrows, no coloured dots, no labels.');
+  return lines.join('\\n');
+}
 let STYLE_REF = null;
 try { STYLE_REF = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, 'style-ref.jpg')).toString('base64'); } catch (e) { log('style-ref.jpg missing — restyle off'); }
 const restyleJobs = new Map();
@@ -176,13 +214,15 @@ function restyleError(status, body) {
   if (status >= 500) return 'upstream';
   return 'failed';
 }
-async function runRestyle(job, imageDataUrl) {
+async function runRestyle(job, imageDataUrl, marks, guide) {
   const t0 = Date.now(); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), RESTYLE.timeoutMs);
   try {
+    const images = [{ image_url: imageDataUrl }, { image_url: STYLE_REF }];
+    if (guide) images.push({ image_url: guide });
     const r = await fetch('https://api.openai.com/v1/images/edits', {
       method: 'POST', signal: ctl.signal,
       headers: { authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: RESTYLE.model, prompt: RESTYLE_PROMPT, images: [{ image_url: imageDataUrl }, { image_url: STYLE_REF }], size: RESTYLE.size, quality: RESTYLE.quality, background: 'transparent', output_format: 'png', n: 1 }),
+      body: JSON.stringify({ model: RESTYLE.model, prompt: restylePrompt(marks, !!guide), images, size: RESTYLE.size, quality: RESTYLE.quality, background: 'transparent', output_format: 'png', n: 1 }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.data || !j.data[0] || !j.data[0].b64_json) { job.error = restyleError(r.status, j); log('restyle failed', job.id, r.status, job.error, scrub(j && j.error && j.error.message)); return; }
@@ -195,10 +235,10 @@ async function runRestyle(job, imageDataUrl) {
 }
 async function startRestyle(req, res, b) {
   if (!process.env.OPENAI_API_KEY || !STYLE_REF) return sendJson(res, 503, { error: 'not-configured' });
-  const m = typeof b.image === 'string' && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) return sendJson(res, 400, { error: 'image' });
-  const buf = Buffer.from(m[2], 'base64');
-  if (buf.length < 2000 || buf.length > RESTYLE.maxImage || imageKind(buf) !== m[1]) return sendJson(res, 400, { error: buf.length > RESTYLE.maxImage ? 'too-large' : 'image' });
+  const image = parseImageDataUrl(b.image);
+  if (!image) return sendJson(res, 400, { error: (typeof b.image === 'string' && b.image.length > 2000 && Buffer.byteLength(b.image, 'utf8') > RESTYLE.maxImage) ? 'too-large' : 'image' });
+  const marks = parseMarks(b.marks);
+  const guide = marks ? parseImageDataUrl(b.guide) : null;
   for (const j of restyleJobs.values()) if (j.deviceId === b.deviceId && j.status === 'pending') return sendJson(res, 429, { error: 'busy-device' });
   if (restyleRunning >= RESTYLE.concurrency) return sendJson(res, 503, { error: 'busy' });
   const kd = 'd:' + b.deviceId, ki = 'i:' + clientIp(req), kg = 'all';
@@ -208,8 +248,8 @@ async function startRestyle(req, res, b) {
   await Promise.all([rlAdd(kd), rlAdd(ki), rlAdd(kg)]);
   const job = { id: 'r' + crypto.randomBytes(9).toString('hex'), deviceId: b.deviceId, status: 'pending', at: Date.now() };
   restyleJobs.set(job.id, job); restyleRunning++;
-  log('restyle start', job.id, b.deviceId.slice(0, 6), Math.round(buf.length / 1024) + 'KB', 'today', ud + 1 + '/' + RESTYLE.perDevice);
-  runRestyle(job, b.image).then(async () => {
+  log('restyle start', job.id, b.deviceId.slice(0, 6), Math.round((image.length || 0) / 1365) + 'KB', marks ? 'marks' : 'no-marks', guide ? 'guide' : 'no-guide', 'today', ud + 1 + '/' + RESTYLE.perDevice);
+  runRestyle(job, image, marks, guide).then(async () => {
     if (job.status !== 'done') { job.status = 'error'; await Promise.all([rlRefund(kd), rlRefund(ki), rlRefund(kg)]).catch(() => {}); } // не списываем попытку за сбой
   }).finally(() => { restyleRunning--; setTimeout(() => restyleJobs.delete(job.id), RESTYLE.keepMs).unref(); });
   return sendJson(res, 200, { ok: true, id: job.id, left: Math.max(0, RESTYLE.perDevice - ud - 1) });
