@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.4.3';
+window.APP_VERSION = 'v0.4.4';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -27,10 +27,10 @@ window.APP_VERSION = 'v0.4.3';
 <meta name="apple-mobile-web-app-title" content="Capybara">
 <title>Capybara</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=v0.4.3">
-<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.4.3">
-<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.4.3" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=v0.4.3">
+<link rel="icon" href="icons/icon-192.png?v=v0.4.4">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.4.4">
+<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.4.4" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=v0.4.4">
 </head>
 <body>
 <div id="app">
@@ -39,7 +39,7 @@ window.APP_VERSION = 'v0.4.3';
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
       <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="hero"><img src="capybara-plush.png?v=v0.4.3" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
+      <div class="hero"><img src="capybara-plush.png?v=v0.4.4" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
       <p class="slogan" data-i18n="app.slogan"></p>
       <p class="lead" data-i18n="welcome.lead"></p>
@@ -55,7 +55,23 @@ window.APP_VERSION = 'v0.4.3';
       <label class="btn link"><span data-i18n="welcome.gallery"></span>
         <input type="file" accept="image/*" class="hidden-input" id="file-gallery">
       </label>
+      <p class="small-text center-text" data-i18n="welcome.photoTips"></p>
       <p class="small-text center-text" data-i18n="welcome.privacy"></p>
+    </div>
+  </section>
+
+
+  <!-- ===== Своя игрушка: камера или галерея (после онбординга) ===== -->
+  <section class="screen" id="scr-photo">
+    <header class="topbar"><button class="icon-btn" id="btn-photo-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="settings.photoTitle"></h2><span class="sp"></span></header>
+    <div class="pad col gap">
+      <p class="lead" data-i18n="settings.photoLead"></p>
+      <ul class="tips" id="photo-tips">
+        <li><i class="ic" data-icon="camera"></i><span data-i18n="settings.photoTips"></span></li>
+      </ul>
+      <button class="btn big primary" id="btn-photo-camera"><i class="ic" data-icon="camera"></i><span data-i18n="settings.photo"></span></button>
+      <button class="btn" id="btn-photo-gallery"><i class="ic" data-icon="share"></i><span data-i18n="settings.photoGallery"></span></button>
+      <button class="btn link hidden" id="btn-photo-restore" data-i18n="settings.photoRestore"></button>
     </div>
   </section>
 
@@ -63,7 +79,7 @@ window.APP_VERSION = 'v0.4.3';
   <section class="screen" id="scr-install">
     <div class="pad col gap">
       <div class="lang-pick center-self" id="lang-pick-install"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="install-hero"><img src="icons/icon-192.png?v=v0.4.3" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
+      <div class="install-hero"><img src="icons/icon-192.png?v=v0.4.4" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
       <ol class="steps">
         <li><span class="step-n">1</span><span><span data-i18n="install.s1"></span> <i class="ic inline" data-icon="share"></i></span></li>
         <li><span class="step-n">2</span><span><span data-i18n="install.s2"></span> <i class="ic inline" data-icon="addHome"></i></span></li>
@@ -154,7 +170,7 @@ window.APP_VERSION = 'v0.4.3';
   <section class="screen" id="scr-notify">
     <header class="topbar"><button class="icon-btn" id="btn-notify-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="notify.title"></h2><span class="sp"></span></header>
     <div class="pad col gap center">
-      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.4.3" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
+      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.4.4" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
       <p class="lead" data-i18n="notify.lead"></p>
       <div class="notify-status" id="notify-status"></div>
       <button class="btn big primary" id="btn-notify-enable"><i class="ic" data-icon="bell"></i><span data-i18n="notify.enable"></span></button>
@@ -198,6 +214,13 @@ window.APP_VERSION = 'v0.4.3';
           <li><span class="how-ico" aria-hidden="true">⭐</span><span data-i18n="home.how3"></span></li>
         </ol>
       </details>
+      <button class="photo-entry" id="btn-home-photo" type="button">
+        <span class="photo-entry-ico" aria-hidden="true">📷</span>
+        <span class="photo-entry-text">
+          <b id="btn-home-photo-t"></b>
+          <small id="btn-home-photo-s" data-i18n="settings.photoLead"></small>
+        </span>
+      </button>
       <div class="panel-label" data-i18n="home.forAdult"></div>
       <div class="rings" id="dur-rings"></div>
       <div class="custom-dur hidden" id="custom-dur"><button class="mini-btn" id="dur-minus">−5</button><b id="dur-val">25</b><span data-i18n="common.minShort"></span><button class="mini-btn" id="dur-plus">+5</button></div>
@@ -356,6 +379,10 @@ window.APP_VERSION = 'v0.4.3';
     <header class="topbar"><button class="icon-btn" data-back="scr-home"><i class="ic" data-icon="back"></i></button><h2 data-i18n="parent.title"></h2><span class="sp"></span></header>
     <div class="pad col gap">
       <div class="card col gap" id="parent-session"></div>
+      <button class="photo-entry" id="btn-parent-photo" type="button">
+        <span class="photo-entry-ico" aria-hidden="true">📷</span>
+        <span class="photo-entry-text"><b id="btn-parent-photo-t"></b></span>
+      </button>
       <div class="card col gap">
         <div class="row between"><h3 data-i18n="parent.push"></h3><span class="badge" id="parent-push-badge"></span></div>
         <p class="small-text" id="parent-push-text"></p>
@@ -422,6 +449,17 @@ window.APP_VERSION = 'v0.4.3';
       <div class="card col gap">
         <div class="field"><span data-i18n="settings.language"></span><div class="lang-pick" id="lang-pick-settings"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div></div>
       </div>
+      <div class="card col gap" id="set-pet-card">
+        <h3 data-i18n="settings.pet"></h3>
+        <div class="set-pet-row">
+          <div class="set-pet-preview"><img id="set-pet-img" alt=""></div>
+          <label class="field grow"><span data-i18n="settings.petName"></span><input type="text" id="set-name" class="text-input" maxlength="20"></label>
+        </div>
+        <button class="btn primary" id="btn-new-photo"><i class="ic" data-icon="camera"></i><span id="btn-set-photo-t" data-i18n="settings.photo"></span></button>
+        <button class="btn" id="btn-set-gallery"><span data-i18n="settings.photoGallery"></span></button>
+        <button class="btn link hidden" id="btn-restore-demo" data-i18n="settings.photoRestore"></button>
+        <p class="small-text" data-i18n="settings.photoTips"></p>
+      </div>
       <div class="card col gap">
         <div class="field"><span data-i18n="setup.age"></span><div class="seg wide" id="set-age"><button data-v="3">3–4</button><button data-v="5">5–6</button><button data-v="7">7–9</button><button data-v="10">10+</button></div></div>
         <div class="field"><span data-i18n="settings.warn"></span><div class="seg" id="set-warn"><button data-v="1" data-i18n="home.warn1"></button><button data-v="2" data-i18n="home.warn2"></button></div></div>
@@ -431,10 +469,6 @@ window.APP_VERSION = 'v0.4.3';
         <h3 data-i18n="settings.games"></h3>
         <div class="chips game-chips" id="set-games"></div>
         <p class="small-text" data-i18n="settings.gamesHint"></p>
-      </div>
-      <div class="card col gap">
-        <label class="field"><span data-i18n="settings.petName"></span><input type="text" id="set-name" class="text-input" maxlength="20"></label>
-        <button class="btn" id="btn-new-photo"><i class="ic" data-icon="camera"></i><span data-i18n="settings.newPhoto"></span></button>
       </div>
       <div class="card col gap">
         <div class="row between"><span class="lbl"><i class="ic" data-icon="speaker"></i><span data-i18n="settings.voice"></span></span><label class="switch"><input type="checkbox" id="set-voice"><span></span></label></div>
@@ -467,11 +501,11 @@ window.APP_VERSION = 'v0.4.3';
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
-<script src="locales/ru.js?v=v0.4.3"></script>
-<script src="locales/en.js?v=v0.4.3"></script>
-<script src="i18n.js?v=v0.4.3"></script>
-<script src="icons.js?v=v0.4.3"></script>
-<script src="app.js?v=v0.4.3"></script>
-<script src="games.js?v=v0.4.3"></script>
+<script src="locales/ru.js?v=v0.4.4"></script>
+<script src="locales/en.js?v=v0.4.4"></script>
+<script src="i18n.js?v=v0.4.4"></script>
+<script src="icons.js?v=v0.4.4"></script>
+<script src="app.js?v=v0.4.4"></script>
+<script src="games.js?v=v0.4.4"></script>
 </body>
 </html>

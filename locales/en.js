@@ -2,13 +2,14 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. Version 0.4.3" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. Version 0.4.4" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
     tip1: 'A grown-up starts a session — the capybara wakes up and lets them play', tip2: '1–2 minutes before the end — a notification and an important mission', tip3: 'A star when the phone comes back. You choose the rewards',
     demo: 'Start with plush Capy', camera: 'Take a photo of your own toy', gallery: 'or choose a toy photo from the gallery',
     privacy: 'No sign-up. Photos and the diary stay on this phone.',
+    photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background',
     photoError: "Couldn't open the photo",
   },
   install: {
@@ -71,8 +72,18 @@ window.LOCALES.en = {
       thanksShort: "Thank you! I'm full… and sleepy 😴", thanks: "Oh, so yummy! I'm full! Thank you! Now I'm sleepy. Good night! Give the phone to {to}.",
       sleepy: 'Shh… {name} is full and fast asleep 😴', doneLine: '{name} is full and asleep 💤',
       remind: "We need to finish soon. But first I'm hungry — will you feed me?",
-      warnTitle: '{name} will be hungry soon 🥕', warnBody: 'Almost time to finish. {name} will ask you to feed her — open me!',
-      endTitle: '{name} is hungry! 🥕', endBody: "Feed her — she's waiting for you!",
+      warn: [
+        { title: '🍉 {name} is hungry!', body: "Time's almost up. Feed {name} — and get a star!" },
+        { title: '🥕 {name} wants a carrot!', body: '{name} will ask you to feed her in a moment. A star is waiting for you!' },
+        { title: '🍎 {name} would like an apple!', body: "We're almost done. Open me, feed {name} and get a star!" },
+        { title: '😋 {name} is so hungry!', body: '{name} is ready for a snack — and a star for you.' },
+      ],
+      end: [
+        { title: "Time's up — {name} is waiting for you! 🍉", body: 'Feed {name} — and get a star!' },
+        { title: "Time's up — {name} is hungry! 🥕", body: 'Open me, feed {name} and get a star!' },
+        { title: "Time's up — {name} wants an apple! 🍎", body: '{name} is at the table. Feed her — and get a star!' },
+        { title: "Time's up — {name} is waiting for you! 😋", body: "It's time to feed {name} and get a star!" },
+      ],
     },
     ball: {
       name: 'Ball', title: 'Play ball',
@@ -81,8 +92,18 @@ window.LOCALES.en = {
       thanksShort: "Yay, so fun! I'm so tired… 😴", thanks: "Yay, what a fun game! I'm so tired and sleepy. Thank you! Good night! Give the phone to {to}.",
       sleepy: 'Shh… {name} played so much and fell asleep 😴', doneLine: '{name} played a lot and is asleep 💤',
       remind: "We need to finish soon. But first let's play ball!",
-      warnTitle: '{name} will want to play ball soon ⚽', warnBody: 'Almost time to finish. {name} wants to play ball with you — open me!',
-      endTitle: '{name} wants to play ball! ⚽', endBody: "Open me — let's throw the ball together!",
+      warn: [
+        { title: '⚽ {name} wants to play ball!', body: "Time's almost up. Play ball with {name} — and get a star!" },
+        { title: '🎾 {name} brought the ball!', body: '{name} will call you to play in a moment. A star is waiting for you!' },
+        { title: '🏅 {name} is calling you to play!', body: "We're almost done. Throw {name} the ball — and get a star!" },
+        { title: '😄 {name} really wants to play!', body: '{name} is waiting with the ball — and a star for you.' },
+      ],
+      end: [
+        { title: "Time's up — {name} is waiting for you! ⚽", body: 'Open me, play ball with {name} — and get a star!' },
+        { title: "Time's up — {name} wants to play! 🎾", body: 'Throw the ball to {name} — and get a star!' },
+        { title: "Time's up — {name} is on the field! 🏅", body: 'Play ball with {name} and get a star!' },
+        { title: "Time's up — {name} is waiting for you! 😄", body: "It's time to play with {name} and get a star!" },
+      ],
     },
     bath: {
       name: 'Bath', title: 'Bathe Capy',
@@ -91,8 +112,18 @@ window.LOCALES.en = {
       thanksShort: "I'm so clean and fluffy! 😴", thanks: "I'm so clean and fluffy! Thank you! Now I'm sleepy. Good night! Give the phone to {to}.",
       sleepy: 'Shh… {name} had a bath and fell asleep 😴', doneLine: '{name} had a bath and is asleep 💤',
       remind: 'We need to finish soon. But first help me take a bath!',
-      warnTitle: '{name} will want a bath soon 🛁', warnBody: 'Almost time to finish. {name} dreams of a bubble bath — open me!',
-      endTitle: '{name} wants a bath! 🛁', endBody: 'Open me — help her wash up!',
+      warn: [
+        { title: "😴 {name} is tired — give her a bath before bed", body: "Time's almost up. Give {name} a bath — and get a star!" },
+        { title: '🛁 {name} wants a bath!', body: '{name} will ask you for a bath in a moment. A star is waiting for you!' },
+        { title: '🫧 {name} dreams of bubbles!', body: "We're almost done. Open me, bathe {name} and get a star!" },
+        { title: '🦆 {name} already found the duck!', body: '{name} is waiting for a bubble bath — and a star for you.' },
+      ],
+      end: [
+        { title: "Time's up — {name} is waiting for you! 😴", body: 'Give {name} a bath before bed — and get a star!' },
+        { title: "Time's up — {name} wants a bath! 🛁", body: 'Open me, bathe {name} and get a star!' },
+        { title: "Time's up — {name} wants bubbles! 🫧", body: 'Help {name} wash up — and get a star!' },
+        { title: "Time's up — {name} is waiting for you! 🦆", body: "It's time to bathe {name} and get a star!" },
+      ],
     },
     brush: {
       name: 'Brushing', title: 'Brush Capy',
@@ -101,8 +132,18 @@ window.LOCALES.en = {
       thanksShort: "I'm so fluffy and soft! 😴", thanks: "I'm so fluffy and soft now! Thank you! I'm sleepy. Good night! Give the phone to {to}.",
       sleepy: 'Shh… {name} is brushed and fast asleep 😴', doneLine: '{name} is brushed and asleep 💤',
       remind: 'We need to finish soon. But first brush my fur!',
-      warnTitle: '{name} will ask to be brushed soon 🪮', warnBody: 'Almost time to finish. {name} wants her fur brushed — open me!',
-      endTitle: '{name} wants to be brushed! 🪮', endBody: "Open me — let's brush her fur together!",
+      warn: [
+        { title: '🪮 {name} wants her fur brushed!', body: "Time's almost up. Brush {name} — and get a star!" },
+        { title: '✨ {name} wants to be fluffy!', body: '{name} will ask for a brush in a moment. A star is waiting for you!' },
+        { title: '💕 {name} loves a gentle brush!', body: "We're almost done. Open me, brush {name} and get a star!" },
+        { title: '🌸 {name} is waiting for the brush!', body: '{name} wants soft fur — and a star for you.' },
+      ],
+      end: [
+        { title: "Time's up — {name} is waiting for you! 🪮", body: 'Brush {name} — and get a star!' },
+        { title: "Time's up — {name} wants to be fluffy! ✨", body: 'Open me, brush {name} and get a star!' },
+        { title: "Time's up — {name} wants her fur done! 💕", body: 'Stroke and brush {name} — and get a star!' },
+        { title: "Time's up — {name} is waiting for you! 🌸", body: "It's time to brush {name} and get a star!" },
+      ],
     },
   },
   plays: {
@@ -152,7 +193,7 @@ window.LOCALES.en = {
     fileS: 'capybara-sessions', fileD: 'capybara-days',
   },
   settings: {
-    title: 'Settings', language: 'Language', petName: 'Pet name', newPhoto: 'Use your own toy instead of Capy', voice: 'Pet voice', sound: 'Sounds', testVoice: 'Test the voice', noVoice: "This browser can't speak",
+    title: 'Settings', language: 'Language', petName: 'Pet name', pet: 'Pet', photo: 'Photograph your own toy', photoChange: 'Change photo', photoGallery: 'Choose a photo from the gallery', photoRestore: 'Back to plush Capy', photoTitle: 'Your own toy', photoLead: 'The capybara on the screen will become your real toy: she will blink, yawn and play with your child.', photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background. On iPhone you can open the camera or pick a photo from the library. Stars and history are kept.', demoRestored: 'Plush Capy is back. Stars and history are still here.', newPhoto: 'Photograph your toy', voice: 'Pet voice', sound: 'Sounds', testVoice: 'Test the voice', noVoice: "This browser can't speak",
     warn: 'Remind before the end', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
     games: 'End-of-session games', gamesHint: 'Choose which games can appear. Capy picks one of them at random each time.', gamesMin: 'At least one game has to stay on',
     g30: '30 s', g60: '1 min', g120: '2 min', g300: '5 min', backup: 'Backup (JSON)', reset: 'Delete all data', resetConfirm: 'Delete the pet, stars, history and all settings?',

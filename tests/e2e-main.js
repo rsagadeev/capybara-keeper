@@ -1,4 +1,4 @@
-/* Главный сквозной тест v0.4.3: сон → сессия → напоминание → игра с капибарой (покорми / мяч / купание / расчёска) → засыпает → «Отдать телефон» → подтверждение взрослым → звезда.
+/* Главный сквозной тест v0.4.4: сон → сессия → напоминание → игра с капибарой (покорми / мяч / купание / расчёска) → засыпает → «Отдать телефон» → подтверждение взрослым → звезда.
  * Запуск: сервер `PORT=8765 node server/server.js` (после `sh build.sh`), затем
  *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-main.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
@@ -25,7 +25,6 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   const vis = sel => p.locator(sel).isVisible();
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('capy.v1')));
   const T = (k, v) => p.evaluate(([k, v]) => t(k, v), [k, v]);
-  const gameIco = id => ({ feed: '🥕', ball: '⚽', bath: '🛁', brush: '🪮' })[id];
   const unlock = async () => { await sleep(200); await hold('#gate-hold'); };
 
   // ---------- приветствие и язык ----------
@@ -58,6 +57,15 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(await p.evaluate(() => homePet.stage.classList.contains('sleep')), 'нажатие не будит (без зазывания)');
   await sleep(2000);
   await shot('04-home-sleeping');
+  check(await vis('#btn-home-photo'), 'на главной есть кнопка сфотографировать игрушку');
+  check((await p.textContent('#btn-home-photo-t')) === (await T('settings.photo')), 'кнопка на главной: «' + (await p.textContent('#btn-home-photo-t')) + '»');
+  await p.click('#btn-home-photo'); await p.waitForSelector('#scr-photo.active'); await sleep(300);
+  check(await vis('#btn-photo-camera') && await vis('#btn-photo-gallery'), 'на экране фото есть и камера, и галерея');
+  check((await p.textContent('#scr-photo .lead')).length > 10 && (await p.textContent('#photo-tips')).length > 20, 'есть подсказка про свет и ровный фон');
+  check(!(await vis('#btn-photo-restore')), 'у демо-капибары нет кнопки «вернуть плюшевую»');
+  await shot('13-photo-entry');
+  await p.click('#btn-photo-back'); await p.waitForSelector('#scr-home.active');
+  check((await st()).stars === 0 && (await st()).pet.kind === 'demo', 'назад из фото: звёзды и питомец на месте');
   // длительность и напоминание
   await p.click('#dur-rings .ring-btn[data-min="20"]'); await sleep(150);
   check((await p.textContent('#btn-start .hold-text')).includes('20'), 'выбрали 20 минут');
@@ -74,8 +82,23 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(a && a.minutes === 10 && a.ctx === 'restaurant' && Math.abs((a.end - a.warnAt) - 120000 / 60) < 5, 'сессия: 10 мин, напоминание за 2 мин, контекст «в кафе»');
   const gid = a.game;
   check(['feed', 'ball', 'bath', 'brush'].includes(gid), 'игра выбрана заранее, при старте сессии: ' + gid);
-  const pt = await p.evaluate(() => pushTexts());
-  check(pt.warn.title.includes(gameIco(gid)) && pt.end.title.includes(gameIco(gid)) && pt.end.body.length > 10, 'тексты пушей называют игру: «' + pt.warn.title + '» / «' + pt.end.title + '»');
+  const name = LANG === 'ru' ? 'Капа' : 'Capy';
+  const variants = await p.evaluate(g => {
+    const n = (tv('games.' + g + '.warn') || []).length, out = [];
+    for (let i = 0; i < n; i++) { S.active.pushVar = i; out.push(pushTexts()); }
+    return out;
+  }, gid);
+  check(variants.length === 4, 'у каждой игры 4 варианта пуша: ' + variants.length);
+  check(new Set(variants.map(x => x.warn.title)).size === variants.length, 'варианты предупреждения не повторяются');
+  const starRe = LANG === 'ru' ? /звёздочк/ : /star/i;
+  const endRe = LANG === 'ru' ? /Время вышло/ : /Time's up/;
+  check(variants.every(x => x.warn.title.includes(name) && x.end.title.includes(name)), 'в заголовках есть имя питомца');
+  check(variants.every(x => starRe.test(x.warn.body) && starRe.test(x.end.body)), 'и предупреждение, и финал упоминают звёздочку');
+  check(variants.every(x => endRe.test(x.end.title)), 'финальный пуш: «Время вышло — … ждёт тебя»');
+  const pt = variants[0];
+  check(pt.warn.title.length > 8 && pt.end.body.length > 10, 'тексты пушей называют настроение и игру: «' + pt.warn.title + '» / «' + pt.end.title + '»');
+  // вернём случайный вариант, как при живом запуске
+  await p.evaluate(() => { S.active.pushVar = pickPushVar(S.active.game); });
   await sleep(600);
   check(await p.evaluate(() => playPet.stage.classList.contains('m-joy')), 'состояние «радость» при приветствии');
   const greet = await p.textContent('#greet-bubble');
@@ -217,6 +240,27 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(csv.trim().split('\n').length === 3, 'CSV: заголовок + 2 сессии');
   // ---------- настройки ----------
   await p.evaluate(() => show('scr-settings')); await sleep(300);
+  check(await vis('#set-pet-card') && await vis('#btn-new-photo') && await vis('#btn-set-gallery'), 'в настройках сверху блок «Питомец»: фото, галерея');
+  check((await p.textContent('#btn-set-photo-t')) === (await T('settings.photo')), 'в настройках кнопка «сфотографировать» на виду');
+  await shot('13b-settings-pet');
+  await p.click('#btn-new-photo'); await p.waitForSelector('#scr-photo.active');
+  check(true, 'из настроек открывается тот же экран фото, а не приветствие');
+  await p.click('#btn-photo-back'); await p.waitForSelector('#scr-settings.active');
+  // список примеров пушей (для ревью)
+  await p.evaluate(lang => {
+    const wrap = document.createElement('div'); wrap.id = 'push-examples'; wrap.className = 'screen active';
+    Object.assign(wrap.style, { position: 'fixed', inset: 0, zIndex: 99, overflow: 'auto', background: '#FAFBFC', padding: '18px 16px', font: '700 13.5px Nunito,sans-serif', color: '#2B3340' });
+    const games = GAMES.map(g => g.id);
+    wrap.innerHTML = '<h2 style="margin:0 0 10px;font-size:20px">' + (lang === 'ru' ? 'Как выглядят уведомления' : 'What the notifications say') + '</h2>' +
+      games.map(id => {
+        const warn = tv('games.' + id + '.warn'), end = tv('games.' + id + '.end'), v = { name: N() };
+        return '<div style="margin:0 0 14px"><b style="font-size:15px">' + t('games.' + id + '.name') + '</b>' +
+          warn.map((w, i) => '<div style="margin:8px 0;padding:10px 12px;background:#fff;border-radius:16px;box-shadow:0 4px 14px rgba(54,64,75,.08)"><div>⏳ ' + fmt(w.title, v) + '</div><div style="color:#5B6573;font-weight:600;margin:2px 0 8px">' + fmt(w.body, v) + '</div><div>💌 ' + fmt(end[i].title, v) + '</div><div style="color:#5B6573;font-weight:600">' + fmt(end[i].body, v) + '</div></div>').join('') + '</div>';
+      }).join('');
+    document.body.appendChild(wrap);
+  }, LANG);
+  await sleep(200); await shot('14-push-examples');
+  await p.evaluate(() => { const el = document.getElementById('push-examples'); if (el) el.remove(); });
   await p.click(`#lang-pick-settings button[data-lang="${other}"]`); await sleep(150); const h2o = await p.textContent('#scr-settings h2');
   await p.click(`#lang-pick-settings button[data-lang="${LANG}"]`); await sleep(150);
   check(h2o !== (await p.textContent('#scr-settings h2')), 'язык меняется в настройках');

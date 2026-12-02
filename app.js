@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.4.3';
+const APP_VER = window.APP_VERSION || 'v0.4.4';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -310,7 +310,7 @@ let srcImg = null, crop = { x: 0, y: 0, z: 1 }, bgHistory = [], bgOrig = null;
 function onFile(e) {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const url = URL.createObjectURL(f); const im = new Image();
-  im.onload = () => { srcImg = im; crop = { x: 0, y: 0, z: 1 }; $('#crop-zoom').value = 1; show('scr-crop'); drawCrop(); };
+  im.onload = () => { srcImg = im; crop = { x: 0, y: 0, z: 1 }; $('#crop-zoom').value = 1; $('#scr-crop [data-back]').dataset.back = (photoFrom === 'scr-welcome' || !S.onboarded) ? 'scr-welcome' : 'scr-photo'; show('scr-crop'); drawCrop(); };
   im.onerror = () => toast(t('welcome.photoError'));
   im.src = url; e.target.value = '';
 }
@@ -466,14 +466,42 @@ function openName() {
   tv('name.chips').forEach(n => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = n; b.onclick = () => { $('#pet-name').value = n; namePet.play('boing'); SFX.boing(); }; chips.appendChild(b); });
   show('scr-name');
 }
-function useDemo() {
+const isPhotoPet = () => !!(S.pet && S.pet.kind === 'photo');
+function useDemo(opts = {}) {
   const im = new Image();
   im.onload = () => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, 0, 0, 512, 512);
     draftPet = Object.assign({ img: cv.toDataURL('image/png') }, DEMO_LAYOUT);
-    openName();
+    if (opts.keep && S.onboarded) {
+      const name = N();
+      S.pet = Object.assign({}, S.pet || {}, draftPet, { name }); delete S.pet._canvas;
+      refreshPets(); save(); renderPhotoEntry();
+      toast(t('settings.demoRestored'));
+      show(photoFrom || 'scr-home');
+    } else openName();
   };
   im.src = assetUrl('capybara-plush.png');
+}
+let photoFrom = 'scr-welcome';
+function openPhoto(from) {
+  photoFrom = from || 'scr-home';
+  $('#scr-crop [data-back]').dataset.back = 'scr-photo';
+  $('#btn-photo-restore').classList.toggle('hidden', !isPhotoPet());
+  show('scr-photo');
+}
+function renderPhotoEntry() {
+  const photo = isPhotoPet();
+  const label = photo ? t('settings.photoChange') : t('settings.photo');
+  const home = $('#btn-home-photo');
+  if (home) {
+    home.classList.toggle('compact', photo);
+    $('#btn-home-photo-t').textContent = label;
+    const sub = $('#btn-home-photo-s'); if (sub) sub.classList.toggle('hidden', photo);
+  }
+  const par = $('#btn-parent-photo-t'); if (par) par.textContent = label;
+  const setT = $('#btn-set-photo-t'); if (setT) setT.textContent = photo ? t('settings.photoChange') : t('settings.photo');
+  const rest = $('#btn-restore-demo'); if (rest) rest.classList.toggle('hidden', !photo);
+  const img = $('#set-pet-img'); if (img && S.pet) img.src = S.pet.img || '';
 }
 
 /* ================= Пунктиры ================= */
@@ -551,9 +579,21 @@ async function sendTestPush(retry = true) {
     const gone = e.body && (e.body.status === 404 || e.body.status === 410 || e.body.error === 'no-subscription');
     if (retry && gone) { await syncPush(true); if (S.push.ok) return sendTestPush(false); } toast(t('notify.testFail', { e: (e.body && (e.body.error || e.body.status)) || e.message })); return false; }
 }
+function pickPushVar(g) {
+  const n = ((tv('games.' + g + '.warn') || []).length) || 1;
+  return Math.random() * n | 0;
+}
+function pushLine(g, kind, i, v) {
+  const arr = tv('games.' + g + '.' + kind) || [];
+  const row = arr[i] || arr[0] || {};
+  return { title: fmt(row.title || '', v), body: fmt(row.body || '', v) };
+}
+/* Тексты пушей фиксируются в момент запуска сессии (имя питомца + выбранная игра + вариант), чтобы сервер отправил именно их. */
 function pushTexts() {
   const a = S.active, g = (a && a.game) || (a && (a.game = pickGame())) || 'feed', v = { name: N() };
-  return { warn: { title: t(`games.${g}.warnTitle`, v), body: t(`games.${g}.warnBody`, v) }, end: { title: t(`games.${g}.endTitle`, v), body: t(`games.${g}.endBody`, v) } };
+  if (a && a.pushVar == null) a.pushVar = pickPushVar(g);
+  const i = (a && a.pushVar) || 0;
+  return { warn: pushLine(g, 'warn', i, v), end: pushLine(g, 'end', i, v) };
 }
 let schedTimer = null;
 async function scheduleServer(tries = 0) {
@@ -639,6 +679,7 @@ function renderHome() {
   scale($('#home-int-scale'), 0, 5, d.maxIntensity, v => { day().maxIntensity = v; save(); });
   if (homePet.moodName !== 'rest') homePet.mood('sleep');
   const how = $('#how-it-works'); if (how && !S.seenHow) how.open = true;
+  renderPhotoEntry();
 }
 function refreshPushUi() {
   const s = pushStatus(), el = $('#push-line'); if (!el) return;
@@ -655,7 +696,7 @@ function startSession(opts = {}) {
   const test = !!opts.test;
   const minutes = test ? 2 : st.minutes, warnMin = test ? 1 : Math.min(st.warnMin, minutes - 1);
   const dur = minutes * 60000 / SPEED;
-  S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, game: pickGame(), gameDone: false };
+  S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, game: pickGame(), gameDone: false }; S.active.pushVar = pickPushVar(S.active.game);
   S.seenHow = true; const how = $('#how-it-works'); if (how) how.open = false; save(); ac(); primeSpeech();
   scheduleServer();
   openPlay(true);
@@ -865,7 +906,7 @@ function renderNotify(state) {
 function finishOnboarding() { S.onboarded = true; day().phase = S.settings.mode; save(); }
 
 /* ================= Родительская часть ================= */
-function renderParent() { renderParentSession(); renderParentPush(); renderQuick(); }
+function renderParent() { renderParentSession(); renderParentPush(); renderQuick(); renderPhotoEntry(); }
 function renderParentSession() {
   const box = $('#parent-session'), a = S.active;
   if (!a) {
@@ -1016,6 +1057,7 @@ function renderSettings() {
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
   renderGameToggles();
+  renderPhotoEntry();
 }
 
 /* ================= Связываем всё ================= */
@@ -1038,7 +1080,20 @@ function init() {
   missionPet = new Pet($('#pet-mission-host')); handPet = new Pet($('#pet-hand-host')); resPet = new Pet($('#pet-res-host'));
   // онбординг
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
-  $('#btn-demo').onclick = () => { SFX.click(); useDemo(); };
+  $('#file-camera').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-welcome'; });
+  $('#file-gallery').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-welcome'; });
+  $('#btn-demo').onclick = () => { SFX.click(); photoFrom = 'scr-welcome'; useDemo(); };
+  const pickCamera = from => { SFX.click(); photoFrom = from; $('#file-camera').click(); };
+  const pickGallery = from => { SFX.click(); photoFrom = from; $('#file-gallery').click(); };
+  $('#btn-home-photo').onclick = () => { SFX.click(); openPhoto('scr-home'); };
+  $('#btn-parent-photo').onclick = () => { SFX.click(); openPhoto('scr-parent'); };
+  $('#btn-new-photo').onclick = () => { SFX.click(); openPhoto('scr-settings'); };
+  $('#btn-set-gallery').onclick = () => pickGallery('scr-settings');
+  $('#btn-photo-camera').onclick = () => pickCamera(photoFrom || 'scr-home');
+  $('#btn-photo-gallery').onclick = () => pickGallery(photoFrom || 'scr-home');
+  $('#btn-photo-back').onclick = () => show(photoFrom || 'scr-home');
+  $('#btn-photo-restore').onclick = () => { SFX.click(); useDemo({ keep: true }); };
+  $('#btn-restore-demo').onclick = () => { SFX.click(); photoFrom = 'scr-settings'; useDemo({ keep: true }); };
   initCrop(); initBg(); initEyes();
   $$('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
   $('#btn-install-skip').onclick = () => { try { sessionStorage.setItem('capy-skip-install', '1'); } catch (e) {} show(S.onboarded && S.pet ? 'scr-home' : 'scr-welcome'); };
@@ -1116,7 +1171,6 @@ function init() {
   $('#set-sound').onchange = e => { S.settings.sound = e.target.checked; save(); };
   $('#btn-test-voice').onclick = () => { const was = S.settings.voice; S.settings.voice = true; speak(t('pet.testVoice', { name: N() })); S.settings.voice = was; if (!('speechSynthesis' in window)) toast(t('settings.noVoice')); };
   [0, 1].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || tv('parents')[i]; save(); }; });
-  $('#btn-new-photo').onclick = () => show('scr-welcome');
   $('#btn-export-json').onclick = () => download(`capybara-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
   $('#btn-reset').onclick = () => { if (confirm(t('settings.resetConfirm'))) { if (S.active) cancelServer(S.active.id, 'reset'); api('/unsubscribe', { deviceId: S.deviceId }).catch(() => {}); localStorage.removeItem(KEY); location.reload(); } };
   // замок

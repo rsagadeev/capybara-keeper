@@ -35,6 +35,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.click('#btn-name-next'); await sleep(300); await p.click('#btn-setup-next'); await sleep(300); await p.click('#btn-notify-next'); await sleep(1500);
   console.log('home visible', await p.locator('#scr-home').isVisible());
   await p.screenshot({ path: OUT + PFX + '19-home-from-photo.png' });
+  const kind = await p.evaluate(() => S.pet.kind);
+  const btnT = await p.textContent('#btn-home-photo-t');
+  console.log('pet kind', kind, 'home photo btn', btnT);
+  if (kind !== 'photo') { console.log('FAIL pet is not photo'); process.exitCode = 1; }
+  // питомец с фото: веки стоят по нажатым глазам, рот — под ними (для кормления)
+  const geo = await p.evaluate(() => {
+    const p = S.pet, m = mouthSpot(p);
+    return { eyes: p.eyes, eyeR: p.eyeR, lid: !!(p.lidColor && p.lidColor.length === 2), mouth: m, lidsOn: !!document.querySelector('#pet-home-host svg.lids .lid-shape') };
+  });
+  console.log('photo geometry', JSON.stringify(geo));
+  if (!(geo.eyes && geo.lid && geo.lidsOn && geo.mouth.y > geo.eyes[0].y)) { console.log('FAIL eyelids/mouth for photo pet'); process.exitCode = 1; }
+  // смена фото не затирает звёзды
+  await p.evaluate(() => { S.stars = 3; S.starsEarned = 3; save(); });
+  await p.click('#btn-home-photo'); await p.waitForSelector('#scr-photo.active'); await sleep(300);
+  await p.screenshot({ path: OUT + PFX + '20-photo-change.png' });
+  const restoreVis = await p.locator('#btn-photo-restore').isVisible();
+  console.log('restore visible', restoreVis);
+  await p.click('#btn-photo-restore'); await p.waitForSelector('#scr-home.active', { timeout: 8000 }); await sleep(400);
+  const after = await p.evaluate(() => ({ kind: S.pet.kind, stars: S.stars, name: S.pet.name }));
+  console.log('restored', JSON.stringify(after));
+  if (!(after.kind === 'demo' && after.stars === 3 && after.name)) { console.log('FAIL restore demo kept stars'); process.exitCode = 1; }
   console.log('ERRORS', errs.join('\n') || 'none');
+  if (errs.length) process.exitCode = 1;
   await b.close();
 })();
