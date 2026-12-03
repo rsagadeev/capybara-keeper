@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.6.1';
+const APP_VER = window.APP_VERSION || 'v0.7.0';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -15,7 +15,7 @@ const OLD_DEMO = [
   { headTop: .1484, eyeR: .026, eyes: [{ x: .3683, y: .3099 }, { x: .5861, y: .3099 }] }
 ];
 function isBuiltInDemo(p) {
-  if (!p || p.kind === 'photo') return false;
+  if (!p || p.kind === 'photo' || p.kind === 'look') return false;
   if (p.kind === 'demo') return p.asset !== DEMO_ASSET;
   return OLD_DEMO.some(d => sameEyes(p, d));
 }
@@ -107,9 +107,9 @@ function setLang(lang) {
   const cur = $('.screen.active'); if (cur && onShow[cur.id]) onShow[cur.id]();
 }
 function markLang() { $$('.lang-pick button').forEach(b => b.classList.toggle('sel', b.dataset.lang === I18N.lang)); }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch (e) { toast(t('toast.storage')); }
+function save(quiet) {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { if (!quiet) toast(t('toast.storage')); return false; }
 }
 function day(k = todayKey()) {
   if (!S.days[k]) S.days[k] = { requests: 0, tantrums: 0, maxIntensity: null, interest: null, notes: '', phase: S.settings.mode };
@@ -213,6 +213,7 @@ class Pet {
   refresh() {
     const p = S.pet; if (!p) return;
     this.img.src = p.img;
+    this.stage.classList.toggle('scene', !!p.scene);
     if (p.kind === 'demo' && p.asset === DEMO_ASSET) p.lidColor = ['#C88E5A', '#9B673A'];
     this.drawLids(p);
     this.placeMouth(p);
@@ -533,7 +534,7 @@ function initMarks() {
   $('#btn-marks-next').onclick = () => goAfterMarks();
 }
 /* На плюшевом рисунке ищем пару тёмных глазок; если есть отметки с фото — переносим нос и рот. */
-function detectPlushEyes(cv) {
+function detectPlushEyes(cv, hint) {
   const W = 512, g = cv.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, W, W).data;
   const seen = new Uint8Array(W * W), blobs = [];
   const isEye = i => d[i + 3] > 200 && (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) < 55 && d[i] < 80;
@@ -555,7 +556,8 @@ function detectPlushEyes(cv) {
   let best = null, bestScore = -999;
   for (let i = 0; i < blobs.length; i++) for (let j = i + 1; j < blobs.length; j++) {
     const A = blobs[i], B = blobs[j], dx = Math.abs(A.x - B.x), dy = Math.abs(A.y - B.y), midy = (A.y + B.y) / 2;
-    if (dx < 0.08 || dx > 0.42 || dy > 0.13 || midy > 0.36) continue;
+    if (hint) { if (dx < 0.06 || dy > 0.035 || Math.abs(midy - hint.y) > 0.07 || dx < hint.dx * 0.6 || dx > hint.dx * 1.6) continue; } // «образ»: глаза ищем только там, где они были у оригинала
+    else if (dx < 0.08 || dx > 0.42 || dy > 0.13 || midy > 0.36) continue;
     const ratio = Math.max(A.n, B.n) / Math.max(Math.min(A.n, B.n), 1);
     if (ratio > 10) continue;
     const score = 1 / (dy + 0.01) + Math.min(A.n, B.n) / 200 + (0.25 - Math.abs(dx - 0.2)) * 3 - (ratio - 1) * 0.25 - midy * 2;
@@ -670,6 +672,7 @@ function shadeHex(col, amt) {
 let namePet = null;
 function openName() {
   const prev = S.pet; S.pet = Object.assign({}, prev || {}, draftPet, { name: (prev && prev.name) || '' }); delete S.pet._canvas;
+  delete S.pet.scene; delete S.pet.lookId; S.looks = []; // новый питомец — гардероб начинается заново
   if (!namePet) namePet = new Pet($('#pet-name-host')); namePet.refresh();
   $('#pet-name').value = S.pet.name || '';
   $('#scr-name [data-back]').dataset.back = draftPet && draftPet.kind === 'demo' ? 'scr-welcome' : 'scr-eyes';
@@ -686,6 +689,7 @@ function useDemo(opts = {}) {
     if (opts.keep && S.onboarded) {
       const name = N();
       S.pet = Object.assign({}, S.pet || {}, draftPet, { name }); delete S.pet._canvas;
+      delete S.pet.scene; delete S.pet.lookId; S.looks = [];
       refreshPets(); save(); renderPhotoEntry();
       toast(t('settings.demoRestored'));
       show(photoFrom || 'scr-home');
@@ -930,6 +934,7 @@ function dismissHow() {
 }
 function renderHome() {
   $('#home-stars').textContent = S.stars; $('#home-name').textContent = N();
+  $('#house').classList.toggle('scene-look', !!(S.pet && S.pet.scene));
   const how = $('#how-modal'); if (how) how.classList.toggle('hidden', !!S.seenHow);
   refreshPushUi();
   if (homePet && homePet.moodName !== 'rest') homePet.mood('sleep');
@@ -1324,12 +1329,289 @@ const onShow = {
   'scr-home': () => renderHome(), 'scr-jar': () => { editingRewards = false; renderJar(); },
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(), 'scr-parent': () => renderParent(),
   'scr-setup': () => renderSetup(), 'scr-notify': () => renderNotify(),
+  'scr-wardrobe': () => renderWardrobe(),
 };
 function onSwMessage(e) {
   const d = e.data || {};
   if (d.type === 'open' && S.active) route(d.go || ((d.from === 'warn' || d.from === 'end' || d.kind === 'warn' || d.kind === 'end') ? 'mission' : 'wait'));
   if (d.type === 'push' && S.active && document.visibilityState === 'visible') { if (d.kind === 'warn' && S.active.phase === 'play') { S.active.phase = 'remind'; save(); openRemind(true); } else if (d.kind === 'end') route('mission'); }
 }
+/* ================= v0.7: «Преврати меня!» — голос → картинка → гардероб → подтверждение взрослого ================= */
+const LOOK_FIELDS = ['img', 'headTop', 'eyes', 'eyeR', 'hatX', 'lidColor', 'mouth', 'kind', 'asset', 'restyled', 'scene', '_faceSource'];
+const LOOK_MAX = 6, MK_MAX_MS = 12000, MK_MIN_MS = 700;
+const MK = { token: 0, text: '', left: null, draft: null, mic: null };
+let mkPet = null, mkStepT = 0;
+function mkState(st) {
+  const scr = $('#scr-makeover'); scr.dataset.state = st;
+  $$('.mk-only', scr).forEach(el => { el.hidden = !el.dataset.s.split(' ').includes(st); });
+  clearInterval(mkStepT);
+  if (st === 'loading') {
+    const steps = tv('makeover.steps') || []; let i = 0; const el = $('#mk-step');
+    const put = () => { el.textContent = steps[i % steps.length] || ''; i++; }; put(); mkStepT = setInterval(put, 6000);
+    const bar = $('#scr-makeover .magic-bar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+  }
+}
+function mkChips() {
+  const chips = $('#mk-chips'), labels = tv('makeover.chips') || [], texts = tv('makeover.chipTexts') || [];
+  chips.innerHTML = '';
+  labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = l; b.onclick = () => { SFX.click(); mkSetText(texts[i] || l); }; chips.appendChild(b); });
+}
+function mkHint(txt) { $('#mk-mic-hint').textContent = txt || ''; }
+function openMakeover() {
+  if (!S.pet) return;
+  MK.token++; MK.text = ''; MK.draft = null;
+  mkStopMic(true);
+  $('#mk-type-form').classList.add('hidden'); $('#btn-mk-type').classList.remove('hidden'); $('#mk-input').value = '';
+  mkState('ask'); mkHint(t('makeover.micHold')); mkChips();
+  if (!mkPet) mkPet = new Pet($('#pet-mk-host')); mkPet.refresh(); mkPet.setState('idle');
+  show('scr-makeover');
+  mkPet.say(t('makeover.say'), t('makeover.say'), 3600);
+}
+function mkLeave() { MK.token++; mkStopMic(true); mkState('ask'); show('scr-home'); }
+function mkFail(code, back) {
+  MK.token++; mkStopMic(true);
+  const known = ['failed', 'limit', 'busy', 'timeout', 'offline', 'off', 'empty', 'tooShort'];
+  const map = { 'limit-global': 'limit', 'busy-device': 'busy', 'org-not-verified': 'off', quota: 'off', 'not-configured': 'off', 'too-large': 'failed' };
+  const k = map[code] || (known.includes(code) ? code : 'failed');
+  if (code === 'refused') { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.refused')); if (mkPet) mkPet.say(t('makeover.refused'), t('makeover.refused'), 4200); return; }
+  mkState(back || 'ask'); if ((back || 'ask') === 'ask') mkHint(t('makeover.micHold'));
+  toast(t('makeover.err.' + k));
+}
+/* --- Микрофон: «нажми и держи» (короткий тап — запись до второго тапа). iOS PWA: getUserMedia только по жесту, Safari пишет audio/mp4 --- */
+function mkPickMime() {
+  if (!window.MediaRecorder) return null;
+  const c = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+  return c.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
+}
+function mkStopMic(discard) {
+  const m = MK.mic; if (!m) return;
+  MK.mic = null; clearTimeout(m.timer); m.discard = !!discard;
+  try { if (m.rec && m.rec.state !== 'inactive') m.rec.stop(); } catch (e) {}
+  if (!m.rec || m.rec.state === 'inactive') try { m.stream && m.stream.getTracks().forEach(tr => tr.stop()); } catch (e) {}
+}
+function mkTypeMode(reasonKey) {
+  mkState('ask');
+  $('#mk-type-form').classList.remove('hidden'); $('#btn-mk-type').classList.add('hidden');
+  mkHint(reasonKey ? t('makeover.mic.' + reasonKey) : t('makeover.micHold'));
+  setTimeout(() => { try { $('#mk-input').focus(); } catch (e) {} }, 50);
+}
+async function mkMicDown(e) {
+  e.preventDefault();
+  if (MK.mic || $('#scr-makeover').dataset.state !== 'ask') return;
+  try { ac(); } catch (er) {}
+  const btn = $('#btn-mk-mic'); try { btn.setPointerCapture(e.pointerId); } catch (er) {}
+  const m = MK.mic = { pressed: true, down: performance.now(), tap: false, chunks: [], token: MK.token };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { MK.mic = null; return mkTypeMode('unsupported'); }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (err) { MK.mic = null; return mkTypeMode(err && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'fail'); }
+  if (MK.mic !== m || m.token !== MK.token) { stream.getTracks().forEach(tr => tr.stop()); return; } // экран закрыли, пока ждали разрешение
+  m.stream = stream;
+  if (!m.pressed && performance.now() - m.down > 900) { // пока шло системное окно «Разрешить микрофон», палец уже отпустили
+    stream.getTracks().forEach(tr => tr.stop()); MK.mic = null; mkHint(t('makeover.permHint')); return;
+  }
+  let rec;
+  try { const mime = mkPickMime(); rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+  catch (err) { stream.getTracks().forEach(tr => tr.stop()); MK.mic = null; return mkTypeMode('fail'); }
+  m.rec = rec; m.t0 = performance.now(); m.tap = !m.pressed;
+  rec.ondataavailable = ev => { if (ev.data && ev.data.size) m.chunks.push(ev.data); };
+  rec.onstop = () => {
+    stream.getTracks().forEach(tr => tr.stop()); clearTimeout(m.timer);
+    if (m.discard || m.token !== MK.token) return;
+    const ms = performance.now() - m.t0, type = (rec.mimeType || (m.chunks[0] && m.chunks[0].type) || 'audio/webm').split(';')[0];
+    const blob = new Blob(m.chunks, { type });
+    if (ms < MK_MIN_MS || blob.size < 1000) { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.err.tooShort')); return; }
+    mkTranscribe(blob, rec.mimeType || type);
+  };
+  rec.start(); SFX.pop();
+  m.timer = setTimeout(() => mkMicStop(), MK_MAX_MS);
+  mkState('listening'); mkHint(t(m.tap ? 'makeover.listeningTap' : 'makeover.listening'));
+}
+function mkMicStop() {
+  const m = MK.mic; if (!m || !m.rec) return;
+  MK.mic = null; clearTimeout(m.timer);
+  try { if (m.rec.state !== 'inactive') m.rec.stop(); } catch (e) {}
+  mkState('thinking');
+}
+function mkMicUp() {
+  const m = MK.mic; if (!m) return;
+  m.pressed = false;
+  if (!m.rec) return;                       // ещё ждём разрешение/поток
+  if (performance.now() - m.t0 < 450 && !m.tap) { m.tap = true; mkHint(t('makeover.listeningTap')); return; } // короткий тап: пишем до следующего нажатия
+  if (!m.tap) mkMicStop();
+}
+function mkMicTapStop() { const m = MK.mic; if (m && m.rec && m.tap && !m.pressed) mkMicStop(); }
+function blobToDataUrl(b) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); }); }
+async function mkTranscribe(blob, mime) {
+  const tok = MK.token; mkState('thinking');
+  try {
+    let url = await blobToDataUrl(blob);
+    if (!/^data:audio\/[^;]+;(codecs=[^;]+;)?base64,/.test(url)) url = url.replace(/^data:[^,]*,/, 'data:' + (mime || 'audio/webm') + ';base64,');
+    const r = await api('/transcribe', { deviceId: S.deviceId, audio: url }, 45000);
+    if (tok !== MK.token) return;
+    MK.cost = { stt: r.cost || 0 };
+    if (r.refused) return mkFail('refused');
+    if (r.empty || !r.text) return mkFail('empty');
+    mkSetText(r.text);
+  } catch (e) { if (tok === MK.token) mkFail(navigator.onLine === false ? 'offline' : (e.message === 'The user aborted a request.' || e.name === 'AbortError') ? 'timeout' : e.message); }
+}
+function mkSetText(txt) {
+  MK.text = String(txt || '').trim().slice(0, 200);
+  if (!MK.text) return mkFail('empty');
+  $('#mk-text').textContent = MK.text; mkState('transcript');
+  if (mkPet) mkPet.play('boing');
+}
+/* --- Картинка: тот же асинхронный job, что и у перерисовки фото --- */
+function mkBaseImage() { const o = (S.looks || []).find(l => l.orig); return (o ? o.pet.img : S.pet.img); }
+async function mkGo() {
+  if (navigator.onLine === false) return mkFail('offline', 'transcript');
+  const tok = ++MK.token; mkState('loading'); $('#mk-load-pet').src = S.pet.img;
+  try {
+    const r = await api('/makeover', { deviceId: S.deviceId, image: mkBaseImage(), text: MK.text, lang: I18N.lang }, 60000);
+    if (tok !== MK.token) return;
+    MK.left = r.left; const t0 = Date.now();
+    while (tok === MK.token) {
+      await sleep(2500); if (tok !== MK.token) return;
+      if (Date.now() - t0 > 170000) throw new Error('timeout');
+      let q; try { q = await api('/makeover?id=' + encodeURIComponent(r.id) + '&deviceId=' + encodeURIComponent(S.deviceId), null, 30000); }
+      catch (e) { if (e.status === 404) throw e; continue; }
+      if (q.status === 'error') throw new Error(q.error);
+      if (q.status === 'done') { await mkDone(q, tok); return; }
+    }
+  } catch (e) { if (tok === MK.token) mkFail(e.message, e.message === 'refused' ? 'ask' : 'transcript'); }
+}
+function encodeLook(cv, opaque) {
+  if (opaque) return cv.toDataURL('image/jpeg', .9);
+  const w = cv.toDataURL('image/webp', .92);
+  return w.startsWith('data:image/webp') ? w : cv.toDataURL('image/png');
+}
+/* Из ответа сервера делаем «образ»: вырезка по границам и подбор глаз; если не нашли — анимацию век тихо отключаем */
+function lookFromImage(im, scene) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high';
+  const look = { headTop: .2, eyes: null, eyeR: .045, hatX: .5, kind: 'look', asset: null, scene: !!scene };
+  if (scene) { g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); g.drawImage(im, 0, 0, 512, 512); look.img = encodeLook(cv, true); return look; }
+  const tmp = document.createElement('canvas'); tmp.width = tmp.height = 512; const tg = tmp.getContext('2d', { willReadFrequently: true });
+  tg.imageSmoothingQuality = 'high'; tg.drawImage(im, 0, 0, 512, 512);
+  const d = tg.getImageData(0, 0, 512, 512).data; let x0 = 512, y0 = 512, x1 = -1, y1 = -1;
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (d[(y * 512 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(440 / w, 400 / h), dw = w * k, dh = h * k, dx = (512 - dw) / 2, dy = 506 - dh;
+  g.drawImage(tmp, x0, y0, w, h, dx, dy, dw, dh);
+  look.headTop = dy / 512; look.img = encodeLook(cv, false);
+  try { // глаза: только если нашлась пара там, где глаза были у оригинала (иначе веки не рисуем — лучше без моргания, чем в ушах)
+    const o = ((S.looks || []).find(l => l.orig) || { pet: S.pet }).pet, oe = o && o.eyes;
+    if (oe && oe.length === 2) {
+      const H0 = .988 - (o.headTop || 0), H1 = .988 - look.headTop;
+      const fr = ((oe[0].y + oe[1].y) / 2 - (o.headTop || 0)) / H0, dxr = Math.abs(oe[1].x - oe[0].x) / H0;
+      const det = detectPlushEyes(cv, { y: look.headTop + fr * H1, dx: dxr * H1 });
+      if (det) {
+        look.eyes = det.eyes; look.eyeR = det.eyeR; look.hatX = (det.eyes[0].x + det.eyes[1].x) / 2;
+        look.lidColor = det.eyes.map(pt => sampleLidColor(cv, pt.x, pt.y, det.eyeR));
+      }
+    }
+  } catch (e) {}
+  return look;
+}
+function snapshotPet() { const o = {}; LOOK_FIELDS.forEach(k => { if (S.pet[k] !== undefined) o[k] = JSON.parse(JSON.stringify(S.pet[k])); }); return o; }
+function ensureOrig() { S.looks = S.looks || []; if (!S.looks.some(l => l.orig) && S.pet) S.looks.unshift({ id: 'orig', orig: true, status: 'ok', at: Date.now(), pet: snapshotPet() }); }
+function addLook(look, title) {
+  ensureOrig();
+  const id = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const e = { id, title: String(title || '').slice(0, 40), status: 'pending', at: Date.now(), text: MK.text, pet: look };
+  S.looks.push(e);
+  let dropped = false;
+  while (S.looks.filter(l => !l.orig).length > LOOK_MAX) { const old = S.looks.find(l => !l.orig && l.id !== (S.pet && S.pet.lookId) && l.id !== id); if (!old) break; S.looks.splice(S.looks.indexOf(old), 1); dropped = true; }
+  while (!save(true)) { const old = S.looks.find(l => !l.orig && l.id !== (S.pet && S.pet.lookId) && l.id !== id); if (!old) { toast(t('toast.storage')); break; } S.looks.splice(S.looks.indexOf(old), 1); dropped = true; }
+  if (dropped) toast(t('makeover.wardrobe.full'));
+  return e;
+}
+function applyLook(id) {
+  const e = (S.looks || []).find(l => l.id === id); if (!e) return false;
+  const keep = { name: S.pet.name, hat: S.pet.hat };
+  LOOK_FIELDS.forEach(k => delete S.pet[k]);
+  Object.assign(S.pet, JSON.parse(JSON.stringify(e.pet)), keep);
+  if (e.orig) delete S.pet.lookId; else S.pet.lookId = e.id;
+  e.status = 'ok'; save(); refreshPets(); renderHome();
+  return true;
+}
+function mkDone(q, tok) {
+  return new Promise(ok => {
+    const im = new Image();
+    im.onload = () => {
+      if (tok !== MK.token) return ok();
+      const look = lookFromImage(im, q.scene);
+      if (!look) { mkFail('failed', 'transcript'); return ok(); }
+      const entry = addLook(look, q.title);
+      MK.draft = entry.id; MK.cost = Object.assign(MK.cost || {}, { make: q.cost || 0 });
+      $('#mk-res-img').src = look.img; $('#mk-res-stage').classList.toggle('scene', !!q.scene);
+      $('#mk-res-title').textContent = t('makeover.resultTitle');
+      $('#mk-left').textContent = MK.left == null ? '' : t('makeover.left', { n: MK.left });
+      $('#btn-mk-again').disabled = MK.left === 0;
+      mkState('result'); SFX.chime && SFX.chime(); ok();
+    };
+    im.onerror = () => { mkFail('failed', 'transcript'); ok(); };
+    im.src = q.image;
+  });
+}
+/* --- Гардероб: включает образ только взрослый (удержание 2 секунды) --- */
+function wdPendingCount() { return (S.looks || []).filter(l => !l.orig && l.status === 'pending').length; }
+function renderWardrobe() {
+  const grid = $('#wd-grid'); grid.innerHTML = '';
+  const looks = S.looks || [];
+  if (!looks.some(l => !l.orig)) { const p = document.createElement('p'); p.className = 'hint'; p.style.gridColumn = '1/-1'; p.textContent = t('makeover.wardrobe.empty'); grid.appendChild(p); }
+  const list = looks.length ? [looks.find(l => l.orig), ...looks.filter(l => !l.orig).reverse()].filter(Boolean) : [];
+  const activeId = S.pet && S.pet.lookId || 'orig';
+  list.forEach(l => {
+    const isActive = l.id === activeId, card = document.createElement('div');
+    card.className = 'wd-card' + (isActive ? ' is-active' : ''); card.dataset.id = l.id;
+    const img = document.createElement('div'); img.className = 'wd-img checker' + (l.pet.scene ? ' scene' : ''); const im = document.createElement('img'); im.alt = ''; im.src = l.pet.img; img.appendChild(im);
+    const ti = document.createElement('div'); ti.className = 'wd-title'; ti.textContent = l.orig ? t('makeover.wardrobe.original') : (l.title || t('makeover.wardrobe.untitled'));
+    const bd = document.createElement('span'); bd.className = 'wd-badge' + (isActive ? ' on' : l.status === 'pending' ? ' wait' : '');
+    bd.textContent = isActive ? t('makeover.wardrobe.active') : l.status === 'pending' ? t('makeover.wardrobe.pending') : '';
+    card.append(img, ti); if (bd.textContent) card.appendChild(bd);
+    if (!isActive) {
+      if (l.status === 'pending' && !l.orig) {
+        const hb = document.createElement('button'); hb.className = 'hold-btn wd-hold'; hb.type = 'button';
+        hb.innerHTML = '<span class="hold-fill"></span><span class="hold-text"></span>'; hb.querySelector('.hold-text').textContent = t('makeover.wardrobe.approve');
+        holdable(hb, () => { applyLook(l.id); toast(t('makeover.wardrobe.applied')); renderWardrobe(); });
+        card.appendChild(hb);
+      } else {
+        const b = document.createElement('button'); b.className = 'btn wd-wear'; b.type = 'button'; b.textContent = t('makeover.wardrobe.wear');
+        b.onclick = () => { SFX.click(); applyLook(l.id); toast(t(l.orig ? 'makeover.wardrobe.restored' : 'makeover.wardrobe.applied')); renderWardrobe(); };
+        card.appendChild(b);
+      }
+    }
+    if (!l.orig) {
+      const d = document.createElement('button'); d.className = 'btn tiny link wd-del'; d.type = 'button'; d.textContent = t('makeover.wardrobe.remove');
+      d.onclick = () => { if (!confirm(t('makeover.wardrobe.removeConfirm'))) return; if (S.pet.lookId === l.id) applyLook('orig'); S.looks = S.looks.filter(x => x.id !== l.id); save(); renderWardrobe(); };
+      card.appendChild(d);
+    }
+    grid.appendChild(card);
+  });
+  const dot = $('#wd-dot'); if (dot) dot.classList.toggle('hidden', wdPendingCount() === 0);
+}
+function initMakeover() {
+  const mic = $('#btn-mk-mic');
+  mic.addEventListener('pointerdown', ev => { if (MK.mic && MK.mic.tap) { ev.preventDefault(); return mkMicTapStop(); } mkMicDown(ev); });
+  mic.addEventListener('pointerup', mkMicUp); mic.addEventListener('pointercancel', mkMicUp);
+  mic.addEventListener('contextmenu', ev => ev.preventDefault());
+  $('#btn-makeover').onclick = () => { SFX.click(); openMakeover(); };
+  $('#btn-mk-back').onclick = () => {
+    const st = $('#scr-makeover').dataset.state;
+    if (st === 'transcript') { mkState('ask'); mkHint(t('makeover.micHold')); } else mkLeave();
+  };
+  $('#btn-mk-cancel').onclick = () => { MK.token++; mkState('transcript'); };
+  $('#btn-mk-type').onclick = () => mkTypeMode();
+  $('#mk-type-form').onsubmit = ev => { ev.preventDefault(); const v = $('#mk-input').value.trim(); if (v.length < 2) return; $('#mk-input').blur(); mkSetText(v); };
+  $('#btn-mk-redo').onclick = () => { SFX.click(); mkState('ask'); mkHint(t('makeover.micHold')); };
+  $('#btn-mk-go').onclick = () => { SFX.click(); mkGo(); };
+  holdable($('#btn-mk-apply'), () => { if (MK.draft && applyLook(MK.draft)) { toast(t('makeover.wardrobe.applied')); mkLeave(); if (homePet) { homePet.play('boing'); homePet.hearts(); } } });
+  $('#btn-mk-again').onclick = () => { SFX.click(); openMakeover(); };
+  $('#btn-mk-later').onclick = () => mkLeave();
+  $('#btn-p-wardrobe').onclick = () => { SFX.click(); show('scr-wardrobe'); };
+}
+
 function init() {
   load();
   const after = () => {
@@ -1388,6 +1670,7 @@ function init() {
   };
   $('#btn-push-nudge-x').onclick = ev => { ev.stopPropagation(); S.seenPushPrompt = true; save(); refreshPushUi(); };
   $('#btn-open-jar').onclick = () => { jarBack = 'scr-home'; show('scr-jar'); };
+  initMakeover();
   $('#btn-jar-back').onclick = () => show(jarBack);
   holdable($('#btn-open-parent'), () => show('scr-parent'));
   // сессия

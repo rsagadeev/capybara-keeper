@@ -2,7 +2,7 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.6.1" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.7.0" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
@@ -26,6 +26,27 @@ window.LOCALES.en = {
     done: 'All set. You can undo a mark, or go on.',
     undo: 'Undo', reset: 'Start over', skip: 'Skip', next: 'Draw it →',
     labels: { leftEye: 'Left eye', rightEye: 'Right eye', nose: 'Nose', mouth: 'Mouth' }
+  },
+  makeover: {
+    pill: 'Make me over!', title: 'How should I look?', lead: 'Press the button and tell me!', say: 'Tell me how I should look!', micAria: 'Talk',
+    micHold: 'Press, hold and talk', listening: 'Listening… let go when you are done', listeningTap: 'Listening… tap again when you are done',
+    permHint: 'Microphone is on. Now press and hold the button.',
+    type: 'Type it instead', typePh: 'For example: Minecraft style, rocker clothes', typeGo: 'Done',
+    thinking: 'Listening to what you said…', heard: 'I heard:', redo: 'Again', go: "Let's go!",
+    chips: ['Minecraft', 'Rocker', 'Astronaut', 'Princess', 'Big house'],
+    chipTexts: ['in Minecraft style, all made of squares', 'dressed as a rocker with a guitar', 'an astronaut in a space suit', 'a princess in a pretty dress and a crown', 'living in a big cosy house'],
+    loadingTitle: 'Changing…', steps: ['Listening to your wish 👂', 'Picking an outfit 🧥', 'Drawing the new look 🎨', 'Fixing the ears and whiskers ✨', 'Almost there, one more moment 🌟'],
+    wait: 'This takes about a minute. Please keep the app open.',
+    resultTitle: 'Look how I am now!', resultHint: 'The look is already in the wardrobe. A grown-up needs to switch it on.',
+    applyHold: 'Grown-up: hold for 2 seconds to switch it on', again: 'Try something else', later: 'Maybe later', left: 'Makeovers left today: {n}',
+    refused: "Let's think of something else!",
+    err: { failed: "That didn't work. Let's try again!", limit: "No more makeovers for today. Come back tomorrow!", busy: 'The wizard is busy right now. Try again in a minute.', timeout: 'The magic took too long. Try again?', offline: 'No internet — the makeover has to wait.', off: 'Makeovers are not available yet.', empty: "I didn't hear anything. Let's try again!", tooShort: 'That was too short — hold the button while you talk.' },
+    mic: { denied: 'The microphone is not allowed. You can type it instead — ask a grown-up to help.', unsupported: "The microphone doesn't work here. You can type it instead — ask a grown-up to help.", fail: "Couldn't start the microphone. You can type it instead." },
+    wardrobe: {
+      menu: "Pet's wardrobe", title: 'Wardrobe', hint: 'New looks show up here. Only a grown-up can switch a look on — and you can go back to the original at any time.',
+      original: 'Original', active: 'On the pet now', pending: 'Waiting for a grown-up', wear: 'Put on', approve: 'Hold 2 seconds to switch on', remove: 'Delete', removeConfirm: 'Delete this look?', empty: 'No new looks yet. A child can tap “Make me over!” on the home screen.', untitled: 'New look',
+      applied: 'New look is on!', restored: 'Original is back', full: 'The wardrobe is full — the oldest look was removed',
+    },
   },
   magic: {
     title: 'Step 3 of 4 · Magic', loadingTitle: 'Drawing your plush friend…',

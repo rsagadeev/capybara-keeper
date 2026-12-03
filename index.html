@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.6.1';
+window.APP_VERSION = 'v0.7.0';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -27,10 +27,10 @@ window.APP_VERSION = 'v0.6.1';
 <meta name="apple-mobile-web-app-title" content="Capybara">
 <title>Capybara</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=v0.6.1">
-<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.6.1">
-<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.6.1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=v0.6.1">
+<link rel="icon" href="icons/icon-192.png?v=v0.7.0">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.7.0">
+<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.7.0" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=v0.7.0">
 </head>
 <body>
 <div id="app">
@@ -39,7 +39,7 @@ window.APP_VERSION = 'v0.6.1';
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
       <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="hero"><img src="capybara-plush.png?v=v0.6.1" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
+      <div class="hero"><img src="capybara-plush.png?v=v0.7.0" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
       <p class="slogan" data-i18n="app.slogan"></p>
       <p class="lead" data-i18n="welcome.lead"></p>
@@ -79,7 +79,7 @@ window.APP_VERSION = 'v0.6.1';
   <section class="screen" id="scr-install">
     <div class="pad col gap">
       <div class="lang-pick center-self" id="lang-pick-install"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="install-hero"><img src="icons/icon-192.png?v=v0.6.1" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
+      <div class="install-hero"><img src="icons/icon-192.png?v=v0.7.0" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
       <ol class="steps">
         <li><span class="step-n">1</span><span><span data-i18n="install.s1"></span> <i class="ic inline" data-icon="share"></i></span></li>
         <li><span class="step-n">2</span><span><span data-i18n="install.s2"></span> <i class="ic inline" data-icon="addHome"></i></span></li>
@@ -121,11 +121,62 @@ window.APP_VERSION = 'v0.6.1';
   </section>
 
   <!-- ===== Онбординг: волшебство (OpenAI перерисовывает игрушку) ===== -->
+  <section class="screen" id="scr-makeover" data-state="ask">
+    <header class="topbar"><button class="icon-btn" id="btn-mk-back" aria-label="Back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="makeover.title"></h2><span class="sp"></span></header>
+    <div class="pad col gap center mk-body">
+      <div class="mk-only mk-stage" data-s="ask listening thinking transcript"><div class="pet-host small" id="pet-mk-host"></div></div>
+      <div class="mk-only col gap center" data-s="ask listening">
+        <p class="mk-lead" id="mk-lead" data-i18n="makeover.lead"></p>
+        <button class="mk-mic" id="btn-mk-mic" type="button" data-i18n-aria="makeover.micAria"><span class="mk-ring"></span><span class="mk-ring r2"></span><i class="ic" data-icon="mic"></i></button>
+        <p class="hint mk-mic-hint" id="mk-mic-hint" aria-live="polite"></p>
+      </div>
+      <div class="mk-only col gap center" data-s="ask">
+        <div class="mk-chips" id="mk-chips"></div>
+        <button class="btn link" id="btn-mk-type" type="button" data-i18n="makeover.type"></button>
+        <form class="mk-type hidden" id="mk-type-form" autocomplete="off"><input class="text-input" id="mk-input" maxlength="200" enterkeyhint="done" data-i18n-ph="makeover.typePh"><button class="btn primary" type="submit" data-i18n="makeover.typeGo"></button></form>
+      </div>
+      <div class="mk-only col gap center" data-s="thinking"><div class="mk-spin"></div><p class="mk-lead" data-i18n="makeover.thinking"></p></div>
+      <div class="mk-only col gap center" data-s="transcript">
+        <p class="hint" data-i18n="makeover.heard"></p>
+        <blockquote class="mk-quote" id="mk-text"></blockquote>
+        <div class="row gap wrap center">
+          <button class="btn" id="btn-mk-redo" type="button"><i class="ic" data-icon="reset"></i><span data-i18n="makeover.redo"></span></button>
+          <button class="btn big primary" id="btn-mk-go" type="button"><i class="ic" data-icon="sparkle"></i><span data-i18n="makeover.go"></span></button>
+        </div>
+      </div>
+      <div class="mk-only col gap center" data-s="loading">
+        <div class="magic-hero"><img src="capybara-plush.png?v=v0.7.0" alt="" class="magic-pet" id="mk-load-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
+        <h3 class="magic-h" data-i18n="makeover.loadingTitle"></h3>
+        <p class="hint" id="mk-step" aria-live="polite"></p>
+        <div class="magic-bar"><i></i></div>
+        <p class="hint small" data-i18n="makeover.wait"></p>
+        <button class="btn link" id="btn-mk-cancel" type="button" data-i18n="common.cancel"></button>
+      </div>
+      <div class="mk-only col gap center" data-s="result">
+        <h3 class="magic-h" id="mk-res-title" data-i18n="makeover.resultTitle"></h3>
+        <div class="eyes-stage checker mk-res-stage" id="mk-res-stage"><img id="mk-res-img" alt=""></div>
+        <p class="hint" data-i18n="makeover.resultHint"></p>
+        <button class="hold-btn" id="btn-mk-apply" type="button"><span class="hold-fill"></span><span class="hold-text" data-i18n="makeover.applyHold"></span></button>
+        <div class="row gap wrap center">
+          <button class="btn" id="btn-mk-again" type="button"><i class="ic" data-icon="wand"></i><span data-i18n="makeover.again"></span></button>
+          <button class="btn" id="btn-mk-later" type="button" data-i18n="makeover.later"></button>
+        </div>
+        <p class="hint small" id="mk-left"></p>
+      </div>
+    </div>
+  </section>
+  <section class="screen" id="scr-wardrobe">
+    <header class="topbar"><button class="icon-btn" data-back="scr-parent" aria-label="Back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="makeover.wardrobe.title"></h2><span class="sp"></span></header>
+    <div class="pad col gap">
+      <p class="hint" data-i18n="makeover.wardrobe.hint"></p>
+      <div class="wd-grid" id="wd-grid"></div>
+    </div>
+  </section>
   <section class="screen" id="scr-magic" data-state="loading">
     <header class="topbar"><button class="icon-btn" id="btn-magic-back" data-back="scr-marks"><i class="ic" data-icon="back"></i></button><h2 data-i18n="magic.title"></h2><span class="sp"></span></header>
     <div class="pad col gap center">
       <div class="magic-only-loading col gap center">
-        <div class="magic-hero"><img src="capybara-plush.png?v=v0.6.1" alt="" class="magic-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
+        <div class="magic-hero"><img src="capybara-plush.png?v=v0.7.0" alt="" class="magic-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
         <h3 class="magic-h" data-i18n="magic.loadingTitle"></h3>
         <p class="hint" id="magic-step" aria-live="polite"></p>
         <div class="magic-bar"><i></i></div>
@@ -212,7 +263,7 @@ window.APP_VERSION = 'v0.6.1';
   <section class="screen" id="scr-notify">
     <header class="topbar"><button class="icon-btn" id="btn-notify-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="notify.title"></h2><span class="sp"></span></header>
     <div class="pad col gap center">
-      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.6.1" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
+      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.7.0" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
       <p class="lead" data-i18n="notify.lead"></p>
       <div class="notify-status" id="notify-status"></div>
       <button class="btn big primary" id="btn-notify-enable"><i class="ic" data-icon="bell"></i><span data-i18n="notify.enable"></span></button>
@@ -245,6 +296,7 @@ window.APP_VERSION = 'v0.6.1';
         <div class="pet-host inhouse" id="pet-home-host"></div>
       </div>
       <div class="pet-name" id="home-name"></div>
+      <button class="mk-pill" id="btn-makeover" type="button"><i class="ic" data-icon="wand"></i><span data-i18n="makeover.pill"></span></button>
     </div>
     <div class="home-cta">
       <div class="push-nudge hidden" id="push-nudge" role="status">
@@ -407,6 +459,7 @@ window.APP_VERSION = 'v0.6.1';
         <div class="stat-grid" id="parent-quick"></div>
         <p class="small-text" data-i18n="analytics.only"></p>
       </div>
+      <button class="menu-btn" id="btn-p-wardrobe"><i class="ic" data-icon="wand"></i><span data-i18n="makeover.wardrobe.menu"></span><span class="menu-dot hidden" id="wd-dot"></span><i class="ic chev" data-icon="arrow"></i></button>
       <button class="menu-btn" id="btn-p-jar"><i class="ic" data-icon="gift"></i><span data-i18n="parent.rewards"></span><i class="ic chev" data-icon="arrow"></i></button>
       <button class="menu-btn" id="btn-p-diary"><i class="ic" data-icon="chart"></i><span data-i18n="parent.history"></span><i class="ic chev" data-icon="arrow"></i></button>
       <button class="menu-btn" id="btn-p-settings"><i class="ic" data-icon="sliders"></i><span data-i18n="parent.settings"></span><i class="ic chev" data-icon="arrow"></i></button>
@@ -553,11 +606,11 @@ window.APP_VERSION = 'v0.6.1';
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
-<script src="locales/ru.js?v=v0.6.1"></script>
-<script src="locales/en.js?v=v0.6.1"></script>
-<script src="i18n.js?v=v0.6.1"></script>
-<script src="icons.js?v=v0.6.1"></script>
-<script src="app.js?v=v0.6.1"></script>
-<script src="games.js?v=v0.6.1"></script>
+<script src="locales/ru.js?v=v0.7.0"></script>
+<script src="locales/en.js?v=v0.7.0"></script>
+<script src="i18n.js?v=v0.7.0"></script>
+<script src="icons.js?v=v0.7.0"></script>
+<script src="app.js?v=v0.7.0"></script>
+<script src="games.js?v=v0.7.0"></script>
 </body>
 </html>
