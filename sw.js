@@ -1,5 +1,5 @@
 // Офлайн-кэш / offline cache. Меняйте VERSION при каждом релизе — старые кэши удалятся.
-const VERSION = 'v0.6.0';
+const VERSION = 'v0.6.1';
 const CACHE = 'capybara-' + VERSION;
 const V = '?v=' + VERSION;
 const PRECACHE = [
@@ -82,7 +82,7 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'Capybara', body: e.data ? e.data.text() : '' }; }
   const opts = {
     body: d.body || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png', image: './capybara-plush.png?v=' + VERSION,
-    tag: d.tag || 'capy', renotify: true, requireInteraction: d.kind !== 'test', vibrate: [120, 60, 120, 60, 200],
+    tag: d.tag || 'capy', renotify: true, requireInteraction: d.kind === 'warn' || d.kind === 'end', vibrate: [120, 60, 120, 60, 200],
     data: { url: d.url || './', kind: d.kind || 'test', sid: d.sid || null }, timestamp: d.ts || Date.now(),
   };
   e.waitUntil((async () => {
@@ -98,7 +98,8 @@ async function openFromNotification(d) {
   const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of cs) {
     if (new URL(c.url).origin !== self.location.origin) continue;
-    c.postMessage({ type: 'open', go: d.kind === 'test' ? null : 'mission', sid: d.sid, from: d.kind });
+    const go = (d.kind === 'warn' || d.kind === 'end') ? 'mission' : (d.kind === 'test' ? null : 'wait');
+    c.postMessage({ type: 'open', go, sid: d.sid, from: d.kind, kind: d.kind });
     try { await c.focus(); return 'focused'; } catch (_) { return 'messaged'; }
   }
   if (self.clients.openWindow) { await self.clients.openWindow(target); return 'opened'; }

@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.6.0';
+const APP_VER = window.APP_VERSION || 'v0.6.1';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -51,7 +51,7 @@ function defaults() {
     version: 4, onboarded: false, deviceId: null,
     pet: null, // {name, img, eyes:[{x,y},{x,y}]|null, eyeR, lidColor:[c,c], headTop, hatX, hat}
     settings: {
-      voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, ctx: 'home', age: 5, parentIdx: 0, mode: 'test',
+      voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, interimPush: true, ctx: 'home', age: 5, parentIdx: 0, mode: 'test',
       parents: null, lang: null, baselineStart: null, games: { feed: true, ball: true, bath: true, brush: true },
     },
     push: { ok: false }, vapid: null,
@@ -793,19 +793,56 @@ function pushLine(g, kind, i, v) {
   const row = arr[i] || arr[0] || {};
   return { title: fmt(row.title || '', v), body: fmt(row.body || '', v) };
 }
+/* Промежуточные пуши: «осталось 5 / 2 мин» и половина для длинных сессий.
+   Совпадают с предупреждением (warnMin) — не дублируем: финальный пред-конец всегда миссия. */
+function interimCheckpoints(minutes, warnMin) {
+  const warnLeft = Math.min(Number(warnMin) || 2, Math.max(0, minutes - 0.25));
+  const out = [];
+  const add = (leftMin, key) => {
+    if (!(leftMin > warnLeft + 0.35 && leftMin < minutes - 0.2)) return;
+    if (out.some(x => Math.abs(x.leftMin - leftMin) < 1.2)) return;
+    out.push({ leftMin, key });
+  };
+  if (minutes >= 20) add(minutes / 2, 'half');
+  add(5, 'left5');
+  add(2, 'left2');
+  if (!out.length && minutes <= 5) {
+    const midLeft = (minutes + warnLeft) / 2;
+    if (midLeft <= 1.75) add(midLeft, 'left1');
+    else if (midLeft <= 2.4) add(midLeft, 'left2');
+  }
+  out.sort((a, b) => b.leftMin - a.leftMin);
+  return out;
+}
+function tickLine(key, i, v) {
+  const arr = tv('push.' + key) || [];
+  const row = arr[i % Math.max(arr.length, 1)] || arr[0] || {};
+  return { title: fmt(row.title || '', v), body: fmt(row.body || '', v) };
+}
 /* Тексты пушей фиксируются в момент запуска сессии (имя питомца + выбранная игра + вариант), чтобы сервер отправил именно их. */
 function pushTexts() {
   const a = S.active, g = (a && a.game) || (a && (a.game = pickGame())) || 'feed', v = { name: N() };
   if (a && a.pushVar == null) a.pushVar = pickPushVar(g);
   const i = (a && a.pushVar) || 0;
-  return { warn: pushLine(g, 'warn', i, v), end: pushLine(g, 'end', i, v) };
+  const out = { warn: pushLine(g, 'warn', i, v), end: pushLine(g, 'end', i, v) };
+  if (a && S.settings.interimPush !== false) {
+    const speed = SPEED || 1;
+    out.ticks = interimCheckpoints(a.minutes, a.warnMin).map(c => {
+      const n = Math.max(1, Math.round(c.leftMin));
+      const msg = tickLine(c.key, i, Object.assign({ n }, v));
+      return { at: a.end - c.leftMin * 60000 / speed, kind: c.key, title: msg.title, body: msg.body };
+    });
+  } else if (a) out.ticks = [];
+  return out;
 }
 let schedTimer = null;
 async function scheduleServer(tries = 0) {
   const a = S.active; if (!a) return;
   clearTimeout(schedTimer);
   try {
-    const r = await api('/session', Object.assign({ deviceId: S.deviceId, sid: a.id, startAt: a.start + serverOffset, warnAt: a.warnAt + serverOffset, endAt: a.end + serverOffset, minutes: a.minutes, meta: { ctx: a.ctx, test: !!a.test } }, pushTexts()));
+    const texts = pushTexts();
+    if (texts.ticks) texts.ticks = texts.ticks.map(tk => Object.assign({}, tk, { at: tk.at + serverOffset }));
+    const r = await api('/session', Object.assign({ deviceId: S.deviceId, sid: a.id, startAt: a.start + serverOffset, warnAt: a.warnAt + serverOffset, endAt: a.end + serverOffset, minutes: a.minutes, meta: { ctx: a.ctx, test: !!a.test } }, texts));
     if (S.active && S.active.id === a.id) { S.active.server = r.subscribed ? 'push' : 'nopush'; save(); }
     if (!r.subscribed && pushStatus() === 'on' && tries < 2) { syncPush(true).then(() => { if (S.push.ok && S.active && S.active.id === a.id) scheduleServer(tries + 1); }); }
   } catch (e) {
@@ -1275,6 +1312,7 @@ function renderSettings() {
   seg($('#set-grace'), st.graceSec, v => { st.graceSec = Number(v); save(); });
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
+  const ip = $('#set-interim-push'); if (ip) ip.checked = st.interimPush !== false;
   renderDurRings();
   renderCtxChips();
   renderGameToggles();
@@ -1289,7 +1327,7 @@ const onShow = {
 };
 function onSwMessage(e) {
   const d = e.data || {};
-  if (d.type === 'open' && S.active) route(d.go || 'mission');
+  if (d.type === 'open' && S.active) route(d.go || ((d.from === 'warn' || d.from === 'end' || d.kind === 'warn' || d.kind === 'end') ? 'mission' : 'wait'));
   if (d.type === 'push' && S.active && document.visibilityState === 'visible') { if (d.kind === 'warn' && S.active.phase === 'play') { S.active.phase = 'remind'; save(); openRemind(true); } else if (d.kind === 'end') route('mission'); }
 }
 function init() {
@@ -1393,6 +1431,7 @@ function init() {
   $('#set-name').oninput = e => { if (e.target.value.trim()) { S.pet.name = e.target.value.trim(); save(); } };
   $('#set-voice').onchange = e => { S.settings.voice = e.target.checked; save(); };
   $('#set-sound').onchange = e => { S.settings.sound = e.target.checked; save(); };
+  const ip = $('#set-interim-push'); if (ip) ip.onchange = e => { S.settings.interimPush = e.target.checked; save(); };
   $('#btn-test-voice').onclick = () => { const was = S.settings.voice; S.settings.voice = true; speak(t('pet.testVoice', { name: N() })); S.settings.voice = was; if (!('speechSynthesis' in window)) toast(t('settings.noVoice')); };
   [0, 1].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || tv('parents')[i]; save(); }; });
   $('#btn-export-json').onclick = () => download(`capybara-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');

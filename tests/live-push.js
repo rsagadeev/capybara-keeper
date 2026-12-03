@@ -30,6 +30,8 @@ const get = async u => (await fetch(BASE + u)).json();
   const sid = await p.evaluate(() => S.active.id); check(true, 'сессия запланирована на сервере');
   let jb; for (let i = 0; i < 20; i++) { await sleep(1000); jb = (await get('/api/session?deviceId=' + st.id)).session; if (jb && jb.endResult) break; }
   check(jb && jb.sid === sid && jb.warnResult && jb.warnResult.status === 201 && jb.endResult && jb.endResult.status === 201, 'сервер отправил оба пуша: warn ' + JSON.stringify(jb && jb.warnResult) + ', end ' + JSON.stringify(jb && jb.endResult));
+  const ticksLive = (jb && jb.ticks) || [];
+  check(ticksLive.length === 1 && ticksLive[0].kind === 'left1' && ticksLive[0].result && ticksLive[0].result.status === 201, 'в тест-сессии 2 мин пришёл промежуточный «осталась 1 минута»: ' + JSON.stringify(ticksLive));
   await p.evaluate(() => cancelSession()); await sleep(500);
   // отмена: новая сессия, сразу отменяем — пушей быть не должно
   await p.goto(BASE + '/?speed=1&hold=300'); await p.waitForSelector('#scr-home.active');

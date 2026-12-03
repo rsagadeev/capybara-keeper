@@ -84,8 +84,59 @@ const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t
   // протухшая подписка
   mockStatus = 410; await post('/api/push-test', { deviceId, msg: { title: 't', body: 'b' } }); mockStatus = 201;
   check((await get('/api/session?deviceId=' + deviceId)).subscribed === false, '410 Gone → подписка удалена');
+  check((await post('/api/subscribe', { deviceId, subscription: dev.sub, lang: 'ru' })).status === 200, 'подписка восстановлена после 410');
   // валидация
   check((await post('/api/session', { deviceId, sid: sid + 'd', endAt: Date.now() + 9 * 3600e3 })).status === 400, 'слишком длинная сессия отклонена');
+  // промежуточные пуши
+  recv.length = 0; const n4 = Date.now(), sid4 = sid + 'e';
+  const ticks = [
+    { at: n4 + 1500, kind: 'left5', title: '⏳ Осталось 5 минут', body: 'Капа ещё рядом' },
+    { at: n4 + 3500, kind: 'left2', title: '⏳ Осталось 2 минуты', body: 'Скоро Капа позовёт' },
+  ];
+  const rTick = await post('/api/session', Object.assign({ deviceId, sid: sid4, startAt: n4, warnAt: n4 + 9000, endAt: n4 + 11000, minutes: 10, ticks }, texts));
+  check(rTick.status === 200 && (rTick.body.session.ticks || []).length === 2, 'промежуточные отметки приняты: ' + ((rTick.body.session.ticks || []).map(x => x.kind).join(',')));
+  const t5 = await waitFor(() => recv.find(x => { try { return decrypt(dev, x).kind === 'left5' && decrypt(dev, x).sid === sid4; } catch (e) { return false; } }), 5000);
+  check(!!t5, 'пуш «осталось 5 минут» пришёл');
+  if (t5) {
+    const d = decrypt(dev, t5);
+    check(d.title.includes('5') && d.url.includes('go=wait') && !d.url.includes('go=mission') && d.tag === 'capy-' + sid4, 'промежуточный пуш не открывает игру и с тем же tag: ' + d.url);
+  }
+  const t2 = await waitFor(() => recv.find(x => { try { return decrypt(dev, x).kind === 'left2' && decrypt(dev, x).sid === sid4; } catch (e) { return false; } }), 5000);
+  check(!!t2, 'пуш «осталось 2 минуты» пришёл');
+  const tw = await waitFor(() => recv.find(x => { try { return decrypt(dev, x).kind === 'warn' && decrypt(dev, x).sid === sid4; } catch (e) { return false; } }), 8000);
+  check(!!tw && decrypt(dev, tw).url.includes('go=mission'), 'после промежуточных предупреждение с заданием на месте');
+  const te = await waitFor(() => recv.find(x => { try { return decrypt(dev, x).kind === 'end' && decrypt(dev, x).sid === sid4; } catch (e) { return false; } }), 5000);
+  check(!!te, 'финальный пуш после промежуточных тоже пришёл');
+  const js4 = await get('/api/session?deviceId=' + deviceId);
+  check(js4.session && js4.session.sid === sid4 && (js4.session.ticks || []).length === 2 && js4.session.ticks.every(x => x.sent && x.result && x.result.ok), 'GET /api/session показывает отправленные промежуточные пуши: ' + JSON.stringify(js4.session && js4.session.ticks));
+  await post('/api/session/cancel', { deviceId, sid: sid4 });
+  // отмена снимает и промежуточные
+  recv.length = 0; const n5 = Date.now(), sid5 = sid + 'f';
+  await post('/api/session', Object.assign({ deviceId, sid: sid5, startAt: n5, warnAt: n5 + 8000, endAt: n5 + 10000, ticks: [{ at: n5 + 1500, kind: 'left5', title: '5', body: 'b' }] }, texts));
+  await post('/api/session/cancel', { deviceId, sid: sid5, reason: 'test-ticks' }); await sleep(2500);
+  check(recv.length === 0, 'после отмены промежуточных пушей тоже нет');
+  // опоздавший, но ещё актуальный промежуточный — отправить; просроченный — отбросить
+  recv.length = 0; const n6 = Date.now(), sid6 = sid + 'g';
+  await post('/api/session', Object.assign({ deviceId, sid: sid6, startAt: n6 - 60000, warnAt: n6 + 8000, endAt: n6 + 20000, ticks: [{ at: n6 - 20000, kind: 'left5', title: '5 late ok', body: 'b' }] }, texts));
+  await stopServer(); await sleep(400); await startServer();
+  const lateOk = await waitFor(() => recv.find(x => { try { const d = decrypt(dev, x); return d.sid === sid6 && d.kind === 'left5'; } catch (e) { return false; } }), 4000);
+  check(!!lateOk, 'после перезапуска актуальный промежуточный пуш всё же отправлен');
+  await post('/api/session/cancel', { deviceId, sid: sid6 });
+  recv.length = 0; const n7 = Date.now(), sid7 = sid + 'h';
+  await post('/api/session', Object.assign({ deviceId, sid: sid7, startAt: n7 - 600000, warnAt: n7 - 30000, endAt: n7 + 20000, ticks: [{ at: n7 - 240000, kind: 'left5', title: '5 stale', body: 'b' }] }, texts));
+  await stopServer(); await sleep(400); await startServer();
+  await sleep(1500);
+  const stale = recv.filter(x => { try { return decrypt(dev, x).sid === sid7 && decrypt(dev, x).kind === 'left5'; } catch (e) { return false; } });
+  check(stale.length === 0, 'просроченный промежуточный пуш после перезапуска не отправляется');
+  const js7 = await get('/api/session?deviceId=' + deviceId);
+  const t7 = ((js7.session && js7.session.sid === sid7 && js7.session.ticks) || []).find(x => x.kind === 'left5');
+  check(t7 && t7.result && t7.result.error === 'skipped-stale', 'просроченный промежуточный помечен skipped-stale: ' + JSON.stringify(t7 && t7.result));
+  await post('/api/session/cancel', { deviceId, sid: sid7 });
+  // тик слишком близко к warn отбрасывается (слияние)
+  const n8 = Date.now(), sid8 = sid + 'i';
+  const rMerge = await post('/api/session', Object.assign({ deviceId, sid: sid8, startAt: n8, warnAt: n8 + 2000, endAt: n8 + 4000, ticks: [{ at: n8 + 1800, kind: 'left2', title: 'dup', body: 'b' }] }, texts));
+  check((rMerge.body.session.ticks || []).length === 0, 'отметка за 2 с до предупреждения сливается с ним и не планируется');
+  await post('/api/session/cancel', { deviceId, sid: sid8 });
 
   if (!process.env.SKIP_BROWSER) {
     console.log('--- B: настоящий Chrome + FCM ---');
@@ -120,6 +171,8 @@ const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t
     await sleep(5500);
     const jb = (await get('/api/session?deviceId=' + st.id)).session;
     check(jb && jb.sid === sidB && jb.warnResult && jb.warnResult.status === 201 && jb.endResult && jb.endResult.status === 201, 'сервер отправил оба пуша этой сессии через FCM: warn ' + (jb && JSON.stringify(jb.warnResult)) + ', end ' + (jb && JSON.stringify(jb.endResult)));
+    const ticksB = (jb && jb.ticks) || [];
+    check(ticksB.length === 1 && ticksB[0].kind === 'left1' && ticksB[0].result && ticksB[0].result.status === 201, 'в тест-сессии 2 мин сервер отправил промежуточный «осталась 1 минута»: ' + JSON.stringify(ticksB));
     const real = await waitFor(() => null, 1) || await (async () => { for (let i = 0; i < 20; i++) { const ns = await p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => n.data && n.data.sid + ':' + n.data.kind)); if (ns.some(x => x.startsWith(sidB))) return ns; await sleep(500); } return null; })();
     console.log((real ? 'INFO ✓ ' : 'INFO – ') + 'доставка из FCM до этого Chrome ' + (real ? 'есть: ' + real.filter(x => x.startsWith(sidB)).join(', ') : 'не дошла за 10 с (зависит от сети песочницы; FCM принял пуш — см. выше)'));
     await p.evaluate(() => cancelSession()); await sleep(300);

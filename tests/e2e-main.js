@@ -1,4 +1,4 @@
-/* Главный сквозной тест v0.6.0: сон → сессия → напоминание → игра с капибарой (покорми / мяч / купание / расчёска) → засыпает → «Отдать телефон» → подтверждение взрослым → звезда.
+/* Главный сквозной тест v0.6.1: сон → сессия → напоминание → игра с капибарой (покорми / мяч / купание / расчёска) → засыпает → «Отдать телефон» → подтверждение взрослым → звезда.
  * Запуск: сервер `PORT=8765 node server/server.js` (после `sh build.sh`), затем
  *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-main.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
@@ -6,6 +6,7 @@ const fs = require('fs');
 const H = require('./game-helpers.js');
 const OUT = '/workspace/capybara-pet/screenshots-review/v04/';
 const OUT6 = '/workspace/capybara-pet/screenshots-review/v06/';
+const OUT061 = '/workspace/capybara-pet/screenshots-review/v061/';
 const LANG = process.env.TEST_LANG || 'ru';
 const ROOT = process.env.BASE_URL || 'http://localhost:8765/';
 const BASE = ROOT + '?speed=60';
@@ -13,6 +14,7 @@ const PFX = LANG + '-';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(OUT6, { recursive: true });
+fs.mkdirSync(OUT061, { recursive: true });
 let fails = 0;
 const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fails++; process.exitCode = 1; } };
 (async () => {
@@ -24,6 +26,7 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   const errs = []; p.on('pageerror', e => errs.push('pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
   const shot = async n => { await p.screenshot({ path: OUT + PFX + n + '.png' }); console.log('shot', OUT + PFX + n + '.png'); };
   const shot6 = async n => { await p.screenshot({ path: OUT6 + PFX + n + '.png' }); console.log('shot', OUT6 + PFX + n + '.png'); };
+  const shot061 = async n => { await p.screenshot({ path: OUT061 + PFX + n + '.png' }); console.log('shot', OUT061 + PFX + n + '.png'); };
   const hold = async (sel, ms = 2200) => { const bb = await p.locator(sel).boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await sleep(ms); await p.mouse.up(); await sleep(250); };
   const vis = sel => p.locator(sel).isVisible();
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('capy.v1')));
@@ -279,6 +282,19 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   await p.evaluate(() => show('scr-settings')); await sleep(300);
   check(await vis('#set-pet-card') && await vis('#btn-new-photo') && await vis('#btn-set-gallery'), 'в настройках сверху блок «Питомец»: фото, галерея');
   check((await p.textContent('#btn-set-photo-t')) === (await T('settings.photo')), 'в настройках кнопка «сфотографировать» на виду');
+  check(await vis('#set-interim-push + span') && await p.locator('#set-interim-push').isChecked(), 'в настройках включены промежуточные напоминания');
+  const cps = await p.evaluate(() => ({
+    m10: interimCheckpoints(10, 2).map(x => x.key + '@' + x.leftMin),
+    m15: interimCheckpoints(15, 2).map(x => x.key + '@' + x.leftMin),
+    m20: interimCheckpoints(20, 2).map(x => x.key + ':' + x.leftMin),
+    m2: interimCheckpoints(2, 1).map(x => x.key + '@' + x.leftMin),
+  }));
+  check(cps.m10.join() === 'left5@5', '10 мин / напоминание 2: только «осталось 5» (2 мин — это предупреждение)');
+  check(cps.m15.join() === 'left5@5', '15 мин: только «осталось 5»');
+  check(cps.m20[0] === 'half:10' && cps.m20[1] === 'left5:5', '20 мин: середина и «осталось 5»');
+  check(cps.m2.length === 1 && cps.m2[0].startsWith('left1@'), 'тест 2 мин: одно «осталась 1 минута» до задания');
+  await p.locator('#set-interim-push').scrollIntoViewIfNeeded(); await sleep(200);
+  await shot061('settings');
   await shot('13b-settings-pet');
   await p.click('#btn-new-photo'); await p.waitForSelector('#scr-photo.active');
   check(true, 'из настроек открывается тот же экран фото, а не приветствие');
@@ -288,7 +304,10 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
     const wrap = document.createElement('div'); wrap.id = 'push-examples'; wrap.className = 'screen active';
     Object.assign(wrap.style, { position: 'fixed', inset: 0, zIndex: 99, overflow: 'auto', background: '#FAFBFC', padding: '18px 16px', font: '700 13.5px Nunito,sans-serif', color: '#2B3340' });
     const games = GAMES.map(g => g.id);
+    const v0 = { name: N(), n: 10 };
+    const inter = ['left5', 'left2', 'left1', 'half'].map(k => (tv('push.' + k) || []).map(row => '<div class="fake-push" style="margin:8px 0"><img src="icons/icon-192.png" alt=""><div><b>' + fmt(row.title, v0) + '</b><span>' + fmt(row.body, v0) + '</span></div></div>').join('')).join('');
     wrap.innerHTML = '<h2 style="margin:0 0 10px;font-size:20px">' + (lang === 'ru' ? 'Как выглядят уведомления' : 'What the notifications say') + '</h2>' +
+      '<div style="margin:0 0 18px"><b style="font-size:15px">' + (lang === 'ru' ? 'Промежуточный отсчёт' : 'Mid-session countdown') + '</b>' + inter + '</div>' +
       games.map(id => {
         const warn = tv('games.' + id + '.warn'), end = tv('games.' + id + '.end'), v = { name: N() };
         return '<div style="margin:0 0 14px"><b style="font-size:15px">' + t('games.' + id + '.name') + '</b>' +
@@ -298,6 +317,24 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   }, LANG);
   await sleep(200); await shot('14-push-examples');
   await p.evaluate(() => { const el = document.getElementById('push-examples'); if (el) el.remove(); });
+  await p.evaluate(lang => {
+    const wrap = document.createElement('div'); wrap.id = 'push-v061'; wrap.className = 'screen active';
+    Object.assign(wrap.style, { position: 'fixed', inset: 0, zIndex: 99, overflow: 'auto', background: '#EEF1FA', padding: '22px 16px', font: '700 14px Nunito,sans-serif', color: '#2B3340' });
+    const v = { name: N(), n: 10 };
+    const rows = [
+      ['push.left5', 0], ['push.left2', 0], ['push.left1', 0], ['push.half', 0],
+      ['games.feed.warn', 0], ['games.feed.end', 0],
+    ];
+    const item = (title, body) => '<div class="fake-push" style="margin:0 0 12px"><img src="icons/icon-192.png" alt=""><div><b>' + title + '</b><span>' + body + '</span></div></div>';
+    const blocks = rows.map(([k, i]) => {
+      const arr = tv(k) || []; const row = arr[i] || arr[0] || {};
+      return item(fmt(row.title, v), fmt(row.body, v));
+    }).join('');
+    wrap.innerHTML = '<h2 style="margin:0 0 14px;font-size:20px">' + (lang === 'ru' ? 'Уведомления во время сессии' : 'Notifications during a session') + '</h2>' + blocks;
+    document.body.appendChild(wrap);
+  }, LANG);
+  await sleep(250); await shot061('notify-examples');
+  await p.evaluate(() => { const el = document.getElementById('push-v061'); if (el) el.remove(); });
   await p.click(`#lang-pick-settings button[data-lang="${other}"]`); await sleep(150); const h2o = await p.textContent('#scr-settings h2');
   await p.click(`#lang-pick-settings button[data-lang="${LANG}"]`); await sleep(150);
   check(h2o !== (await p.textContent('#scr-settings h2')), 'язык меняется в настройках');

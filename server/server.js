@@ -21,6 +21,7 @@ const TICK_MS = Number(process.env.TICK_MS) || 1000;
 const MAX_SESSION_MS = 4 * 60 * 60 * 1000;
 const LATE_WARN_MS = 10 * 60 * 1000;   // опоздавшее предупреждение ещё имеет смысл, если до конца не дошли
 const LATE_END_MS = 30 * 60 * 1000;    // уведомление «время вышло» — до 30 минут после конца
+const LATE_TICK_MS = 5 * 60 * 1000;    // промежуточный пуш: только пока он ещё актуален (до следующего события)
 const KEEP_JOB_MS = 12 * 60 * 60 * 1000;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
@@ -83,9 +84,36 @@ async function sendTo(deviceId, payload) {
     return { ok: false, status, error: (e.body || e.message || '').toString().slice(0, 200) };
   }
 }
-function payloadFor(job, kind) {
-  const m = job[kind] || {};
-  return { kind, sid: job.sid, title: m.title || 'Capybara', body: m.body || '', tag: 'capy-' + job.sid, url: '/?go=mission&sid=' + encodeURIComponent(job.sid) + '&from=' + kind, ts: Date.now() };
+function payloadFor(job, kind, msgOverride) {
+  const m = msgOverride || job[kind] || {};
+  const go = (kind === 'warn' || kind === 'end') ? 'mission' : 'wait';
+  return { kind, sid: job.sid, title: m.title || 'Capybara', body: m.body || '', tag: 'capy-' + job.sid, url: '/?go=' + go + '&sid=' + encodeURIComponent(job.sid) + '&from=' + encodeURIComponent(kind), ts: Date.now() };
+}
+function nextEventAt(job, afterAt) {
+  const times = [];
+  for (const tk of job.ticks || []) if (tk.at > afterAt) times.push(tk.at);
+  if (job.warnAt && job.warnAt > afterAt) times.push(job.warnAt);
+  if (job.endAt && job.endAt > afterAt) times.push(job.endAt);
+  return times.length ? Math.min.apply(null, times) : null;
+}
+function parseTicks(raw, startAt, warnAt, endAt) {
+  if (raw == null) return undefined;
+  if (!Array.isArray(raw) || raw.length > 8) return null;
+  const out = [];
+  for (const row of raw) {
+    const at = Number(row && row.at);
+    const kind = clip(row && row.kind, 20);
+    if (!Number.isFinite(at) || at >= endAt) continue;
+    if (startAt && at < startAt + 1000) continue;
+    const mergeMs = Math.min(5000, Math.max(800, ((endAt - (startAt || at)) || 0) * 0.12));
+    if (warnAt != null && at >= warnAt - mergeMs) continue;
+    if (!/^[A-Za-z0-9_-]{2,20}$/.test(kind)) continue;
+    out.push({ at, kind, title: clip(row.title, 80), body: clip(row.body, 240) });
+  }
+  out.sort((a, b) => a.at - b.at);
+  const dedup = [];
+  for (const row of out) { if (!dedup.some(x => Math.abs(x.at - row.at) < 1500)) dedup.push(row); }
+  return dedup;
 }
 let ticking = false;
 async function tick() {
@@ -95,6 +123,14 @@ async function tick() {
     for (const job of jobs.values()) {
       if (job.cancelled) { if (now - (job.cancelledAt || 0) > KEEP_JOB_MS) { jobs.delete(job.sid); await store.del('jobs', job.sid); } continue; }
       let changed = false;
+      for (const tk of job.ticks || []) {
+        if (tk.sent || now < tk.at) continue;
+        const nextAt = nextEventAt(job, tk.at);
+        const relevant = now < job.endAt && !job.warnSent && (!nextAt || now < nextAt) && (now - tk.at) < LATE_TICK_MS;
+        if (relevant) { tk.result = await sendTo(job.deviceId, payloadFor(job, tk.kind, tk)); log('tick', tk.kind, job.sid, JSON.stringify(tk.result), 'late', now - tk.at, 'ms'); }
+        else { tk.result = { ok: false, error: 'skipped-stale' }; log('tick-skip', tk.kind, job.sid, 'late', now - tk.at, 'ms'); }
+        tk.sent = now; changed = true;
+      }
       if (!job.warnSent && job.warnAt && now >= job.warnAt) {
         if (now < job.endAt && now - job.warnAt < LATE_WARN_MS) { job.warnResult = await sendTo(job.deviceId, payloadFor(job, 'warn')); log('warn', job.sid, JSON.stringify(job.warnResult), 'late', now - job.warnAt, 'ms'); }
         else job.warnResult = { ok: false, error: 'skipped-late' };
@@ -136,7 +172,8 @@ function readBody(req, max = 32 * 1024) {
 const okId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 const clip = (s, n = 220) => (typeof s === 'string' ? s.slice(0, n) : '');
 const msg = m => ({ title: clip(m && m.title, 80), body: clip(m && m.body, 240) });
-const publicJob = j => j && ({ sid: j.sid, warnAt: j.warnAt, endAt: j.endAt, startAt: j.startAt, minutes: j.minutes, warnSent: j.warnSent || null, endSent: j.endSent || null, warnResult: j.warnResult || null, endResult: j.endResult || null, cancelled: !!j.cancelled, meta: j.meta || null });
+const publicTicks = j => (j.ticks || []).map(tk => ({ kind: tk.kind, at: tk.at, sent: tk.sent || null, result: tk.result || null }));
+const publicJob = j => j && ({ sid: j.sid, warnAt: j.warnAt, endAt: j.endAt, startAt: j.startAt, minutes: j.minutes, warnSent: j.warnSent || null, endSent: j.endSent || null, warnResult: j.warnResult || null, endResult: j.endResult || null, ticks: publicTicks(j), cancelled: !!j.cancelled, meta: j.meta || null });
 const lastTest = new Map();
 
 /* ---------- Игрушка → плюшевый стиль (OpenAI image edit) ----------
@@ -291,12 +328,21 @@ async function api(req, res, url) {
     if (warnAt != null && (!Number.isFinite(warnAt) || warnAt > endAt)) return sendJson(res, 400, { error: 'warnAt' });
     for (const j of jobs.values()) if (j.deviceId === b.deviceId && j.sid !== b.sid && !j.cancelled && !j.endSent) { j.cancelled = true; j.cancelledAt = now; await store.set('jobs', j.sid, j); }
     const prev = jobs.get(b.sid);
+    const ticks = parseTicks(b.ticks, Number(b.startAt) || now, warnAt, endAt);
+    if (b.ticks != null && ticks == null) return sendJson(res, 400, { error: 'ticks' });
     const job = Object.assign({}, prev || {}, { sid: b.sid, deviceId: b.deviceId, startAt: Number(b.startAt) || now, warnAt, endAt, minutes: Number(b.minutes) || null, warn: msg(b.warn), end: msg(b.end), meta: b.meta && typeof b.meta === 'object' ? { ctx: clip(b.meta.ctx, 20), test: !!b.meta.test } : null, createdAt: prev ? prev.createdAt : now, cancelled: false });
     if (prev && prev.warnAt !== warnAt) delete job.warnSent;
     if (prev && prev.endAt !== endAt) delete job.endSent;
+    if (ticks) {
+      const prevTicks = prev && Array.isArray(prev.ticks) ? prev.ticks : [];
+      job.ticks = ticks.map(tk => {
+        const old = prevTicks.find(p => p.kind === tk.kind && Math.abs((p.at || 0) - tk.at) < 2000);
+        return old ? Object.assign({}, tk, { sent: old.sent, result: old.result }) : tk;
+      });
+    }
     jobs.set(job.sid, job); await store.set('jobs', job.sid, job);
     const sub = await store.get('subs', b.deviceId);
-    log('scheduled', job.sid, 'warn in', warnAt ? Math.round((warnAt - now) / 1000) : '-', 's, end in', Math.round((endAt - now) / 1000), 's, push', !!sub);
+    log('scheduled', job.sid, 'ticks', (job.ticks || []).length, 'warn in', warnAt ? Math.round((warnAt - now) / 1000) : '-', 's, end in', Math.round((endAt - now) / 1000), 's, push', !!sub);
     setTimeout(tick, 10);
     return sendJson(res, 200, { ok: true, subscribed: !!sub, session: publicJob(job), now });
   }

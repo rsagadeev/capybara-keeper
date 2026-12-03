@@ -2,7 +2,7 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.6.0" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.6.1" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
@@ -67,6 +67,32 @@ window.LOCALES.en = {
     howOk: 'Got it',
   },
   ctx: { home: 'At home', restaurant: 'At a café', guests: 'Visiting', travel: 'On the road' },
+  push: {
+    left5: [
+      { title: '⏳ 5 minutes left', body: '{name} is still here. You can keep playing — she will call you later!' },
+      { title: '💛 {name} is right here', body: '5 minutes left. {name} is waiting calmly and will call you soon.' },
+      { title: '🐾 5 minutes left', body: '{name} is in no hurry — there is still time to play.' },
+      { title: '🌙 {name} is nearby', body: '5 minutes, and {name} will call you to play.' },
+    ],
+    left2: [
+      { title: '⏳ 2 minutes left', body: '{name} will call you to play soon.' },
+      { title: '🌱 Almost time', body: '2 minutes left. {name} is getting ready to call you.' },
+      { title: '💫 2 minutes left', body: '{name} is nearby. Just a little longer — then she will call.' },
+      { title: '🌼 {name} is waiting', body: '2 minutes, and then you can play with {name}.' },
+    ],
+    left1: [
+      { title: '⏳ 1 minute left', body: '{name} will call you soon. You can play a tiny bit more!' },
+      { title: '🌟 One more minute', body: '{name} is nearby and will call you soon.' },
+      { title: '🐾 1 minute left', body: 'Just a little longer — then {name} will call you to play.' },
+      { title: '💛 {name} is right here', body: 'One minute, and {name} will call you.' },
+    ],
+    half: [
+      { title: '😊 Halfway there', body: '{n} min left. {name} is nearby and will call you later.' },
+      { title: '🐾 {name} is right here', body: '{n} min still to go — you can keep playing, {name} is here.' },
+      { title: '⏳ Halfway already!', body: '{n} min left. {name} is waiting calmly.' },
+      { title: '💛 {name} is waiting', body: 'Halfway done. {n} min left, then {name} will call you.' },
+    ],
+  },
   play: {
     greet: "Hi! You can play on the phone for {n} min. When time's up, I'll call you — and I'll have a mission for you!",
     greetVoice: "Hi! You can play on the phone for {n} minutes. When time's up, I'll call you — and I'll have a mission for you!",
@@ -211,7 +237,7 @@ window.LOCALES.en = {
   },
   settings: {
     title: 'Settings', language: 'Language', petName: 'Pet name', pet: 'Pet', photo: 'Photograph your own toy', photoChange: 'Change photo', photoGallery: 'Choose a photo from the gallery', photoRestore: 'Back to plush Capy', photoTitle: 'Your own toy', photoLead: 'The capybara on the screen will become your real toy: she will blink, yawn and play with your child.', photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background. On iPhone you can open the camera or pick a photo from the library. Stars and history are kept.', demoRestored: 'Plush Capy is back. Stars and history are still here.', newPhoto: 'Photograph your toy', voice: 'Pet voice', sound: 'Sounds', testVoice: 'Test the voice', noVoice: "This browser can't speak",
-    warn: 'Remind before the end', duration: 'Usual duration', ctx: 'Where you usually are', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
+    warn: 'Remind before the end', duration: 'Usual duration', ctx: 'Where you usually are', interimPush: 'Mid-session reminders', interimPushHint: 'While the child is in another app, the capybara will briefly say “5 minutes left” and “2 minutes left”. The mission warning at the end stays the same.', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
     games: 'End-of-session games', gamesHint: 'Choose which games can appear. Capy picks one of them at random each time.', gamesMin: 'At least one game has to stay on',
     g30: '30 s', g60: '1 min', g120: '2 min', g300: '5 min', backup: 'Backup (JSON)', reset: 'Delete all data', resetConfirm: 'Delete the pet, stars, history and all settings?',
   },
