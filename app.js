@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.7.0';
+const APP_VER = window.APP_VERSION || 'v0.8.0';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -156,6 +156,7 @@ function speak(text) {
 
 /* ================= Утилиты интерфейса ================= */
 function show(id) {
+  if (id !== 'scr-game' && typeof stopArcadeGame === 'function' && typeof ARC !== 'undefined' && ARC.id) stopArcadeGame(); // ушли из игры — останавливаем её
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   const fn = onShow[id]; if (fn) fn();
 }
@@ -984,6 +985,7 @@ function renderSessionBits() {
     ring.style.strokeDashoffset = (c * (1 - p)).toFixed(2);
   }
   const rl = $('#remind-left'); if (rl) rl.textContent = mmss(left);
+  ['#arc-left', '#game-left'].forEach(q => { const e = $(q); if (e) e.textContent = mmss(left); });
   const pp = $('#play-push');
   if (pp) {
     const s = a.server, ps = pushStatus();
@@ -1010,11 +1012,12 @@ function showPlayStage(stage) {
   ['greet', 'hint', 'wait'].forEach(s => { const el = $('#play-' + s); if (el) el.classList.toggle('hidden', s !== stage); });
 }
 let greetT = 0, hintT = 0, greetGiggle = false;
-const ritualMs = () => SPEED > 1 ? 800 : 12000;
+const ritualMs = () => SPEED > 1 ? 800 : 2200; // v0.8: выбор «играть с Капибарой / YouTube» появляется почти сразу
 const hintAutoMs = () => SPEED > 1 ? 1600 : 8000;
 function clearPlayTimers() { clearTimeout(greetT); clearTimeout(hintT); }
 function openPlay(fresh) {
   const a = S.active; if (!a) return show('scr-home');
+  if (!fresh && a.stage === 'arcade') return openArcade();
   show('scr-play'); renderSessionBits(); startTick();
   if (fresh && !a.greeted) openGreet(a);
   else openWait();
@@ -1025,7 +1028,7 @@ function openGreet(a) {
   playPet.refresh(); playPet.mood('wake'); SFX.soft();
   const line = t('play.greet', { n: a.minutes });
   const bubble = $('#greet-bubble'); bubble.textContent = line; bubble.classList.add('show');
-  $('#stroke-hint').classList.add('hidden'); $('#stroke-hand').classList.add('hidden'); $('#btn-go-play').classList.add('hidden');
+  $('#stroke-hint').classList.add('hidden'); $('#stroke-hand').classList.add('hidden'); $('#play-choice').classList.add('hidden');
   setTimeout(() => {
     if (!S.active || S.active.id !== a.id || playStage() !== 'greet') return;
     playPet.mood('joy'); SFX.boing(); speak(t('play.greetVoice', { n: a.minutes }));
@@ -1033,16 +1036,16 @@ function openGreet(a) {
   }, SPEED > 1 ? 200 : 900);
   greetT = setTimeout(() => {
     if (!S.active || S.active.id !== a.id || playStage() !== 'greet') return;
-    $('#btn-go-play').classList.remove('hidden');
+    $('#play-choice').classList.remove('hidden');
   }, ritualMs());
 }
 function onGreetPet() {
   if (playStage() !== 'greet' || !S.active) return;
   playPet.play('squish', 480); playPet.hearts(); SFX.giggle();
   if (!greetGiggle) { greetGiggle = true; setTimeout(() => { if (playStage() === 'greet') speak(t('play.giggle')); }, SPEED > 1 ? 50 : 1600); }
-  if ($('#btn-go-play').classList.contains('hidden') && ritualMs() > 2000) {
+  if ($('#play-choice').classList.contains('hidden') && ritualMs() > 2000) {
     clearTimeout(greetT);
-    greetT = setTimeout(() => { if (playStage() === 'greet') $('#btn-go-play').classList.remove('hidden'); }, SPEED > 1 ? 200 : 2500);
+    greetT = setTimeout(() => { if (playStage() === 'greet') $('#play-choice').classList.remove('hidden'); }, SPEED > 1 ? 200 : 2500);
   }
 }
 function goPlayHint() {
@@ -1671,6 +1674,7 @@ function init() {
   $('#btn-push-nudge-x').onclick = ev => { ev.stopPropagation(); S.seenPushPrompt = true; save(); refreshPushUi(); };
   $('#btn-open-jar').onclick = () => { jarBack = 'scr-home'; show('scr-jar'); };
   initMakeover();
+  initArcade();
   $('#btn-jar-back').onclick = () => show(jarBack);
   holdable($('#btn-open-parent'), () => show('scr-parent'));
   // сессия

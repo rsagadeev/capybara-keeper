@@ -1,4 +1,4 @@
-/* Главный сквозной тест v0.7.0: сон → сессия → напоминание → игра с капибарой (покорми / мяч / купание / расчёска) → засыпает → «Отдать телефон» → подтверждение взрослым → звезда.
+/* Главный сквозной тест v0.8.0: сон → сессия → напоминание → игра с капибарой (покорми / мяч / купание / расчёска) → засыпает → «Отдать телефон» → подтверждение взрослым → звезда.
  * Запуск: сервер `PORT=8765 node server/server.js` (после `sh build.sh`), затем
  *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-main.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
@@ -146,7 +146,7 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(await vis('#stroke-hint'), 'подсказка «Погладь меня!»');
   await p.click('#pet-play-host'); await sleep(200);
   check(await p.evaluate(() => !!document.querySelector('#pet-play-host .heart, #pet-play-host .pet-body.squish')), 'поглаживание: сердечки или сжимание');
-  await p.waitForSelector('#btn-go-play:not(.hidden)', { timeout: 5000 });
+  await p.waitForSelector('#play-choice:not(.hidden) #btn-go-play', { timeout: 5000 });
   // радость: глаза открыты, веки не видны (не плоские пятна поверх зрачков)
   const lids = await p.evaluate(async () => {
     pets.forEach(x => { x.stage.classList.remove('blink'); clearTimeout(x._bt); });

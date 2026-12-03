@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.7.0';
+window.APP_VERSION = 'v0.8.0';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -27,10 +27,10 @@ window.APP_VERSION = 'v0.7.0';
 <meta name="apple-mobile-web-app-title" content="Capybara">
 <title>Capybara</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png?v=v0.7.0">
-<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.7.0">
-<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.7.0" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=v0.7.0">
+<link rel="icon" href="icons/icon-192.png?v=v0.8.0">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=v0.8.0">
+<link rel="preload" href="fonts/nunito-latin.woff2?v=v0.8.0" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=v0.8.0">
 </head>
 <body>
 <div id="app">
@@ -39,7 +39,7 @@ window.APP_VERSION = 'v0.7.0';
   <section class="screen" id="scr-welcome">
     <div class="pad center col gap">
       <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="hero"><img src="capybara-plush.png?v=v0.7.0" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
+      <div class="hero"><img src="capybara-plush.png?v=v0.8.0" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
       <p class="slogan" data-i18n="app.slogan"></p>
       <p class="lead" data-i18n="welcome.lead"></p>
@@ -79,7 +79,7 @@ window.APP_VERSION = 'v0.7.0';
   <section class="screen" id="scr-install">
     <div class="pad col gap">
       <div class="lang-pick center-self" id="lang-pick-install"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
-      <div class="install-hero"><img src="icons/icon-192.png?v=v0.7.0" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
+      <div class="install-hero"><img src="icons/icon-192.png?v=v0.8.0" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
       <ol class="steps">
         <li><span class="step-n">1</span><span><span data-i18n="install.s1"></span> <i class="ic inline" data-icon="share"></i></span></li>
         <li><span class="step-n">2</span><span><span data-i18n="install.s2"></span> <i class="ic inline" data-icon="addHome"></i></span></li>
@@ -145,7 +145,7 @@ window.APP_VERSION = 'v0.7.0';
         </div>
       </div>
       <div class="mk-only col gap center" data-s="loading">
-        <div class="magic-hero"><img src="capybara-plush.png?v=v0.7.0" alt="" class="magic-pet" id="mk-load-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
+        <div class="magic-hero"><img src="capybara-plush.png?v=v0.8.0" alt="" class="magic-pet" id="mk-load-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
         <h3 class="magic-h" data-i18n="makeover.loadingTitle"></h3>
         <p class="hint" id="mk-step" aria-live="polite"></p>
         <div class="magic-bar"><i></i></div>
@@ -176,7 +176,7 @@ window.APP_VERSION = 'v0.7.0';
     <header class="topbar"><button class="icon-btn" id="btn-magic-back" data-back="scr-marks"><i class="ic" data-icon="back"></i></button><h2 data-i18n="magic.title"></h2><span class="sp"></span></header>
     <div class="pad col gap center">
       <div class="magic-only-loading col gap center">
-        <div class="magic-hero"><img src="capybara-plush.png?v=v0.7.0" alt="" class="magic-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
+        <div class="magic-hero"><img src="capybara-plush.png?v=v0.8.0" alt="" class="magic-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
         <h3 class="magic-h" data-i18n="magic.loadingTitle"></h3>
         <p class="hint" id="magic-step" aria-live="polite"></p>
         <div class="magic-bar"><i></i></div>
@@ -263,7 +263,7 @@ window.APP_VERSION = 'v0.7.0';
   <section class="screen" id="scr-notify">
     <header class="topbar"><button class="icon-btn" id="btn-notify-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="notify.title"></h2><span class="sp"></span></header>
     <div class="pad col gap center">
-      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.7.0" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
+      <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.8.0" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
       <p class="lead" data-i18n="notify.lead"></p>
       <div class="notify-status" id="notify-status"></div>
       <button class="btn big primary" id="btn-notify-enable"><i class="ic" data-icon="bell"></i><span data-i18n="notify.enable"></span></button>
@@ -322,7 +322,10 @@ window.APP_VERSION = 'v0.7.0';
       </div>
       <div class="greet-bubble" id="greet-bubble"></div>
       <div class="stroke-hint hidden" id="stroke-hint" data-i18n="play.stroke"></div>
-      <button class="btn big primary go-play-btn hidden" id="btn-go-play"><i class="ic" data-icon="play"></i><span data-i18n="play.go"></span></button>
+      <div class="play-choice hidden" id="play-choice">
+        <button class="choice-btn capy" id="btn-choice-capy" type="button"><span class="choice-ico" aria-hidden="true">🎮</span><span class="choice-t" data-i18n="arcade.choiceCapy"></span><span class="choice-s" data-i18n="arcade.choiceCapySub"></span></button>
+        <button class="choice-btn apps" id="btn-go-play" type="button"><span class="choice-ico" aria-hidden="true">📺</span><span class="choice-t" data-i18n="arcade.choiceApps"></span><span class="choice-s" data-i18n="arcade.choiceAppsSub"></span></button>
+      </div>
     </div>
 
     <div class="play-stage hidden" id="play-hint">
@@ -366,11 +369,31 @@ window.APP_VERSION = 'v0.7.0';
       <div class="wait-time" id="play-left">10:00</div>
       <div class="scene-title" id="wait-title"></div>
       <div class="scene-text" id="wait-text"></div>
+      <button class="btn wait-capy" id="btn-wait-capy" type="button"><span aria-hidden="true">🎮</span> <span data-i18n="arcade.choiceCapy"></span></button>
       <button class="btn link tiny" id="btn-how-leave" data-i18n="play.howLeave"></button>
       <div class="push-chip" id="play-push"></div>
     </div>
   </section>
 
+  <!-- ===== v0.8: «Играть с Капибарой» — меню и игры ===== -->
+  <section class="screen scene day" id="scr-arcade">
+    <header class="session-top">
+      <button class="icon-btn" id="btn-arc-back" data-i18n-aria="arcade.back"><i class="ic" data-icon="back"></i></button>
+      <div class="time-pill"><i class="ic" data-icon="clock"></i><b id="arc-left">10:00</b></div>
+      <span class="sp"></span>
+      <button class="adult-btn" id="btn-arc-adult" data-i18n-aria="common.forAdult"><span class="hold-fill"></span><span data-i18n="common.forAdult"></span></button>
+    </header>
+    <div class="arc-head"><div class="pet-host tiny" id="pet-arc-host"></div><h2 class="arc-title" data-i18n="arcade.title"></h2></div>
+    <div class="arc-menu" id="arc-menu"></div>
+  </section>
+  <section class="screen" id="scr-game">
+    <header class="game-top">
+      <button class="game-back" id="btn-game-back" type="button" data-i18n-aria="arcade.back"><i class="ic" data-icon="back"></i><span data-i18n="arcade.menu"></span></button>
+      <h2 id="game-title"></h2>
+      <div class="time-pill"><i class="ic" data-icon="clock"></i><b id="game-left">10:00</b></div>
+    </header>
+    <div class="arc-host" id="arc-host"></div>
+  </section>
   <!-- ===== Напоминание (если приложение открыто) ===== -->
   <section class="screen scene dusk" id="scr-remind">
     <header class="session-top"><div class="time-pill warm"><i class="ic" data-icon="clock"></i><b id="remind-left">1:00</b></div><span class="sp"></span><button class="adult-btn" id="btn-remind-adult" data-i18n-aria="common.forAdult"><span class="hold-fill"></span><span data-i18n="common.forAdult"></span></button></header>
@@ -606,11 +629,12 @@ window.APP_VERSION = 'v0.7.0';
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
-<script src="locales/ru.js?v=v0.7.0"></script>
-<script src="locales/en.js?v=v0.7.0"></script>
-<script src="i18n.js?v=v0.7.0"></script>
-<script src="icons.js?v=v0.7.0"></script>
-<script src="app.js?v=v0.7.0"></script>
-<script src="games.js?v=v0.7.0"></script>
+<script src="locales/ru.js?v=v0.8.0"></script>
+<script src="locales/en.js?v=v0.8.0"></script>
+<script src="i18n.js?v=v0.8.0"></script>
+<script src="icons.js?v=v0.8.0"></script>
+<script src="app.js?v=v0.8.0"></script>
+<script src="games.js?v=v0.8.0"></script>
+<script src="arcade.js?v=v0.8.0"></script>
 </body>
 </html>

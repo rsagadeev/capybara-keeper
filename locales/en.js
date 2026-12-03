@@ -2,7 +2,7 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.7.0" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.8.0" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
@@ -261,6 +261,33 @@ window.LOCALES.en = {
     warn: 'Remind before the end', duration: 'Usual duration', ctx: 'Where you usually are', interimPush: 'Mid-session reminders', interimPushHint: 'While the child is in another app, the capybara will briefly say “5 minutes left” and “2 minutes left”. The mission warning at the end stays the same.', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
     games: 'End-of-session games', gamesHint: 'Choose which games can appear. Capy picks one of them at random each time.', gamesMin: 'At least one game has to stay on',
     g30: '30 s', g60: '1 min', g120: '2 min', g300: '5 min', backup: 'Backup (JSON)', reset: 'Delete all data', resetConfirm: 'Delete the pet, stars, history and all settings?',
+  },
+  arcade: {
+    choiceCapy: 'Play with Capybara', choiceCapySub: 'Racing, football, blocks, outfits',
+    choiceApps: 'YouTube / Roblox / other', choiceAppsSub: 'Capybara will wait for you at home',
+    title: 'What shall we play?', menu: 'Menu', back: 'Back', oops: "Oops, the game didn't open. Try another one!",
+    games: {
+      race: { name: 'Racing', sub: 'Steer and grab carrots' },
+      walk: { name: 'Block World', sub: 'Run, jump, find coins' },
+      dress: { name: 'Dress-up', sub: 'Hats, glasses and costumes' },
+      goal: { name: 'Football', sub: '{name} is in goal — score!' },
+    },
+    race: { hint: 'Tap left or right to steer!', tilt: 'Tilt', tiltOn: 'Steer by tilting the phone!', tiltNo: "Tilt didn't turn on — steer with your finger", bump: ['Oops! No problem!', 'Bonk! Keep going!', 'Whoa! Hold on tight!'], cheer: 'Yay! {n} carrots already!' },
+    goal: { hint: 'Swipe the ball toward the goal!', goal: 'GOAL!', saved: ['{name} caught it! Try again!', 'Wow, {name} jumped! One more!', 'So close! {name} is quick!'], miss: 'Missed! Aim for the goal', cheer: ['Super shot!', 'What a goal!', "You're a champion!", 'Awesome!'] },
+    walk: { loading: 'Building a world of blocks…', noGl: "This phone can't do 3D. Pick another game!", hint: 'Joystick to run, button to jump. Collect the coins!', jump: 'Jump!', coins: '{n} / {total}', all: 'All the coins! Here are new ones!', oops: 'Oops! Back to the start' },
+    dress: {
+      tabs: { hat: 'Hats', glasses: 'Glasses', neck: 'Neck', body: 'Clothes', costume: 'Costumes', hand: 'In paw' },
+      items: {
+        crown: 'Crown', cap: 'Cap', tophat: 'Top hat', cowboy: 'Cowboy', beanie: 'Beanie', party: 'Party hat',
+        stars: 'Stars', round: 'Round', sun: 'Shades', hearts: 'Hearts',
+        bow: 'Bow tie', scarf: 'Scarf', chain: 'Chain',
+        rocker: 'Rocker', tee: 'T-shirt', cape: 'Cape', tutu: 'Tutu',
+        dino: 'Dino', cat: 'Kitty', bunny: 'Bunny', unicorn: 'Unicorn',
+        guitar: 'Guitar', wand: 'Wand', balloon: 'Balloon', icecream: 'Ice cream',
+      },
+      hint: 'Pick things below and dress up!', reset: 'Take off all', save: 'Save', wear: 'Put on {name}', saved: 'Outfit saved!', worn: "Done! This is my outfit now!",
+      lookTitle: 'Outfit', savedTitle: 'My outfits', empty: 'Pick something first!',
+    },
   },
   parents: ['Mom', 'Dad'],
   toast: { storage: 'Not enough browser storage', holdLonger: 'Hold the button longer — 2 seconds', cancelled: 'Session cancelled', offline: 'No connection to the server' },
