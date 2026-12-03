@@ -211,9 +211,10 @@ function gameGoal(host) {
     if (st.phase !== 'ready') return;
     const l = L(); st.shots++; st.phase = 'fly'; st.t = 0;
     st.ball = { sx: l.bx, sy: l.by, tx, ty };
-    // вратарь: чаще ошибается — ребёнок забивает часто (≈ 2 из 3)
+    // вратарь: чаще ошибается — ребёнок забивает часто (≈ 3 из 4)
     const rel = (tx - (l.gx + l.gw / 2)) / (l.gw / 2);
-    const guess = Math.random() < .38 ? clamp(rel, -1, 1) : (Math.random() < .5 ? -Math.sign(rel || 1) * rnd(.4, .9) : rnd(-.15, .15));
+    const canSave = st.shots > 1 && !st.saveRun; // первый удар — всегда шанс на гол; два сейва подряд не бывает
+    const guess = canSave && Math.random() < .3 ? clamp(rel, -1, 1) : Math.abs(rel) < .4 ? pick([-1, 1]) * rnd(.7, 1) : (Math.random() < .5 ? -Math.sign(rel) * rnd(.4, .9) : rnd(-.15, .15)); // промах вратаря: в центр бьют — прыгает в угол
     st.keeper.want = guess; SFX.pop();
   }
   const pt = e => { const r = C.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; };
@@ -238,6 +239,7 @@ function gameGoal(host) {
     const l = L(), b = st.ball, kx = l.gx + l.gw / 2 + st.keeper.want * l.gw * .34, reach = l.gw * .2;
     const inGoal = b.tx > l.gx + 6 && b.tx < l.gx + l.gw - 6 && b.ty > l.gy + 4 && b.ty < l.gy + l.gh;
     const saved = inGoal && Math.abs(b.tx - kx) < reach && b.ty > l.gy + l.gh * .12;
+    st.saveRun = saved ? 1 : 0;
     if (saved) { st.saves++; st.msg = pick(tv('arcade.goal.saved') || ['!']).replace('{name}', N()); SFX.boing(); st.phase = 'saved'; }
     else if (inGoal) { st.goals++; st.msg = t('arcade.goal.goal'); SFX.chime(); confetti(b.tx, b.ty); st.phase = 'goal'; setTimeout(() => { if (ARC.id === 'goal') arcSay(host, pick(tv('arcade.goal.cheer') || ['!'])); }, 400); }
     else { st.msg = t('arcade.goal.miss'); st.phase = 'miss'; SFX.soft(); }
