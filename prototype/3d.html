@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Капибара 3D — прототип</title>
+<style>
+html,body{margin:0;height:100%;background:linear-gradient(180deg,#DDEFFB,#FFF);font-family:Nunito,ui-rounded,system-ui,sans-serif;color:#36404B;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;left:0;right:0;top:max(14px,env(safe-area-inset-top));text-align:center;font-weight:800;font-size:18px;pointer-events:none}
+.top small{display:block;font-weight:700;font-size:13px;color:#5A6674;margin-top:4px}
+.load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+.bar{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.bar button{border:0;border-radius:999px;background:#fff;padding:10px 16px;font:inherit;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(54,64,75,.12);color:#3E4958}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="top">Капибара в 3D (прототип)<small>Крути пальцем · нажми — подпрыгнет · держи — замурчит</small></div>
+<div class="load" id="load">Загружаем 3D-модель…</div>
+<div class="bar"><button data-v="0">Спереди</button><button data-v="90">Сбоку</button><button data-v="180">Сзади</button></div>
+<script type="module">
+import * as T from './three-gltf.min.js';
+const qs = new URLSearchParams(location.search), MODEL = qs.get('m') || 'capy-trellis.glb';
+const cv = document.getElementById('c'), r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .05, 50);
+scene.add(new T.HemisphereLight('#ffffff', '#d9c8b4', 1.7)); const key = new T.DirectionalLight('#fff3e2', 2.2); key.position.set(2, 4, 3); scene.add(key);
+const rim = new T.DirectionalLight('#dbe9ff', 1.2); rim.position.set(-3, 2, -3); scene.add(rim);
+const pivot = new T.Group(), bob = new T.Group(); pivot.add(bob); scene.add(pivot);
+const shadow = new T.Mesh(new T.CircleGeometry(.55, 40), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .13 })); shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+let model = null, H = 1;
+function fit() { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', fit); fit();
+new T.GLTFLoader().load(MODEL, g => {
+  model = g.scene; const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
+  const s = 1 / Math.max(size.x, size.y, size.z); model.scale.setScalar(s); model.position.set(-c.x * s, -box.min.y * s, -c.z * s); H = size.y * s;
+  model.traverse(o => { if (o.isMesh && o.material) { o.material.side = 0; } });
+  bob.add(model); cam.position.set(0, H * .62, innerWidth < innerHeight ? 3.5 : 2.6); cam.lookAt(0, H * .45, 0); document.getElementById('load').remove(); window.__ready = true;
+}, undefined, e => { document.getElementById('load').textContent = 'Не удалось загрузить модель'; console.error(e); });
+// вращение пальцем с инерцией; кнопки — вид спереди/сбоку/сзади
+let yaw = 0, vel = 0, drag = null, target = null, hold = 0, hop = 0, holdT = 0;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, t: performance.now(), moved: 0 }; target = null; clearTimeout(holdT); holdT = setTimeout(() => { if (drag && drag.moved < 10) hold = 1; }, 450); });
+addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; drag.x = e.clientX; drag.moved += Math.abs(dx); yaw += dx * .012; vel = dx * .012; });
+addEventListener('pointerup', () => { if (drag && drag.moved < 10 && !hold) hop = 1; drag = null; hold = 0; clearTimeout(holdT); });
+document.querySelectorAll('.bar button').forEach(b => b.onclick = () => { target = +b.dataset.v * Math.PI / 180; vel = 0; });
+window.__view = deg => { target = null; yaw = deg * Math.PI / 180; vel = 0; };
+const clock = new T.Clock(); let t = 0;
+r.setAnimationLoop(() => {
+  const dt = Math.min(.05, clock.getDelta()); t += dt;
+  if (!drag) { if (target != null) { yaw += (target - yaw) * Math.min(1, dt * 6); } else { yaw += vel; vel *= .94; } }
+  pivot.rotation.y = yaw;
+  // «жизнь» без скелета: дыхание (сжатие/растяжение), лёгкое покачивание, прыжок на тап, дрожь-мурчание на удержание
+  const br = Math.sin(t * Math.PI * 2 / 3.6) * .018; let sy = 1 + br, sx = 1 - br * .6, y = 0, rz = Math.sin(t / 1.9) * .025;
+  if (hop > 0) { hop -= dt * 1.6; const k = Math.max(0, hop), ph = 1 - k; y = Math.sin(ph * Math.PI) * .22; const sq = Math.sin(ph * Math.PI * 2) * .08; sy -= sq; sx += sq * .6; }
+  if (hold) { rz += Math.sin(t * 70) * .006; sy += .01; }
+  bob.scale.set(sx, sy, sx); bob.position.y = y; bob.rotation.z = rz;
+  shadow.scale.setScalar(1 - y * 1.2);
+  r.render(scene, cam);
+});
+</script></body></html>

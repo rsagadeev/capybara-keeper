@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.8.0';
+const APP_VER = window.APP_VERSION || 'v0.9.0';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -203,9 +203,12 @@ class Pet {
   constructor(host) {
     this.host = host; host.innerHTML = '';
     this.stage = document.createElement('div'); this.stage.className = 'pet-stage';
-    this.stage.innerHTML = '<div class="pet-shadow"></div><div class="pet-anim idle"><div class="pet-body"><img alt=""><svg class="lids" viewBox="0 0 512 512" aria-hidden="true"></svg><div class="mouth"></div><div class="hat"></div></div></div><div class="zzz hidden"><span>z</span><span>z</span><span>Z</span></div><div class="pet-badge"></div><div class="bubble"></div>';
+    // v0.9: питомец «живой» — картинка разрезана мягкой маской на голову и туловище; голова наклоняется/кивает/поворачивается,
+    // поверх глаз — «взгляд» (зрачки смещаются), веки (моргание, сон, ^^), румянец; очки из нарядов — отдельным слоем над веками
+    this.stage.innerHTML = '<div class="pet-shadow"></div><div class="pet-anim idle"><div class="pet-body"><div class="pet-low"><img alt="" class="pi"></div><div class="pet-head"><img alt="" class="pi"><svg class="eyes-fx" viewBox="0 0 512 512" aria-hidden="true"></svg><svg class="lids" viewBox="0 0 512 512" aria-hidden="true"></svg><img alt="" class="pet-over hidden"><div class="mouth"></div><div class="hat"></div></div></div></div><div class="zzz hidden"><span>z</span><span>z</span><span>Z</span></div><div class="pet-badge"></div><div class="bubble"></div>';
     host.appendChild(this.stage);
-    this.anim = $('.pet-anim', this.stage); this.body = $('.pet-body', this.stage); this.img = $('img', this.stage);
+    this.anim = $('.pet-anim', this.stage); this.body = $('.pet-body', this.stage); this.img = $('.pet-head img.pi', this.stage); this.imgs = $$('img.pi', this.stage);
+    this.head = $('.pet-head', this.stage); this.fxSvg = $('svg.eyes-fx', this.stage); this.over = $('.pet-over', this.stage);
     this.lidsSvg = $('svg.lids', this.stage); this.hatEl = $('.hat', this.stage); this.zzz = $('.zzz', this.stage); this.bubble = $('.bubble', this.stage); this.badge = $('.pet-badge', this.stage);
     this._lidUid = 'lid' + Math.random().toString(36).slice(2, 8);
     this.state = 'idle'; this.refresh(); pets.push(this);
@@ -213,8 +216,12 @@ class Pet {
   }
   refresh() {
     const p = S.pet; if (!p) return;
-    this.img.src = p.img;
+    if (typeof ensureEyes === 'function' && ensureEyes(p, () => this.refresh())) return; // глаз нет — найдём (один раз) и перерисуем
+    this.imgs.forEach(im => { if (im.getAttribute('src') !== p.img) im.src = p.img; });
     this.stage.classList.toggle('scene', !!p.scene);
+    this.stage.classList.toggle('guess', !!p.eyesGuess);
+    if (p.over) { this.over.src = p.over; this.over.classList.remove('hidden'); } else { this.over.removeAttribute('src'); this.over.classList.add('hidden'); }
+    if (typeof rigSetup === 'function') rigSetup(this, p);
     if (p.kind === 'demo' && p.asset === DEMO_ASSET) p.lidColor = ['#C88E5A', '#9B673A'];
     this.drawLids(p);
     this.placeMouth(p);
@@ -241,7 +248,10 @@ class Pet {
       // миндалевидное веко: чуть шире глаза, нижний край — мягкая дуга
       const body = `M ${cx - rx} ${cy} C ${cx - rx} ${cy - ry * 1.08}, ${cx + rx} ${cy - ry * 1.08}, ${cx + rx} ${cy} C ${cx + rx} ${cy + ry * .96}, ${cx - rx} ${cy + ry * .96}, ${cx - rx} ${cy} Z`;
       const lash = `M ${cx - rx * .74} ${cy + ry * .06} Q ${cx} ${cy + ry * .66} ${cx + rx * .74} ${cy + ry * .06}`;
-      shapes.push(`<g class="lid-shape"><path class="lid-fill" d="${body}" fill="url(#${uid}-g${i})" filter="url(#${uid}-soft)"/><path class="lid-lash" d="${lash}" fill="none" stroke="${dark}" stroke-width="${Math.max(2.2, r * .11)}" stroke-linecap="round"/></g>`);
+      const happy = `M ${cx - rx * .72} ${cy + ry * .28} Q ${cx} ${cy - ry * .62} ${cx + rx * .72} ${cy + ry * .28}`; // ^ — радостный прищур
+      const sw = Math.max(2.6, r * .16);
+      shapes.push(`<g class="lid-shape"><path class="lid-fill" d="${body}" fill="url(#${uid}-g${i})" filter="url(#${uid}-soft)"/><path class="lid-lash" d="${lash}" fill="none" stroke="${dark}" stroke-width="${Math.max(2.2, r * .11)}" stroke-linecap="round"/><path class="lid-sleep" d="${lash}" fill="none" stroke="${shadeHex(mid, -.5)}" stroke-width="${sw}" stroke-linecap="round"/></g>`);
+      shapes.push(`<g class="lid-happy"><path d="${body}" fill="url(#${uid}-g${i})" filter="url(#${uid}-soft)"/><path d="${happy}" fill="none" stroke="${shadeHex(mid, -.5)}" stroke-width="${sw}" stroke-linecap="round"/></g>`);
     });
     svg.innerHTML = `<defs>${defs.join('')}</defs>${shapes.join('')}`;
   }
@@ -259,8 +269,8 @@ class Pet {
     this.zzz.classList.toggle('hidden', s !== 'sleep');
     this.body.classList.toggle('tired', s === 'tired');
   }
-  play(cls, ms = 700) { this.body.classList.remove('boing', 'chomp', 'wiggle', 'yawn', 'stretch', 'squish'); void this.body.offsetWidth; this.body.classList.add(cls); clearTimeout(this._pt); this._pt = setTimeout(() => this.body.classList.remove(cls), ms); }
-  blink() { if (this.state === 'sleep' || this.moodName === 'wake' || this.moodName === 'rest' || this.stage.classList.contains('blink')) return; this.stage.classList.add('blink'); setTimeout(() => this.stage.classList.remove('blink'), 150); }
+  play(cls, ms = 700) { this.body.classList.remove('boing', 'chomp', 'wiggle', 'yawn', 'stretch', 'squish', 'jelly'); void this.body.offsetWidth; this.body.classList.add(cls); clearTimeout(this._pt); this._pt = setTimeout(() => this.body.classList.remove(cls), ms); }
+  blink(double) { if (this.state === 'sleep' || this.moodName === 'wake' || this.moodName === 'rest' || this.stage.classList.contains('blink') || this.stage.classList.contains('guess')) return; this.stage.classList.add('blink'); setTimeout(() => { this.stage.classList.remove('blink'); if (double) setTimeout(() => this.blink(false), 140); }, 150); }
   blinkLoop() { const next = () => { this._bt = setTimeout(() => { if (this.host.offsetParent) this.blink(); next(); }, 2200 + Math.random() * 3200); }; next(); }
   say(text, voiceText, ms = 3600) {
     this.bubble.textContent = text; this.bubble.classList.add('show');
@@ -282,7 +292,7 @@ class Pet {
     if (m === 'sleep') { this.setState('sleep'); return; }
     if (m === 'wake') {
       this.setState('sleep'); st.classList.add('m-wake');
-      this._mt = setTimeout(() => { this.setState('idle'); this.play('stretch', 1500); }, 500);
+      this._mt = setTimeout(() => { this.setState('idle'); this.play('stretch', 1500); this._mt2 = setTimeout(() => { if (this.moodName === 'wake') { st.classList.remove('m-wake'); this.moodName = 'idle'; } }, 1600); }, 500);
       return;
     }
     if (m === 'rest') {
@@ -291,6 +301,7 @@ class Pet {
       return;
     }
     this.setState('idle'); st.classList.add('m-' + m);
+    if ((m === 'joy' || m === 'thanks') && this.express) { this.express('happy', 1100); this.express('blush', 1600); }
     if (m === 'joy') { this.play('boing'); this.hearts(); this._mt = setTimeout(() => { this.play('boing'); }, 900); }
     if (m === 'remind') { this.badge.textContent = '🔔'; this.play('wiggle'); }
     if (m === 'help') { this.badge.textContent = '💌'; }
@@ -674,7 +685,7 @@ let namePet = null;
 function openName() {
   const prev = S.pet; S.pet = Object.assign({}, prev || {}, draftPet, { name: (prev && prev.name) || '' }); delete S.pet._canvas;
   delete S.pet.scene; delete S.pet.lookId; S.looks = []; // новый питомец — гардероб начинается заново
-  if (!namePet) namePet = new Pet($('#pet-name-host')); namePet.refresh();
+  if (!namePet) { namePet = new Pet($('#pet-name-host')); namePet.enableTouch(); } namePet.refresh();
   $('#pet-name').value = S.pet.name || '';
   $('#scr-name [data-back]').dataset.back = draftPet && draftPet.kind === 'demo' ? 'scr-welcome' : 'scr-eyes';
   const chips = $('#name-chips'); chips.innerHTML = '';
@@ -1340,7 +1351,7 @@ function onSwMessage(e) {
   if (d.type === 'push' && S.active && document.visibilityState === 'visible') { if (d.kind === 'warn' && S.active.phase === 'play') { S.active.phase = 'remind'; save(); openRemind(true); } else if (d.kind === 'end') route('mission'); }
 }
 /* ================= v0.7: «Преврати меня!» — голос → картинка → гардероб → подтверждение взрослого ================= */
-const LOOK_FIELDS = ['img', 'headTop', 'eyes', 'eyeR', 'hatX', 'lidColor', 'mouth', 'kind', 'asset', 'restyled', 'scene', '_faceSource'];
+const LOOK_FIELDS = ['img', 'headTop', 'eyes', 'eyeR', 'hatX', 'lidColor', 'mouth', 'kind', 'asset', 'restyled', 'scene', '_faceSource', 'over', 'eyesGuess', 'eyesTried'];
 const LOOK_MAX = 6, MK_MAX_MS = 12000, MK_MIN_MS = 700;
 const MK = { token: 0, text: '', left: null, draft: null, mic: null };
 let mkPet = null, mkStepT = 0;
@@ -1568,7 +1579,7 @@ function renderWardrobe() {
   list.forEach(l => {
     const isActive = l.id === activeId, card = document.createElement('div');
     card.className = 'wd-card' + (isActive ? ' is-active' : ''); card.dataset.id = l.id;
-    const img = document.createElement('div'); img.className = 'wd-img checker' + (l.pet.scene ? ' scene' : ''); const im = document.createElement('img'); im.alt = ''; im.src = l.pet.img; img.appendChild(im);
+    const img = document.createElement('div'); img.className = 'wd-img checker' + (l.pet.scene ? ' scene' : ''); const im = document.createElement('img'); im.alt = ''; im.src = l.pet.img; img.appendChild(im); if (l.pet.over) { const ov = document.createElement('img'); ov.alt = ''; ov.className = 'wd-over'; ov.src = l.pet.over; img.appendChild(ov); }
     const ti = document.createElement('div'); ti.className = 'wd-title'; ti.textContent = l.orig ? t('makeover.wardrobe.original') : (l.title || t('makeover.wardrobe.untitled'));
     const bd = document.createElement('span'); bd.className = 'wd-badge' + (isActive ? ' on' : l.status === 'pending' ? ' wait' : '');
     bd.textContent = isActive ? t('makeover.wardrobe.active') : l.status === 'pending' ? t('makeover.wardrobe.pending') : '';
@@ -1622,6 +1633,7 @@ function init() {
   $$('.lang-pick button').forEach(b => b.onclick = () => { SFX.click(); setLang(b.dataset.lang); });
   homePet = new Pet($('#pet-home-host')); playPet = new Pet($('#pet-play-host')); waitPet = new Pet($('#pet-wait-host')); remindPet = new Pet($('#pet-remind-host'));
   missionPet = new Pet($('#pet-mission-host')); handPet = new Pet($('#pet-hand-host')); resPet = new Pet($('#pet-res-host'));
+  [homePet, playPet, waitPet, handPet, resPet].forEach(x => x.enableTouch()); rigStart(); // v0.9: живой питомец
   // онбординг
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
   $('#file-camera').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-welcome'; });

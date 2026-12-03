@@ -62,7 +62,7 @@ function openArcade() {
   const a = S.active; if (a) { a.greeted = true; a.stage = 'arcade'; save(); }
   stopArcadeGame(); clearPlayTimers && clearPlayTimers();
   renderArcadeMenu(); show('scr-arcade'); renderSessionBits(); startTick();
-  if (!arcadePet) arcadePet = new Pet($('#pet-arc-host')); arcadePet.refresh(); arcadePet.mood('joy');
+  if (!arcadePet) { arcadePet = new Pet($('#pet-arc-host')); arcadePet.enableTouch(); } arcadePet.refresh(); arcadePet.mood('joy');
 }
 let arcadePet = null;
 function openArcadeGame(id) {
@@ -421,10 +421,13 @@ function gameDress(host) {
   };
   bWear.onclick = () => {
     if (!Object.keys(outfit).length) return arcSay(host, t('arcade.dress.empty'));
-    dressCompose(g, img, A, outfit);
-    const look = { img: encodeLook(cv, false), headTop: Math.min(base.headTop ?? .15, (A.top - (outfit.hat || outfit.costume ? A.d * .8 : 0)) / 512), eyes: outfit.glasses ? null : (base.eyes || null), eyeR: base.eyeR, hatX: base.hatX, lidColor: base.lidColor, mouth: base.mouth, kind: 'look', asset: null, scene: false };
+    // v0.9: очки — отдельным слоем поверх век, чтобы питомец в очках тоже моргал и закрывал глаза во сне
+    const noGl = Object.assign({}, outfit); delete noGl.glasses; dressCompose(g, img, A, noGl);
+    let over = null;
+    if (outfit.glasses) { const oc = document.createElement('canvas'); oc.width = oc.height = 512; const it = dressItem('glasses', outfit.glasses); if (it) { it.draw(oc.getContext('2d'), A); over = oc.toDataURL('image/png'); } }
+    const look = { img: encodeLook(cv, false), over, headTop: Math.min(base.headTop ?? .15, (A.top - (outfit.hat || outfit.costume ? A.d * .8 : 0)) / 512), eyes: base.eyes || null, eyeR: base.eyeR, hatX: base.hatX, lidColor: base.lidColor, mouth: base.mouth, kind: 'look', asset: null, scene: false };
     ensureOrig(); const e = addLook(look, t('arcade.dress.lookTitle')); e.status = 'ok'; e.dress = Object.assign({}, outfit);
-    applyLook(e.id); SFX.chime(); arcSay(host, t('arcade.dress.worn'), 2600);
+    applyLook(e.id); dressCompose(g, img, A, outfit); SFX.chime(); arcSay(host, t('arcade.dress.worn'), 2600);
   };
   const go = () => { redraw(); renderTray(); renderSaved(); };
   if (img && !img.complete) img.onload = go; go();

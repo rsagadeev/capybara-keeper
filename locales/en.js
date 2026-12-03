@@ -2,7 +2,7 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.8.0" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.9.0" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
@@ -289,6 +289,7 @@ window.LOCALES.en = {
       lookTitle: 'Outfit', savedTitle: 'My outfits', empty: 'Pick something first!',
     },
   },
+  alive: { boop: 'Boop! 👃', belly: 'Haha, my tummy!', tickle: 'Hee-hee! That tickles!', purr: 'Purrr… 💛' },
   parents: ['Mom', 'Dad'],
   toast: { storage: 'Not enough browser storage', holdLonger: 'Hold the button longer — 2 seconds', cancelled: 'Session cancelled', offline: 'No connection to the server' },
 };
