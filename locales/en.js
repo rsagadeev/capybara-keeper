@@ -264,7 +264,7 @@ window.LOCALES.en = {
     g30: '30 s', g60: '1 min', g120: '2 min', g300: '5 min', backup: 'Backup (JSON)', reset: 'Delete all data', resetConfirm: 'Delete the pet, stars, history and all settings?',
   },
   arcade: {
-    choiceCapy: 'Play with Capybara', choiceCapySub: 'Racing, football, outfits and a voice makeover',
+    choiceCapy: 'Play with Capybara', choiceCapySub: 'Racing, football, blocks and a voice makeover',
     choiceApps: 'YouTube / Roblox / other', choiceAppsSub: 'Capybara will wait for you at home',
     title: 'What shall we play?', menu: 'Menu', back: 'Back', oops: "Oops, the game didn't open. Try another one!",
     games: {

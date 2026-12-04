@@ -51,7 +51,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   await p.waitForSelector('#play-choice:not(.hidden)', { timeout: 8000 });
   await p.click('#btn-choice-capy'); await p.waitForSelector('#scr-arcade.active'); await sleep(800);
   const tiles = p.locator('#arc-menu .arc-tile');
-  check((await tiles.count()) === 5, 'в меню 5 плиток');
+  check((await tiles.count()) === 4, 'в меню 4 плитки');
   const mkTile = p.locator('.arc-tile[data-game="makeover"]');
   check(await mkTile.isVisible(), 'есть плитка превращения');
   check((await mkTile.locator('.arc-name').textContent()).trim() === await T('arcade.games.makeover.name'), 'название: «' + await T('arcade.games.makeover.name') + '»');

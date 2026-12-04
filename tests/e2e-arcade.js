@@ -1,4 +1,4 @@
-/* v0.8.0: выбор после «Дать телефон» (Капибара или YouTube/Roblox) и 4 игры: гонки, кубический мир (3D), наряды, футбол.
+/* v0.9.5: выбор после «Дать телефон» (Капибара или YouTube/Roblox) и 4 плитки: гонки, кубический мир (3D), «Преврати меня!», футбол.
  * Мобильный экран iPhone (390×844), ввод пальцем/мышью симулируется. Напоминание приходит во время игры — игра останавливается.
  * Запуск: TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-arcade.js   (и TEST_LANG=en) */
 const { chromium } = require('playwright-core');
@@ -41,8 +41,11 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
 
   // ---------- меню ----------
   await p.click('#btn-choice-capy'); await p.waitForSelector('#scr-arcade.active');
-  check((await p.locator('#arc-menu .arc-tile').count()) === 5, 'в меню 5 плиток, включая «Преврати меня!»');
-  check(await p.locator('.arc-tile[data-game="makeover"]').isVisible(), 'пятая плитка — превращение голосом');
+  check((await p.locator('#arc-menu .arc-tile').count()) === 4, 'в меню 4 плитки');
+  check(await p.locator('.arc-tile[data-game="makeover"]').isVisible(), 'третья плитка — «Преврати меня!»');
+  check((await p.locator('.arc-tile[data-game="dress"]').count()) === 0, 'игры «Наряды» в меню нет');
+  const order = await p.evaluate(() => [...document.querySelectorAll('#arc-menu .arc-tile')].map(b => b.dataset.game));
+  check(order.join(',') === 'race,walk,makeover,goal', 'порядок: гонки, кубики, превращение, футбол (' + order + ')');
   check((await arc(() => S.active.stage)) === 'arcade', 'сессия помнит, что ребёнок в играх');
   const left1 = await p.textContent('#arc-left'); check(/^\d+:\d\d$/.test(left1), 'таймер сессии виден в меню: ' + left1);
   await sleep(400); await shot('02-menu');
@@ -96,29 +99,11 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   check((await p.textContent('#goal-n')) === String(gs.goals), 'счёт на экране: ' + gs.goals);
   await p.click('#btn-game-back'); await p.waitForSelector('#scr-arcade.active');
 
-  // ---------- c) наряды ----------
-  await p.click('.arc-tile[data-game="dress"]'); await p.waitForSelector('#scr-game.active'); await sleep(800);
-  check((await p.locator('.dr-tab').count()) === 6, '6 вкладок одежды');
-  await p.click('.dr-tab[data-slot="hat"]'); await p.click('.dr-item[data-id="crown"]');
-  await p.click('.dr-tab[data-slot="glasses"]'); await p.click('.dr-item[data-id="stars"]');
-  await p.click('.dr-tab[data-slot="body"]'); await p.click('.dr-item[data-id="rocker"]');
-  await p.click('.dr-tab[data-slot="hand"]'); await p.click('.dr-item[data-id="guitar"]');
-  let of = await arc(() => Object.assign({}, window.__arc.outfit));
-  check(of.hat === 'crown' && of.glasses === 'stars' && of.body === 'rocker' && of.hand === 'guitar', 'слои надеваются вместе: ' + JSON.stringify(of));
-  await sleep(300); await shot('05-dress-rocker');
-  await p.click('.dr-actions [data-a="reset"]'); await p.click('.dr-tab[data-slot="hat"]'); await p.click('.dr-item[data-id="cap"]');
-  await p.click('.dr-tab[data-slot="hand"]'); await p.click('.dr-item[data-id="balloon"]');
-  await p.click('.dr-tab[data-slot="costume"]'); await p.click('.dr-item[data-id="dino"]');
-  of = await arc(() => Object.assign({}, window.__arc.outfit));
-  check(of.costume === 'dino' && !of.hat, 'костюм динозавра снимает шапку');
-  await sleep(300); await shot('05b-dress-dino');
-  await p.click('.dr-actions [data-a="save"]'); await sleep(200);
-  check((await p.locator('.dr-saved-item').count()) === 1, 'наряд сохранён');
+  // сохранённый наряд из старой игры по-прежнему надевается в гардероб
   const looks0 = await arc(() => (S.looks || []).length);
-  await p.click('.dr-actions [data-a="wear"]'); await sleep(600);
-  const ws = await arc(() => ({ id: S.pet.lookId, n: (S.looks || []).length, img: (S.pet.img || '').slice(0, 20) }));
-  check(!!ws.id && ws.n > looks0 && /^data:image/.test(ws.img), 'наряд надет на питомца (образ ' + ws.id + ')');
-  await p.click('#btn-game-back'); await p.waitForSelector('#scr-arcade.active');
+  const worn = await arc(() => { const e = wearDressOutfit({ hat: 'crown', glasses: 'round' }); return { id: S.pet && S.pet.lookId, over: !!(S.pet && S.pet.over), n: (S.looks || []).length, dress: !!(e && e.dress) }; });
+  check(worn.id && worn.over && worn.n > looks0 && worn.dress, 'старый наряд с очками надевается и лежит в гардеробе');
+  await arc(() => { applyLook('orig'); });
 
   // ---------- b) кубический мир ----------
   await p.click('.arc-tile[data-game="walk"]'); await p.waitForSelector('#scr-game.active');

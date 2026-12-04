@@ -643,10 +643,7 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .arc-ico{width:96px;height:96px;display:block}
 .arc-ico svg{width:100%;height:100%}
 .arc-name{font-size:19px;font-weight:800;line-height:1.15}
-.arc-tile.arc-mk{grid-column:1/-1;min-height:112px;flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 18px;text-align:left}
-.arc-tile.arc-mk .arc-ico{width:72px;height:72px;flex:none}
-.arc-tile.arc-mk .arc-txt{display:flex;flex-direction:column;gap:2px;flex:1;align-items:flex-start;min-width:0}
-.arc-cost{font-size:14px;font-weight:800;background:rgba(255,255,255,.72);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.arc-cost{font-size:13px;font-weight:800;background:rgba(255,255,255,.72);border-radius:999px;padding:3px 9px;white-space:nowrap;margin-top:4px}
 .mk-need{background:#FFF4DE;color:#8A6420;border-radius:16px;padding:12px 16px;font-weight:700;font-size:15px;line-height:1.35;text-align:center;max-width:320px}
 .mk-mic.off,.mk-mic:disabled{opacity:.45;pointer-events:none;filter:grayscale(.25)}
 #mk-chips.is-off,#btn-mk-type:disabled,#mk-type-form.is-off{opacity:.4;pointer-events:none}
@@ -674,26 +671,7 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .joy-knob{width:58px;height:58px;border-radius:50%;background:#fff;box-shadow:0 6px 14px rgba(54,64,75,.25);pointer-events:none}
 .jump-btn{position:absolute;right:18px;bottom:max(30px,env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:0;background:linear-gradient(135deg,#FFD58A,#FFB36B);color:#5A3415;font:inherit;font-size:18px;font-weight:800;box-shadow:0 10px 22px rgba(62,73,88,.25);z-index:5;touch-action:none;cursor:pointer}
 .jump-btn:active{transform:scale(.94)}
-.dr-wrap{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:0 12px 10px;overflow-y:auto;touch-action:pan-y}
-.dr-stage{position:relative;width:min(100%,46vh,400px);aspect-ratio:1;margin:0 auto;border-radius:28px;overflow:hidden;box-shadow:var(--shadow-s);flex:none}
-.dr-stage.pop{animation:squish .42s ease}
-.dr-cv{width:100%;height:100%;display:block}
-.dr-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px;flex:none;scrollbar-width:none}
-.dr-tab{border:0;border-radius:999px;background:#fff;padding:9px 14px;font:inherit;font-weight:800;font-size:15px;color:var(--slate2);box-shadow:var(--shadow-s);white-space:nowrap;cursor:pointer;flex:none}
-.dr-tab.sel{background:var(--slate);color:#fff}
-.dr-tray{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:none}
-.dr-item{border:3px solid transparent;border-radius:20px;background:#fff;padding:4px 2px 6px;font:inherit;font-size:11.5px;font-weight:800;color:var(--ink2);box-shadow:var(--shadow-s);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;line-height:1.1}
-.dr-item.on{border-color:#F2B84B;background:#FFF6E3}
-.dr-thumb{width:100%;max-width:72px;aspect-ratio:1;display:block}
-.dr-actions{display:flex;gap:8px;flex:none}
-.dr-actions .btn{flex:1;padding:12px 8px;font-size:15px}
-.dr-saved{flex:none}
-.dr-saved-h{font-weight:800;font-size:14px;color:var(--ink2);margin:2px 0 6px}
-.dr-saved-row{display:flex;gap:8px;overflow-x:auto}
-.dr-saved-item{border:0;border-radius:16px;padding:0;width:64px;height:64px;flex:none;box-shadow:var(--shadow-s);overflow:hidden;cursor:pointer;background:#fff}
-.dr-saved-item canvas,.dr-saved-item img{width:100%;height:100%;display:block}
 .arc-host[data-game="goal"] .arc-toast{top:50%}
-.arc-host[data-game="dress"] .arc-toast{top:6%}
 
 /* ===== v0.9: живой питомец — голова/туловище, взгляд, веки ^^ и сон, румянец, мурчание ===== */
 .pet-body{--neck:62%;filter:drop-shadow(0 10px 14px rgba(54,64,75,.14))}

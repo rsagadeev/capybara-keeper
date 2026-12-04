@@ -5,7 +5,7 @@
 const ARC = { cur: null, id: null, imgs: {} };
 const ARC_GAMES = [
   { id: 'race', color: '#FFE3C2' }, { id: 'walk', color: '#D7F0D2' },
-  { id: 'dress', color: '#F6DDF0' }, { id: 'goal', color: '#D9ECFA' }, { id: 'makeover', color: '#F3E4FF' },
+  { id: 'makeover', color: '#F3E4FF' }, { id: 'goal', color: '#D9ECFA' },
 ];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -52,13 +52,9 @@ function renderArcadeMenu() {
   const box = $('#arc-menu'); box.innerHTML = '';
   const cost = typeof mkCost === 'function' ? mkCost() : 3;
   ARC_GAMES.forEach(gm => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'arc-tile' + (gm.id === 'makeover' ? ' arc-mk' : ''); b.dataset.game = gm.id; b.style.background = gm.color;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'arc-tile'; b.dataset.game = gm.id; b.style.background = gm.color;
     const costBadge = gm.id === 'makeover' ? '<span class="arc-cost">' + cost + ' ⭐</span>' : '';
-    if (gm.id === 'makeover') {
-      b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-txt"><span class="arc-name"></span><span class="arc-sub"></span></span>' + costBadge;
-    } else {
-      b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-name"></span><span class="arc-sub"></span>';
-    }
+    b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-name"></span><span class="arc-sub"></span>' + costBadge;
     b.querySelector('.arc-name').textContent = t('arcade.games.' + gm.id + '.name', { name: N() });
     b.querySelector('.arc-sub').textContent = t('arcade.games.' + gm.id + '.sub', { name: N() });
     b.onclick = () => { SFX.click(); if (gm.id === 'makeover') openMakeover(); else openArcadeGame(gm.id); };
@@ -79,7 +75,7 @@ function openArcadeGame(id) {
   ARC.id = id; window.__arc = { game: id };
   requestAnimationFrame(() => {
     if (ARC.id !== id) return;
-    try { ARC.cur = ({ race: gameRace, walk: gameWalk, dress: gameDress, goal: gameGoal })[id](host) || null; }
+    try { const start = ({ race: gameRace, walk: gameWalk, goal: gameGoal })[id]; ARC.cur = start ? (start(host) || null) : null; }
     catch (e) { console.warn('arcade', e); arcSay(host, t('arcade.oops')); }
   });
   renderSessionBits();
@@ -616,61 +612,28 @@ function dressCompose(g, petImg, A, outfit) {
   items.forEach(([s, it]) => { if (s === 'body' && it.clip) layer(lg => it.draw(lg, A)); });
   ['body', 'neck', 'costume', 'hat', 'glasses', 'hand'].forEach(s => { const x = items.find(i => i[0] === s); if (x && !(s === 'body' && x[1].clip)) x[1].draw(g, A); });
 }
-function gameDress(host) {
+
+/* Наряды как отдельная игра убраны. Уже надетые и сохранённые образы остаются в гардеробе
+   (картинка + слой очков). Ниже — только чтобы надеть старый набор вещей без экрана игры. */
+function wearDressOutfit(outfit) {
+  if (!outfit || !Object.keys(outfit).length) return false;
   const base = arcBasePet(), A = petAnchor(base), img = arcImage(base.img);
-  const outfit = Object.assign({}, (S.dress && S.dress.cur) || {});
-  host.innerHTML = '<div class="dr-wrap"><div class="dr-stage checker"><canvas class="dr-cv" width="512" height="512"></canvas></div><div class="dr-tabs" role="tablist"></div><div class="dr-tray"></div><div class="dr-actions"><button type="button" class="btn" data-a="reset"></button><button type="button" class="btn" data-a="save"></button><button type="button" class="btn primary" data-a="wear"></button></div><div class="dr-saved"></div></div>';
-  const cv = host.querySelector('.dr-cv'), g = cv.getContext('2d'); let tab = 'hat';
-  window.__arc = { game: 'dress', outfit };
-  const redraw = () => { dressCompose(g, img, A, outfit); S.dress = Object.assign(S.dress || {}, { cur: outfit }); };
-  const thumb = (slot, id) => { // маленькая картинка вещи на «манекене»
-    const c = document.createElement('canvas'); c.width = c.height = 512; const tg = c.getContext('2d');
-    const TA = petAnchor({ eyes: [{ x: .36, y: .42 }, { x: .64, y: .42 }], headTop: .2 }); const it = dressItem(slot, id);
-    tg.fillStyle = '#EFE6DA'; tg.beginPath(); tg.ellipse(256, 300, 170, 190, 0, 0, 7); tg.fill();
-    if (it.behind) it.behind(tg, TA); if (it.tint) { tg.fillStyle = it.tint; tg.beginPath(); tg.ellipse(256, 390, 160, 110, 0, 0, 7); tg.fill(); }
-    if (it.clip) { tg.save(); tg.beginPath(); tg.ellipse(256, 300, 170, 190, 0, 0, 7); tg.clip(); it.draw(tg, TA); tg.restore(); } else it.draw(tg, TA);
-    c.className = 'dr-thumb'; return c;
-  };
-  const tabs = host.querySelector('.dr-tabs'), tray = host.querySelector('.dr-tray');
-  DRESS_SLOTS.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.className = 'dr-tab'; b.dataset.slot = s; b.textContent = t('arcade.dress.tabs.' + s); b.onclick = () => { SFX.click(); tab = s; renderTray(); }; tabs.appendChild(b); });
-  function renderTray() {
-    $$('.dr-tab', tabs).forEach(b => b.classList.toggle('sel', b.dataset.slot === tab));
-    tray.innerHTML = '';
-    Object.keys(DRESS[tab]).forEach(id => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'dr-item' + (outfit[tab] === id ? ' on' : ''); b.dataset.slot = tab; b.dataset.id = id;
-      b.setAttribute('aria-label', t('arcade.dress.items.' + id)); b.appendChild(thumb(tab, id));
-      b.onclick = () => { if (outfit[tab] === id) delete outfit[tab]; else { outfit[tab] = id; if (tab === 'costume' && outfit.hat) delete outfit.hat; if (tab === 'hat' && outfit.costume) delete outfit.costume; } SFX.hat(); redraw(); renderTray(); cv.parentNode.classList.remove('pop'); void cv.offsetWidth; cv.parentNode.classList.add('pop'); };
-      tray.appendChild(b);
-    });
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
+  const noGl = Object.assign({}, outfit); delete noGl.glasses;
+  dressCompose(g, img, A, noGl);
+  let over = null;
+  if (outfit.glasses) {
+    const oc = document.createElement('canvas'); oc.width = oc.height = 512;
+    const it = dressItem('glasses', outfit.glasses);
+    if (it) { it.draw(oc.getContext('2d'), A); over = oc.toDataURL('image/png'); }
   }
-  const savedBox = host.querySelector('.dr-saved');
-  function renderSaved() {
-    const list = (S.dress && S.dress.saved) || []; savedBox.innerHTML = '';
-    if (!list.length) return;
-    const h = document.createElement('div'); h.className = 'dr-saved-h'; h.textContent = t('arcade.dress.savedTitle'); savedBox.appendChild(h);
-    const row = document.createElement('div'); row.className = 'dr-saved-row'; savedBox.appendChild(row);
-    list.forEach(o => { const c = document.createElement('canvas'); c.width = c.height = 512; dressCompose(c.getContext('2d'), img, A, o.items); const b = document.createElement('button'); b.type = 'button'; b.className = 'dr-saved-item'; b.appendChild(c); b.onclick = () => { SFX.click(); Object.keys(outfit).forEach(k => delete outfit[k]); Object.assign(outfit, o.items); redraw(); renderTray(); }; row.appendChild(b); });
-  }
-  const [bReset, bSave, bWear] = host.querySelectorAll('.dr-actions .btn');
-  bReset.textContent = t('arcade.dress.reset'); bSave.textContent = t('arcade.dress.save'); bWear.textContent = t('arcade.dress.wear', { name: N() });
-  bReset.onclick = () => { SFX.click(); Object.keys(outfit).forEach(k => delete outfit[k]); redraw(); renderTray(); };
-  bSave.onclick = () => {
-    if (!Object.keys(outfit).length) return arcSay(host, t('arcade.dress.empty'));
-    S.dress = S.dress || {}; S.dress.saved = [{ id: 'o' + Date.now().toString(36), items: Object.assign({}, outfit) }].concat(S.dress.saved || []).slice(0, 6);
-    save(); SFX.chime(); arcSay(host, t('arcade.dress.saved')); renderSaved();
+  const look = {
+    img: encodeLook(cv, false), over,
+    headTop: Math.min(base.headTop ?? .15, (A.top - (outfit.hat || outfit.costume ? A.d * .8 : 0)) / 512),
+    eyes: base.eyes || null, eyeR: base.eyeR, hatX: base.hatX, lidColor: base.lidColor, mouth: base.mouth,
+    kind: 'look', asset: null, scene: false
   };
-  bWear.onclick = () => {
-    if (!Object.keys(outfit).length) return arcSay(host, t('arcade.dress.empty'));
-    // v0.9: очки — отдельным слоем поверх век, чтобы питомец в очках тоже моргал и закрывал глаза во сне
-    const noGl = Object.assign({}, outfit); delete noGl.glasses; dressCompose(g, img, A, noGl);
-    let over = null;
-    if (outfit.glasses) { const oc = document.createElement('canvas'); oc.width = oc.height = 512; const it = dressItem('glasses', outfit.glasses); if (it) { it.draw(oc.getContext('2d'), A); over = oc.toDataURL('image/png'); } }
-    const look = { img: encodeLook(cv, false), over, headTop: Math.min(base.headTop ?? .15, (A.top - (outfit.hat || outfit.costume ? A.d * .8 : 0)) / 512), eyes: base.eyes || null, eyeR: base.eyeR, hatX: base.hatX, lidColor: base.lidColor, mouth: base.mouth, kind: 'look', asset: null, scene: false };
-    ensureOrig(); const e = addLook(look, t('arcade.dress.lookTitle')); e.status = 'ok'; e.dress = Object.assign({}, outfit);
-    applyLook(e.id); dressCompose(g, img, A, outfit); SFX.chime(); arcSay(host, t('arcade.dress.worn'), 2600);
-  };
-  const go = () => { redraw(); renderTray(); renderSaved(); };
-  if (img && !img.complete) img.onload = go; go();
-  arcSay(host, t('arcade.dress.hint'), 2200);
-  return { stop() { save(true); } };
+  ensureOrig(); const e = addLook(look, t('arcade.dress.lookTitle')); e.status = 'ok'; e.dress = Object.assign({}, outfit);
+  applyLook(e.id);
+  return e;
 }

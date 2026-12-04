@@ -138,15 +138,10 @@ const MAKE_PLUSH = () => {
     await p.evaluate(() => { delete S.pet._eyesChecked; save(true); refreshPets(); });
     await p.waitForFunction(() => window.__eyeTruth && S.pet.eyes && Math.abs((S.pet.eyes[0].y + S.pet.eyes[1].y) / 2 - (window.__eyeTruth[0].y + window.__eyeTruth[1].y) / 2) < 0.06, null, { timeout: 8000 });
 
-    await p.evaluate(() => { S.active = { id: 't', stage: 'arcade', start: Date.now(), end: Date.now() + 20 * 60 * 1000, minutes: 20, greeted: true }; save(); openArcade(); });
-    await p.waitForSelector('#scr-arcade.active');
-    await p.click('.arc-tile[data-game="dress"]'); await p.waitForSelector('#scr-game.active'); await sleep(500);
-    await p.click('.dr-tab[data-slot="glasses"]'); await p.click('.dr-item[data-id="round"]'); await sleep(300);
     const gpos = await p.evaluate(() => {
-      const cv = document.querySelector('#arc-host .dr-cv'); const g = cv.getContext('2d'), A = window.__arc && window.__arc.st;
-      // якорь, которым рисуются очки
-      const p = S.pet, e = p.eyes, ey = (e[0].y + e[1].y) / 2, d = Math.abs(e[1].x - e[0].x);
-      // тёмно-серый ободок очков вокруг каждого глаза: ищем непрозрачный пиксель очков в кольце
+      const p = S.pet, e = p.eyes, d = Math.abs(e[1].x - e[0].x), A = petAnchor(p);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+      dressItem('glasses', 'round').draw(cv.getContext('2d'), A);
       const ctx = cv.getContext('2d');
       const near = (ex, ey) => {
         let found = 0; const R = d * 512 * .26;
@@ -163,8 +158,8 @@ const MAKE_PLUSH = () => {
     check(gpos.decoy0 <= 1, 'на лбу ободка очков нет (попадений ' + gpos.decoy0 + ')');
     if (SHOTS) { await p.screenshot({ path: OUT + PFX + '02-glasses-390.png' }); console.log('shot', OUT + PFX + '02-glasses-390.png'); }
 
-    // «Надеть» — слой over тоже по тем же глазам
-    await p.click('.dr-actions [data-a="wear"]'); await sleep(500);
+    // «Надеть» — слой over тоже по тем же глазам (игра «Наряды» убрана)
+    await p.evaluate(() => wearDressOutfit({ glasses: 'round' })); await sleep(300);
     const worn = await p.evaluate(() => ({ eyes: S.pet.eyes, over: !!S.pet.over }));
     check(worn.over && allNear(worn.eyes, meta.truth, .06), 'после «Надеть» глаза и слой очков сохранены по настоящим глазам');
 

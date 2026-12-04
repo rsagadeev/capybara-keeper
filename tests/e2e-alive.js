@@ -113,11 +113,8 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   await ev(() => homePet.mood('sleep')); await sleep(1200);
   check((await lidOpacity(H)) > .95, '… и во сне у него закрыты глаза');
 
-  // ---------- наряд с очками: очки — слой над веками ----------
-  await ev(() => { show('scr-home'); if (!S.active) startSession({ test: true }); openArcade(); openArcadeGame('dress'); }); await sleep(800);
-  await p.click('.dr-tab[data-slot="glasses"]'); await p.click('.dr-item[data-id="round"]');
-  await p.click('.dr-tab[data-slot="hat"]'); await p.click('.dr-item[data-id="party"]');
-  await p.click('.dr-actions [data-a="wear"]'); await sleep(500);
+  // ---------- наряд с очками: очки — слой над веками (игра «Наряды» убрана, образ надевается как раньше) ----------
+  await ev(() => { show('scr-home'); wearDressOutfit({ glasses: 'round', hat: 'party' }); }); await sleep(500);
   const dl = await ev(() => ({ over: !!S.pet.over, eyes: !!(S.pet.eyes && S.pet.eyes.length === 2) }));
   check(dl.over && dl.eyes, 'наряд с очками: очки отдельным слоем, глаза сохранены');
   await ev(() => { S.active = null; save(); show('scr-home'); renderHome && renderHome(); homePet.refresh(); homePet.mood('sleep'); }); await sleep(1500);
