@@ -50,11 +50,9 @@ const ARC_ICONS = {
 };
 function renderArcadeMenu() {
   const box = $('#arc-menu'); box.innerHTML = '';
-  const cost = typeof mkCost === 'function' ? mkCost() : 3;
   ARC_GAMES.forEach(gm => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'arc-tile'; b.dataset.game = gm.id; b.style.background = gm.color;
-    const costBadge = gm.id === 'makeover' ? '<span class="arc-cost">' + cost + ' ⭐</span>' : '';
-    b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-name"></span><span class="arc-sub"></span>' + costBadge;
+    b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-name"></span><span class="arc-sub"></span>';
     b.querySelector('.arc-name').textContent = t('arcade.games.' + gm.id + '.name', { name: N() });
     b.querySelector('.arc-sub').textContent = t('arcade.games.' + gm.id + '.sub', { name: N() });
     b.onclick = () => { SFX.click(); if (gm.id === 'makeover') openMakeover(); else openArcadeGame(gm.id); };

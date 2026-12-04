@@ -1,4 +1,4 @@
-/* v0.9.4: «Преврати меня!» убрано с главной, пятая плитка в меню игр, оплата звёздами.
+/* v0.9.4–v0.9.6: «Преврати меня!» убрано с главной, плитка в меню игр, без оплаты звёздами.
  * Сервер подменён — платных вызовов OpenAI нет.
  *   TEST_LANG=ru BASE_URL=http://localhost:8765/ node tests/e2e-v094.js */
 const { chromium } = require('playwright-core');
@@ -56,74 +56,61 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   check(await mkTile.isVisible(), 'есть плитка превращения');
   check((await mkTile.locator('.arc-name').textContent()).trim() === await T('arcade.games.makeover.name'), 'название: «' + await T('arcade.games.makeover.name') + '»');
   check((await mkTile.locator('.arc-sub').textContent()).trim() === await T('arcade.games.makeover.sub', { name: LANG === 'ru' ? 'Мандаринка' : 'Mandarin' }), 'подзаголовок про голос');
-  check((await mkTile.locator('.arc-cost').textContent()).trim() === '3 ⭐', 'на плитке цена 3 ⭐');
+  check((await mkTile.locator('.arc-cost').count()) === 0, 'на плитке нет цены в звёздах');
   await shot('02-menu');
 
-  // ---------- 3. не хватает звёзд ----------
+  // ---------- 3. превращение доступно без звёзд ----------
   await mkTile.click(); await p.waitForSelector('#scr-makeover.active'); await sleep(400);
-  check(await p.locator('#mk-need').isVisible(), 'показан текст «нужно ещё N ⭐»');
-  const need = (await p.textContent('#mk-need')).trim();
-  check(need.includes('3') && (need.includes('⭐') || need.includes('звёзд') || /star/i.test(need) || /earn|заработай/i.test(need)), 'текст нужды: «' + need + '»');
-  check(await p.evaluate(() => $('#btn-mk-mic').disabled === true), 'микрофон выключен');
+  check((await p.locator('#mk-need').count()) === 0 || !(await p.locator('#mk-need').isVisible()), 'нет баннера «нужно ещё N ⭐»');
+  check(await p.evaluate(() => $('#btn-mk-mic').disabled === false), 'микрофон включён даже при 0 звёзд');
   const left = await p.textContent('#mk-session-left');
   check(await p.locator('#mk-session-pill').isVisible() && /^\d+:\d\d$/.test(left), 'таймер сессии на экране превращения: ' + left);
-  check((await p.textContent('#mk-star-n')).trim() === '0', 'баланс 0 ⭐ на экране');
-  await shot('03-need');
+  check((await p.textContent('#mk-star-n')).trim() === '0', 'баланс 0 ⭐ на экране (награда за сессии, не цена)');
+  await shot('03-free');
 
-  // ---------- 4. подарить звёзды (2 с, в тесте hold=300) и стоимость в настройках ----------
+  // ---------- 4. в настройках нет цены и подарка звёзд ----------
   await p.click('#btn-mk-back'); await p.waitForSelector('#scr-arcade.active');
   await hold('#btn-arc-adult'); await p.waitForSelector('#scr-parent.active');
   await p.click('#btn-p-settings'); await p.waitForSelector('#scr-settings.active');
-  check(await p.locator('#set-mk-cost').isVisible(), 'в настройках выбор стоимости 1–5');
-  check(await p.evaluate(() => $('#set-mk-cost [data-v="3"]').classList.contains('sel')), 'по умолчанию 3 ⭐');
-  await p.click('#set-mk-cost [data-v="5"]'); await sleep(150);
-  check((await st()).settings.makeoverCost === 5, 'можно поставить 5 ⭐');
-  await p.click('#set-mk-cost [data-v="3"]'); await sleep(150);
-  await p.locator('#btn-gift-stars').scrollIntoViewIfNeeded();
-  const beforeGift = (await st()).stars;
-  await hold('#btn-gift-stars'); await sleep(300);
-  const afterGift = (await st()).stars;
-  check(afterGift === beforeGift + 3, 'подарили 3 ⭐ (было ' + beforeGift + ', стало ' + afterGift + ')');
-  await p.locator('#btn-gift-stars').scrollIntoViewIfNeeded();
-  await shot('04-settings-gift');
+  check((await p.locator('#set-mk-cost').count()) === 0, 'в настройках нет выбора стоимости');
+  check((await p.locator('#btn-gift-stars').count()) === 0, 'в настройках нет «Подарить звёзды»');
+  await shot('04-settings');
 
-  // ---------- 5. хватает звёзд: кнопка «Превратить за 3 ⭐» ----------
-  await p.evaluate(() => { show('scr-arcade'); renderArcadeMenu(); });
+  // ---------- 5. кнопка просто «Превратить!» ----------
+  await p.evaluate(() => { S.stars = 5; save(); show('scr-arcade'); renderArcadeMenu(); });
   await p.waitForSelector('#scr-arcade.active');
-  check((await p.textContent('.arc-tile[data-game="makeover"] .arc-cost')).trim() === '3 ⭐', 'плитка снова 3 ⭐');
+  check((await p.locator('.arc-tile[data-game="makeover"] .arc-cost').count()) === 0, 'на плитке по-прежнему нет цены');
   await p.click('.arc-tile[data-game="makeover"]'); await p.waitForSelector('#scr-makeover.active'); await sleep(400);
-  check(await p.evaluate(() => $('#btn-mk-mic').disabled === false), 'микрофон включён, когда звёзд хватает');
-  check(!(await p.locator('#mk-need').isVisible()), 'баннер нехватки скрыт');
-  check((await p.textContent('#mk-star-n')).trim() === '3', 'баланс 3 ⭐');
+  check(await p.evaluate(() => $('#btn-mk-mic').disabled === false), 'микрофон включён');
+  check((await p.textContent('#mk-star-n')).trim() === '5', 'баланс 5 ⭐ виден, но не тратится');
   await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.classList.add('hidden'); });
   await p.click('#mk-chips .chip:nth-child(2)'); await sleep(250);
   await p.waitForSelector('#scr-makeover[data-state="transcript"]');
   const go = (await p.textContent('#btn-mk-go')).trim();
-  check(go.includes('3') && go.includes('⭐'), 'кнопка подтверждения: «' + go + '»');
+  check(go === (await T('makeover.go')) && !go.includes('⭐') && !/\d/.test(go), 'кнопка подтверждения: «' + go + '»');
   await shot('05-confirm');
 
-  // ---------- 6. успешная генерация списывает звёзды; отказ — нет ----------
+  // ---------- 6. успешная генерация не списывает звёзды ----------
   await p.click('#btn-mk-go');
   await p.waitForSelector('#scr-makeover[data-state="result"]', { timeout: 20000 }); await sleep(400);
   let s = await st();
-  check(s.stars === 0, 'после успеха списали 3 ⭐, осталось 0');
+  check(s.stars === 5, 'после успеха звёзды не списались, осталось 5');
   check(s.looks && s.looks.filter(l => !l.orig).length === 1, 'образ лежит в гардеробе');
-  check((await p.textContent('#mk-star-n')).trim() === '0', 'баланс на экране 0');
-  await shot('06-spent');
+  check((await p.textContent('#mk-star-n')).trim() === '5', 'баланс на экране 5');
+  check(!(await p.textContent('#mk-left') || '').trim(), 'нет счётчика «осталось сегодня»');
+  await shot('06-kept-stars');
 
-  // отказ модерации не списывает
-  await p.evaluate(() => { S.stars = 3; save(); mkSyncPay(); }); await sleep(200);
   mkMode = 'refused';
   await p.click('#btn-mk-again'); await p.waitForSelector('#scr-makeover[data-state="ask"]'); await sleep(200);
   await p.click('#mk-chips .chip:nth-child(1)'); await sleep(200);
   await p.click('#btn-mk-go'); await sleep(700);
-  check((await st()).stars === 3, 'при отказе модерации звёзды не списались');
+  check((await st()).stars === 5, 'при отказе модерации звёзды тоже на месте');
   check((await p.getAttribute('#scr-makeover', 'data-state')) === 'ask', 'после отказа вернулись к началу');
 
   mkMode = 'limit';
   await p.click('#mk-chips .chip:nth-child(1)'); await sleep(200);
   await p.click('#btn-mk-go'); await sleep(700);
-  check((await st()).stars === 3, 'при лимите звёзды не списались');
+  check((await st()).stars === 5, 'при предохранителе звёзды не списались');
 
   // ---------- 7. время сессии выходит, пока открыто превращение ----------
   mkMode = 'ok';

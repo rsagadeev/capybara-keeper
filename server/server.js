@@ -178,14 +178,19 @@ const lastTest = new Map();
 
 /* ---------- Игрушка → плюшевый стиль (OpenAI image edit) ----------
    Ключ OPENAI_API_KEY живёт только в переменных окружения сервиса; нигде не логируется и не уходит клиенту. */
+function envNum(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+}
 const RESTYLE = {
   model: process.env.RESTYLE_MODEL || 'gpt-image-2.5-flare',
   quality: process.env.RESTYLE_QUALITY || 'medium',
   size: '1024x1024',
-  perDevice: Number(process.env.RESTYLE_PER_DEVICE) || 5,   // в сутки на устройство
-  perIp: Number(process.env.RESTYLE_PER_IP) || 12,          // в сутки на IP (несколько устройств за одним Wi-Fi)
-  perDay: Number(process.env.RESTYLE_PER_DAY) || 80,        // всего в сутки — потолок расходов
-  maxBody: 3 * 1024 * 1024, maxImage: 2 * 1024 * 1024, concurrency: 2, timeoutMs: 170000, keepMs: 10 * 60 * 1000,
+  // Скрытый потолок от бесконечных циклов: общий на перерисовку фото и превращения. На устройство и IP суточных лимитов нет.
+  perDay: envNum('GEN_PER_DAY', envNum('RESTYLE_PER_DAY', 500)),
+  perMin: envNum('GEN_PER_MIN', 10),
+  concurrency: envNum('GEN_CONCURRENCY', 1),
+  maxBody: 3 * 1024 * 1024, maxImage: 2 * 1024 * 1024, timeoutMs: 170000, keepMs: 10 * 60 * 1000,
 };
 function parseMarks(m) {
   if (!m || typeof m !== 'object') return null;
@@ -237,9 +242,21 @@ let restyleRunning = 0;
 const scrub = s => String(s || '').replace(/sk-[A-Za-z0-9_\-]{8,}/g, 'sk-***').replace(/Bearer\s+\S+/gi, 'Bearer ***').slice(0, 300);
 const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim() || 'unknown';
 const DAY = 24 * 3600 * 1000;
+const MINUTE = 60 * 1000;
 async function rlUsed(key) { const r = await store.get('rl', key); return ((r && r.t) || []).filter(x => x > Date.now() - DAY); }
+async function rlRecent(key, windowMs) { const r = await store.get('rl', key); return ((r && r.t) || []).filter(x => x > Date.now() - windowMs); }
 async function rlAdd(key) { const t = await rlUsed(key); t.push(Date.now()); await store.set('rl', key, { t }); }
 async function rlRefund(key) { const t = await rlUsed(key); t.pop(); await store.set('rl', key, { t }); }
+/* Общий предохранитель для restyle + makeover: 1 одновременно, ~10/мин на устройство, 500/сутки на весь сервис. */
+async function admitGen(deviceId) {
+  if (restyleRunning >= RESTYLE.concurrency) return { ok: false, status: 503, error: 'busy' };
+  const kb = 'b:' + deviceId, kg = 'all';
+  const burst = (await rlRecent(kb, MINUTE)).length, day = (await rlUsed(kg)).length;
+  if (burst >= RESTYLE.perMin) return { ok: false, status: 429, error: 'busy' };
+  if (day >= RESTYLE.perDay) return { ok: false, status: 429, error: 'limit-global' };
+  await Promise.all([rlAdd(kb), rlAdd(kg)]);
+  return { ok: true, kb, kg };
+}
 const imageKind = buf => (buf[0] === 0xff && buf[1] === 0xd8 ? 'jpeg' : buf.slice(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? 'png' : buf.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);
 function restyleError(status, body) {
   const code = String((body && body.error && body.error.code) || ''), m = String((body && body.error && body.error.message) || '');
@@ -277,30 +294,23 @@ async function startRestyle(req, res, b) {
   const marks = parseMarks(b.marks);
   const guide = marks ? parseImageDataUrl(b.guide) : null;
   for (const j of restyleJobs.values()) if (j.deviceId === b.deviceId && j.status === 'pending') return sendJson(res, 429, { error: 'busy-device' });
-  if (restyleRunning >= RESTYLE.concurrency) return sendJson(res, 503, { error: 'busy' });
-  const kd = 'd:' + b.deviceId, ki = 'i:' + clientIp(req), kg = 'all';
-  const [ud, ui, ug] = [(await rlUsed(kd)).length, (await rlUsed(ki)).length, (await rlUsed(kg)).length];
-  if (ud >= RESTYLE.perDevice || ui >= RESTYLE.perIp) return sendJson(res, 429, { error: 'limit', limit: RESTYLE.perDevice, left: 0 });
-  if (ug >= RESTYLE.perDay) return sendJson(res, 429, { error: 'limit-global' });
-  await Promise.all([rlAdd(kd), rlAdd(ki), rlAdd(kg)]);
+  const admit = await admitGen(b.deviceId);
+  if (!admit.ok) return sendJson(res, admit.status, { error: admit.error });
   const job = { id: 'r' + crypto.randomBytes(9).toString('hex'), deviceId: b.deviceId, status: 'pending', at: Date.now() };
   restyleJobs.set(job.id, job); restyleRunning++;
-  log('restyle start', job.id, b.deviceId.slice(0, 6), Math.round((image.length || 0) / 1365) + 'KB', marks ? 'marks' : 'no-marks', guide ? 'guide' : 'no-guide', 'today', ud + 1 + '/' + RESTYLE.perDevice);
+  log('restyle start', job.id, b.deviceId.slice(0, 6), Math.round((image.length || 0) / 1365) + 'KB', marks ? 'marks' : 'no-marks', guide ? 'guide' : 'no-guide');
   runRestyle(job, image, marks, guide).then(async () => {
-    if (job.status !== 'done') { job.status = 'error'; await Promise.all([rlRefund(kd), rlRefund(ki), rlRefund(kg)]).catch(() => {}); } // не списываем попытку за сбой
+    if (job.status !== 'done') { job.status = 'error'; await Promise.all([rlRefund(admit.kb), rlRefund(admit.kg)]).catch(() => {}); } // не списываем попытку за сбой
   }).finally(() => { restyleRunning--; setTimeout(() => restyleJobs.delete(job.id), RESTYLE.keepMs).unref(); });
-  return sendJson(res, 200, { ok: true, id: job.id, left: Math.max(0, RESTYLE.perDevice - ud - 1) });
+  return sendJson(res, 200, { ok: true, id: job.id });
 }
 
 /* ---------- v0.7: голосовой «Преврати меня!» — речь → текст → безопасный план → картинка ----------
    Всё общение с OpenAI идёт отсюда; ключ не уходит клиенту и не попадает в логи. */
 const OAI = (process.env.OPENAI_BASE_URL || 'https://api.openai.com').replace(/\/+$/, '');
 const MAKEOVER = {
-  perDevice: Number(process.env.MAKEOVER_PER_DEVICE) || 3,   // превращений в сутки на устройство
-  perIp: Number(process.env.MAKEOVER_PER_IP) || 8,
-  tPerDevice: Number(process.env.TRANSCRIBE_PER_DEVICE) || 15, // расшифровок в сутки (дёшево, но не бесплатно)
-  tPerIp: Number(process.env.TRANSCRIBE_PER_IP) || 40,
-  tPerDay: Number(process.env.TRANSCRIBE_PER_DAY) || 400,
+  tPerDay: envNum('TRANSCRIBE_PER_DAY', 2000),
+  tPerMin: envNum('TRANSCRIBE_PER_MIN', envNum('GEN_PER_MIN', 10)),
   model: process.env.MAKEOVER_MODEL || RESTYLE.model,
   quality: process.env.MAKEOVER_QUALITY || RESTYLE.quality,
   sttModel: process.env.TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe',
@@ -423,21 +433,17 @@ async function startMakeover(req, res, b) {
   if (text.length > MAKEOVER.maxText) return sendJson(res, 400, { error: 'text-long' });
   if (blockedByList(text)) { log('makeover refused (list)', b.deviceId.slice(0, 6)); return sendJson(res, 422, { error: 'refused' }); }
   for (const j of makeoverJobs.values()) if (j.deviceId === b.deviceId && j.status === 'pending') return sendJson(res, 429, { error: 'busy-device' });
-  if (restyleRunning >= RESTYLE.concurrency) return sendJson(res, 503, { error: 'busy' });
-  const kd = 'd:' + b.deviceId, ki = 'i:' + clientIp(req), kg = 'all', km = 'm:' + b.deviceId, kmi = 'mi:' + clientIp(req);
-  const [um, umi, ug] = [(await rlUsed(km)).length, (await rlUsed(kmi)).length, (await rlUsed(kg)).length];
-  if (um >= MAKEOVER.perDevice || umi >= MAKEOVER.perIp) return sendJson(res, 429, { error: 'limit', limit: MAKEOVER.perDevice, left: 0 });
-  if (ug >= RESTYLE.perDay) return sendJson(res, 429, { error: 'limit-global' });
   let bad; try { bad = await checkText(text); } catch (e) { log('moderation error', scrub(e.message)); return sendJson(res, 502, { error: 'failed' }); }
   if (bad) { log('makeover refused (moderation)', b.deviceId.slice(0, 6)); return sendJson(res, 422, { error: 'refused' }); }
-  await Promise.all([rlAdd(km), rlAdd(kmi), rlAdd(kg)]);   // общий потолок 'all' — тот же, что и у перерисовки фото
+  const admit = await admitGen(b.deviceId);
+  if (!admit.ok) return sendJson(res, admit.status, { error: admit.error });
   const job = { id: 'm' + crypto.randomBytes(9).toString('hex'), deviceId: b.deviceId, status: 'pending', at: Date.now() };
   makeoverJobs.set(job.id, job); restyleRunning++;
-  log('makeover start', job.id, b.deviceId.slice(0, 6), 'today', um + 1 + '/' + MAKEOVER.perDevice);
+  log('makeover start', job.id, b.deviceId.slice(0, 6));
   runMakeover(job, image, text, b.lang === 'en' ? 'en' : 'ru').then(async () => {
-    if (job.status !== 'done') { job.status = 'error'; if (job.error !== 'refused' || !job.cost) await Promise.all([rlRefund(km), rlRefund(kmi), rlRefund(kg)]).catch(() => {}); } // сбой не списываем; отказ после платной картинки — списываем
+    if (job.status !== 'done') { job.status = 'error'; if (job.error !== 'refused' || !job.cost) await Promise.all([rlRefund(admit.kb), rlRefund(admit.kg)]).catch(() => {}); } // сбой не списываем; отказ после платной картинки — списываем
   }).finally(() => { restyleRunning--; setTimeout(() => makeoverJobs.delete(job.id), RESTYLE.keepMs).unref(); });
-  return sendJson(res, 200, { ok: true, id: job.id, left: Math.max(0, MAKEOVER.perDevice - um - 1) });
+  return sendJson(res, 200, { ok: true, id: job.id });
 }
 const AUDIO_RE = /^data:audio\/(mp4|x-m4a|m4a|aac|mpeg|mp3|webm|ogg|wav|x-wav|wave)(?:;codecs=[A-Za-z0-9.,=-]+)?;base64,([A-Za-z0-9+/=]+)$/;
 const audioExt = { mp4: 'm4a', 'x-m4a': 'm4a', m4a: 'm4a', aac: 'aac', mpeg: 'mp3', mp3: 'mp3', webm: 'webm', ogg: 'ogg', wav: 'wav', 'x-wav': 'wav', wave: 'wav' };
@@ -448,12 +454,12 @@ async function startTranscribe(req, res, b) {
   const buf = Buffer.from(m[2], 'base64');
   if (buf.length < 800) return sendJson(res, 400, { error: 'audio-short' });
   if (buf.length > MAKEOVER.maxAudio) return sendJson(res, 400, { error: 'too-large' });
-  const kd = 't:d:' + b.deviceId, ki = 't:i:' + clientIp(req), kg = 't:all';
-  const [ud, ui, ug] = [(await rlUsed(kd)).length, (await rlUsed(ki)).length, (await rlUsed(kg)).length];
-  if (ud >= MAKEOVER.tPerDevice || ui >= MAKEOVER.tPerIp) return sendJson(res, 429, { error: 'limit' });
-  if (ug >= MAKEOVER.tPerDay) return sendJson(res, 429, { error: 'limit-global' });
-  await Promise.all([rlAdd(kd), rlAdd(ki), rlAdd(kg)]);
-  const refund = () => Promise.all([rlRefund(kd), rlRefund(ki), rlRefund(kg)]).catch(() => {});
+  const kb = 'tb:' + b.deviceId, kg = 't:all';
+  const burst = (await rlRecent(kb, MINUTE)).length, day = (await rlUsed(kg)).length;
+  if (burst >= MAKEOVER.tPerMin) return sendJson(res, 429, { error: 'busy' });
+  if (day >= MAKEOVER.tPerDay) return sendJson(res, 429, { error: 'limit-global' });
+  await Promise.all([rlAdd(kb), rlAdd(kg)]);
+  const refund = () => Promise.all([rlRefund(kb), rlRefund(kg)]).catch(() => {});
   try {
     const fd = new FormData();
     fd.append('model', MAKEOVER.sttModel);
@@ -600,6 +606,15 @@ const server = http.createServer(async (req, res) => {
     try { store = await redisStore(process.env.REDIS_URL); } catch (e) { log('redis unavailable, using file store:', e.message); }
   }
   if (!store) store = fileStore();
+  try {
+    if (!(await store.get('rl', '__v096cleared'))) {
+      const all = await store.getAll('rl') || {};
+      const keys = Object.keys(all).filter(k => k !== '__v096cleared');
+      for (const k of keys) await store.del('rl', k);
+      await store.set('rl', '__v096cleared', { at: Date.now() });
+      log('cleared rate-limit counters for v0.9.6', keys.length);
+    }
+  } catch (e) { log('rate-limit reset skipped', e.message); }
   const saved = await store.getAll('jobs');
   for (const k in saved) jobs.set(k, saved[k]);
   log('store', store.kind, 'jobs restored', jobs.size, 'pending', pendingCount(), 'static', PUBLIC, 'self', SELF_URL || '-');

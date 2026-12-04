@@ -30,7 +30,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
     await p.route('**/api/transcribe', r => { posts.transcribe.push(JSON.parse(r.request().postData())); if (sttMode === 'refused') return r.fulfill({ json: { text: '', refused: true, cost: 0.0003 } }); r.fulfill({ json: { text: LANG === 'ru' ? 'в рокерской одежде' : 'dressed as a rocker', cost: 0.0003 } }); });
     await p.route('**/api/makeover**', r => {
       const q = r.request();
-      if (q.method() === 'POST') { posts.makeover.push(JSON.parse(q.postData())); mkPolls = 0; if (mkMode === 'refused') return r.fulfill({ status: 422, json: { error: 'refused' } }); return r.fulfill({ json: { ok: true, id: 'mmock', left: 2 } }); }
+      if (q.method() === 'POST') { posts.makeover.push(JSON.parse(q.postData())); mkPolls = 0; if (mkMode === 'refused') return r.fulfill({ status: 422, json: { error: 'refused' } }); return r.fulfill({ json: { ok: true, id: 'mmock' } }); }
       mkPolls++; r.fulfill({ json: mkPolls < 2 ? { status: 'pending' } : { status: 'done', image: mkMode === 'scene' ? plushScene : plush, cost: 0.0404, title: mkMode === 'scene' ? 'Большой дом' : 'Рокер', scene: mkMode === 'scene' } });
     });
   }
@@ -39,8 +39,8 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   await p.fill('#pet-name', LANG === 'ru' ? 'Капа' : 'Capy'); await p.click('#btn-name-next');
   await p.waitForSelector('#scr-setup.active'); await p.click('#setup-age button[data-v="7"]'); await p.click('#btn-setup-next');
   await p.waitForSelector('#scr-notify.active'); await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active'); await sleep(1200);
-  // ---------- 1. вход: кнопки нет на главной, вход из меню игр, звёзды уже есть ----------
-  await p.evaluate(() => { document.querySelector('#how-modal') && (S.seenHow = true, save(), renderHome()); S.stars = 12; save(); renderHome(); }); await sleep(300);
+  // ---------- 1. вход: кнопки нет на главной, вход из меню игр ----------
+  await p.evaluate(() => { document.querySelector('#how-modal') && (S.seenHow = true, save(), renderHome()); }); await sleep(300);
   check((await p.locator('#btn-makeover').count()) === 0, 'на главной нет кнопки «Преврати меня!»');
   check(await p.locator('#btn-give').isVisible(), 'главная кнопка «Дать телефон» на месте');
   await shot('01-home-entry');

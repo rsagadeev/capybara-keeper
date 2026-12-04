@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.5';
+const APP_VER = window.APP_VERSION || 'v0.9.6';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -52,7 +52,7 @@ function defaults() {
     pet: null, // {name, img, eyes:[{x,y},{x,y}]|null, eyeR, lidColor:[c,c], headTop, hatX, hat}
     settings: {
       voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, interimPush: true, ctx: 'home', age: 5, parentIdx: 0, mode: 'test',
-      parents: null, lang: null, baselineStart: null, makeoverCost: 3, games: { feed: true, ball: true, bath: true, brush: true },
+      parents: null, lang: null, baselineStart: null, games: { feed: true, ball: true, bath: true, brush: true },
     },
     push: { ok: false }, vapid: null,
     stars: 0, starsEarned: 0,
@@ -77,10 +77,7 @@ function load() {
   S.settings = Object.assign(defaults().settings, S.settings || {});
   S.settings.games = Object.assign({ feed: true, ball: true, bath: true, brush: true }, S.settings.games || {});
   if (!Object.values(S.settings.games).some(Boolean)) S.settings.games = { feed: true, ball: true, bath: true, brush: true };
-  {
-    const c = Number(S.settings.makeoverCost);
-    S.settings.makeoverCost = (c >= 1 && c <= 5) ? Math.round(c) : 3;
-  }
+  delete S.settings.makeoverCost;
   if (!LANGS.includes(S.settings.lang)) S.settings.lang = detectLang();
   I18N.lang = S.settings.lang;
   if (!S.settings.parents) S.settings.parents = defaultParents(S.settings.lang);
@@ -469,8 +466,8 @@ function magicShow(dataUrl, tok) {
     im.onload = () => {
       if (tok !== magic.token) return ok();
       magic.img = im; $('#magic-img').src = dataUrl; magicSteps(false); $('#scr-magic').dataset.state = 'done'; SFX.chime && SFX.chime();
-      $('#magic-left').textContent = magic.left == null ? '' : t('magic.left', { n: magic.left });
-      $('#btn-magic-retry').disabled = magic.left === 0; ok();
+      const leftEl = $('#magic-left'); if (leftEl) leftEl.textContent = '';
+      const retry = $('#btn-magic-retry'); if (retry) retry.disabled = false; ok();
     };
     im.onerror = () => { magicFallback('failed'); ok(); };
     im.src = dataUrl;
@@ -1447,7 +1444,6 @@ function renderSettings() {
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
   const ip = $('#set-interim-push'); if (ip) ip.checked = st.interimPush !== false;
-  if ($('#set-mk-cost')) seg($('#set-mk-cost'), mkCost(), v => { st.makeoverCost = Math.max(1, Math.min(5, Number(v) || 3)); save(); });
   renderDurRings();
   renderCtxChips();
   renderGameToggles();
@@ -1460,7 +1456,7 @@ const onShow = {
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(), 'scr-parent': () => renderParent(),
   'scr-setup': () => renderSetup(), 'scr-notify': () => renderNotify(),
   'scr-wardrobe': () => renderWardrobe(),
-  'scr-makeover': () => { if (typeof mkSyncPay === 'function') mkSyncPay(); if (S.active) startTick(); },
+  'scr-makeover': () => { if (typeof mkSyncUi === 'function') mkSyncUi(); if (S.active) startTick(); },
 };
 function onSwMessage(e) {
   const d = e.data || {};
@@ -1470,7 +1466,7 @@ function onSwMessage(e) {
 /* ================= v0.7: «Преврати меня!» — голос → картинка → гардероб → подтверждение взрослого ================= */
 const LOOK_FIELDS = ['img', 'headTop', 'eyes', 'eyeR', 'hatX', 'lidColor', 'mouth', 'kind', 'asset', 'restyled', 'scene', '_faceSource', 'over', 'eyesGuess', 'eyesTried'];
 const LOOK_MAX = 6, MK_MAX_MS = 12000, MK_MIN_MS = 700;
-const MK = { token: 0, text: '', left: null, draft: null, mic: null };
+const MK = { token: 0, text: '', draft: null, mic: null };
 let mkPet = null, mkStepT = 0;
 function mkState(st) {
   const scr = $('#scr-makeover'); scr.dataset.state = st;
@@ -1488,39 +1484,32 @@ function mkChips() {
   labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = l; b.onclick = () => { SFX.click(); mkSetText(texts[i] || l); }; chips.appendChild(b); });
 }
 function mkHint(txt) { $('#mk-mic-hint').textContent = txt || ''; }
-function mkCost() { return Math.max(1, Math.min(5, Math.round(Number(S.settings && S.settings.makeoverCost) || 3))); }
-function mkCanPay() { return (S.stars || 0) >= mkCost(); }
-function mkSyncPay() {
-  const cost = mkCost(), have = S.stars || 0, ok = have >= cost;
-  const goLab = $('#btn-mk-go [data-i18n="makeover.go"]') || $('#btn-mk-go span:last-of-type');
-  if (goLab) goLab.textContent = t('makeover.go', { n: cost });
-  const go = $('#btn-mk-go'); if (go) go.disabled = !ok;
-  const again = $('#btn-mk-again'); if (again) again.disabled = !ok || MK.left === 0;
+function mkSyncUi() {
+  const sn = $('#mk-star-n'); if (sn) sn.textContent = S.stars || 0;
+  const go = $('#btn-mk-go'); if (go) go.disabled = false;
+  const again = $('#btn-mk-again'); if (again) again.disabled = false;
   const mic = $('#btn-mk-mic');
-  if (mic) { mic.disabled = !ok; mic.classList.toggle('off', !ok); mic.setAttribute('aria-disabled', ok ? 'false' : 'true'); }
-  const need = $('#mk-need');
-  if (need) { need.classList.toggle('hidden', ok); if (!ok) need.textContent = t('makeover.need', { n: cost - have }); }
-  const sn = $('#mk-star-n'); if (sn) sn.textContent = have;
+  if (mic) { mic.disabled = false; mic.classList.remove('off'); mic.setAttribute('aria-disabled', 'false'); }
+  const need = $('#mk-need'); if (need) { need.classList.add('hidden'); need.textContent = ''; }
   const type = $('#btn-mk-type'), form = $('#mk-type-form'), chips = $('#mk-chips');
-  if (type) type.disabled = !ok;
-  if (form) form.classList.toggle('is-off', !ok);
-  if (chips) chips.classList.toggle('is-off', !ok);
+  if (type) type.disabled = false;
+  if (form) form.classList.remove('is-off');
+  if (chips) chips.classList.remove('is-off');
   const pill = $('#mk-session-pill'); if (pill) pill.classList.toggle('hidden', !S.active);
   if (S.active) renderSessionBits();
 }
 function mkAbort() { MK.token++; mkStopMic(true); clearInterval(mkStepT); }
 function openMakeover() {
   if (!S.pet) return;
-  MK.token++; MK.text = ''; MK.draft = null; MK.starCost = null;
+  MK.token++; MK.text = ''; MK.draft = null;
   mkStopMic(true);
   $('#mk-type-form').classList.add('hidden'); $('#btn-mk-type').classList.remove('hidden'); $('#mk-input').value = '';
   mkState('ask'); mkHint(t('makeover.micHold')); mkChips();
   if (!mkPet) mkPet = new Pet($('#pet-mk-host')); mkPet.refresh(); mkPet.setState('idle');
   show('scr-makeover');
-  mkSyncPay();
+  mkSyncUi();
   if (S.active) startTick();
-  if (mkCanPay()) mkPet.say(t('makeover.say'), t('makeover.say'), 3600);
-  else mkPet.say(t('makeover.need', { n: mkCost() - (S.stars || 0) }), t('makeover.need', { n: mkCost() - (S.stars || 0) }), 4200);
+  mkPet.say(t('makeover.say'), t('makeover.say'), 3600);
 }
 function mkLeave() {
   mkAbort(); mkState('ask');
@@ -1528,7 +1517,7 @@ function mkLeave() {
   else show('scr-home');
 }
 function mkFail(code, back) {
-  MK.token++; MK.starCost = null; mkStopMic(true);
+  MK.token++; mkStopMic(true);
   const known = ['failed', 'limit', 'busy', 'timeout', 'offline', 'off', 'empty', 'tooShort'];
   const map = { 'limit-global': 'limit', 'busy-device': 'busy', 'org-not-verified': 'off', quota: 'off', 'not-configured': 'off', 'too-large': 'failed' };
   const k = map[code] || (known.includes(code) ? code : 'failed');
@@ -1556,7 +1545,6 @@ function mkTypeMode(reasonKey) {
 }
 async function mkMicDown(e) {
   e.preventDefault();
-  if (!mkCanPay()) { mkSyncPay(); return; }
   if (MK.mic || $('#scr-makeover').dataset.state !== 'ask') return;
   try { ac(); } catch (er) {}
   const btn = $('#btn-mk-mic'); try { btn.setPointerCapture(e.pointerId); } catch (er) {}
@@ -1616,7 +1604,6 @@ async function mkTranscribe(blob, mime) {
   } catch (e) { if (tok === MK.token) mkFail(navigator.onLine === false ? 'offline' : (e.message === 'The user aborted a request.' || e.name === 'AbortError') ? 'timeout' : e.message); }
 }
 function mkSetText(txt) {
-  if (!mkCanPay()) { mkSyncPay(); return; }
   MK.text = String(txt || '').trim().slice(0, 200);
   if (!MK.text) return mkFail('empty');
   $('#mk-text').textContent = MK.text; mkState('transcript');
@@ -1625,14 +1612,12 @@ function mkSetText(txt) {
 /* --- Картинка: тот же асинхронный job, что и у перерисовки фото --- */
 function mkBaseImage() { const o = (S.looks || []).find(l => l.orig); return (o ? o.pet.img : S.pet.img); }
 async function mkGo() {
-  if (!mkCanPay()) { mkSyncPay(); mkState('ask'); return; }
   if (navigator.onLine === false) return mkFail('offline', 'transcript');
-  MK.starCost = mkCost();
   const tok = ++MK.token; mkState('loading'); $('#mk-load-pet').src = S.pet.img;
   try {
     const r = await api('/makeover', { deviceId: S.deviceId, image: mkBaseImage(), text: MK.text, lang: I18N.lang }, 60000);
     if (tok !== MK.token) return;
-    MK.left = r.left; const t0 = Date.now();
+    const t0 = Date.now();
     while (tok === MK.token) {
       await sleep(2500); if (tok !== MK.token) return;
       if (Date.now() - t0 > 170000) throw new Error('timeout');
@@ -1717,14 +1702,10 @@ function mkDone(q, tok) {
       if (!look) { mkFail('failed', 'transcript'); return ok(); }
       const entry = addLook(look, q.title);
       MK.draft = entry.id; MK.cost = Object.assign(MK.cost || {}, { make: q.cost || 0 });
-      const pay = MK.starCost || mkCost();
-      if (pay > 0 && S.stars >= pay) { S.stars -= pay; save(); toast(t('makeover.spent', { n: pay })); }
-      MK.starCost = null;
       $('#mk-res-img').src = look.img; $('#mk-res-stage').classList.toggle('scene', !!q.scene);
       $('#mk-res-title').textContent = t('makeover.resultTitle');
-      $('#mk-left').textContent = MK.left == null ? '' : t('makeover.left', { n: MK.left });
-      mkSyncPay();
-      $('#btn-mk-again').disabled = MK.left === 0 || !mkCanPay();
+      const leftEl = $('#mk-left'); if (leftEl) leftEl.textContent = '';
+      mkSyncUi();
       mkState('result'); SFX.chime && SFX.chime(); ok();
     };
     im.onerror = () => { mkFail('failed', 'transcript'); ok(); };
@@ -1786,12 +1767,6 @@ function initMakeover() {
   $('#btn-mk-again').onclick = () => { SFX.click(); openMakeover(); };
   $('#btn-mk-later').onclick = () => mkLeave();
   $('#btn-p-wardrobe').onclick = () => { SFX.click(); show('scr-wardrobe'); };
-  const gift = $('#btn-gift-stars');
-  if (gift) holdable(gift, () => {
-    S.stars = (S.stars || 0) + 3; save();
-    toast(t('settings.gifted', { n: S.stars }));
-    renderHome(); if (typeof mkSyncPay === 'function') mkSyncPay();
-  });
 }
 
 

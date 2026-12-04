@@ -34,7 +34,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   const mk = p.locator('.arc-tile[data-game="makeover"]');
   check((await mk.locator('.arc-name').textContent()).trim() === await T('arcade.games.makeover.name'), 'название «Преврати меня!»');
   check((await mk.locator('.arc-sub').textContent()).trim().length > 8, 'есть подзаголовок про голос');
-  check((await mk.locator('.arc-cost').textContent()).trim() === '3 ⭐', 'на плитке цена 3 ⭐');
+  check((await mk.locator('.arc-cost').count()) === 0, 'на плитке нет цены в звёздах');
   const box = await mk.boundingBox(), race = await p.locator('.arc-tile[data-game="race"]').boundingBox();
   check(Math.abs(box.width - race.width) < 40, 'плитка превращения того же размера, что и остальные (не на всю ширину)');
   await shot('01-menu');

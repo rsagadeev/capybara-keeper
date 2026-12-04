@@ -5,6 +5,7 @@ const ROOT = path.join(__dirname, '..'), KEY = 'sk-mock-' + 'a1b2c3d4e5f6g7h8i9j
 const png = 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, 'capybara-plush.png')).toString('base64');
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 const calls = { moderation: [], chat: [], edit: [], stt: [] };
+let editHoldMs = 0;
 const BADIMG = Buffer.from('BADIMAGE-BYTES').toString('base64'), GOODIMG = fs.readFileSync(path.join(ROOT, 'capybara-plush.png')).toString('base64');
 const mock = http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c)); req.on('end', () => {
@@ -26,7 +27,9 @@ const mock = http.createServer((req, res) => {
     }
     if (req.url === '/v1/images/edits') {
       const b = JSON.parse(raw); calls.edit.push(b);
-      return send({ data: [{ b64_json: b.prompt.includes('FLAGIMG') ? BADIMG : GOODIMG }], usage: { total_tokens: 5000, input_tokens_details: { text_tokens: 400, image_tokens: 800 }, output_tokens_details: { image_tokens: 1056 } } });
+      const payload = { data: [{ b64_json: b.prompt.includes('FLAGIMG') ? BADIMG : GOODIMG }], usage: { total_tokens: 5000, input_tokens_details: { text_tokens: 400, image_tokens: 800 }, output_tokens_details: { image_tokens: 1056 } } };
+      if (editHoldMs) return setTimeout(() => send(payload), editHoldMs);
+      return send(payload);
     }
     if (req.url === '/v1/audio/transcriptions') {
       const s = raw.toString('latin1'); calls.stt.push({ model: (s.match(/name="model"\r\n\r\n([^\r]+)/) || [])[1], file: (s.match(/filename="([^"]+)"/) || [])[1], ct: req.headers['content-type'].split(';')[0] });
@@ -56,7 +59,7 @@ async function job(d, text, extra) {
 const audio = 'data:audio/mp4;base64,' + Buffer.alloc(3000, 7).toString('base64');
 (async () => {
   await new Promise(r => mock.listen(MOCK_PORT, '127.0.0.1', r));
-  let { p, logs } = startServer({ RESTYLE_PER_DAY: '50', MAKEOVER_PER_IP: '50' }); await ready();
+  let { p, logs } = startServer({ GEN_PER_DAY: '80', GEN_PER_MIN: '80', GEN_CONCURRENCY: '8' }); await ready();
   const D = 'devaaaaaaaa1';
   // --- валидация
   ok((await post('/makeover', { deviceId: D, image: 'nope', text: 'привет' })).j.error === 'image', 'bad image → 400 image');
@@ -81,7 +84,7 @@ const audio = 'data:audio/mp4;base64,' + Buffer.alloc(3000, 7).toString('base64'
   ok(rm.status === 422 && rm.j.error === 'refused', 'OpenAI moderation flag on input → refused');
   // --- обычный путь (вырезка)
   let r = await job(D, 'в рокерской одежде');
-  ok(r.start.status === 200 && r.start.j.left === 2, 'start ok, 2 left of 3');
+  ok(r.start.status === 200 && r.start.j.ok && r.start.j.id && r.start.j.left == null, 'start ok, no daily-left quota');
   ok(r.q.status === 'done' && /^data:image\/png;base64,/.test(r.q.image) && r.q.title === 'Рокер' && r.q.scene === false, 'job done: image, title, no scene');
   ok(r.q.cost > 0 && r.q.cost < 0.2, 'cost reported: $' + r.q.cost);
   const e1 = calls.edit[calls.edit.length - 1];
@@ -102,9 +105,9 @@ const audio = 'data:audio/mp4;base64,' + Buffer.alloc(3000, 7).toString('base64'
   // --- модерация выхода
   r = await job(D, 'FLAGIMG outfit');
   ok(r.q.status === 'error' && r.q.error === 'refused', 'flagged output image → refused (not shown)');
-  // лимит: 2 успешных + (отказ после платной картинки списывается) = 3 → четвёртый отказ
+  // дневного лимита на устройство больше нет — ещё одно превращение проходит
   r = await job(D, 'ещё раз');
-  ok(r.start.status === 429 && r.start.j.error === 'limit', 'per-device limit 3/day (refused-after-paid counts, free refusals do not)');
+  ok(r.start.status === 200 && r.q.status === 'done', 'no per-device daily cap: another makeover is allowed');
   // --- транскрибация
   const T = 'devbbbbbbbb2';
   ok((await post('/transcribe', { deviceId: T, audio: 'data:text/plain;base64,AAAA' })).j.error === 'audio', 'transcribe: bad mime rejected');
@@ -116,15 +119,15 @@ const audio = 'data:audio/mp4;base64,' + Buffer.alloc(3000, 7).toString('base64'
   tr = await post('/transcribe', { deviceId: T, audio: 'data:audio/webm;codecs=opus;base64,' + Buffer.concat([Buffer.alloc(3000, 1), Buffer.from('BADSPEECH')]).toString('base64') });
   ok(tr.status === 200 && tr.j.refused === true && !tr.j.text, 'transcript flagged by moderation → refused, no text returned');
   for (let i = 0; i < 14; i++) await post('/transcribe', { deviceId: T, audio });
-  ok((await post('/transcribe', { deviceId: T, audio })).j.error === 'limit', 'transcribe daily limit');
+  ok((await post('/transcribe', { deviceId: T, audio })).status === 200, 'no transcribe per-device daily cap');
   // --- ключ в логах
   const all = logs.join('');
   ok(!all.includes(KEY) && !/sk-mock/.test(all), 'API key never appears in server logs');
   ok(/makeover ok/.test(all) && /transcribe ok/.test(all), 'server logs makeover/transcribe cost lines');
   p.kill();
-  // --- общий потолок с перерисовкой фото
+  // --- общий скрытый потолок с перерисовкой фото
   await wait(400);
-  ({ p, logs } = startServer({ RESTYLE_PER_DAY: '2' })); await ready();
+  ({ p, logs } = startServer({ GEN_PER_DAY: '2', GEN_PER_MIN: '50' })); await ready();
   const G1 = 'devcccccccc3';
   ok((await job(G1, 'рокер')).q.status === 'done', 'global cap: makeover #1');
   ok((await job('devdddddddd4', 'рокер')).q.status === 'done', 'global cap: makeover #2');
@@ -132,6 +135,39 @@ const audio = 'data:audio/mp4;base64,' + Buffer.alloc(3000, 7).toString('base64'
   ok(r.status === 429 && r.j.error === 'limit-global', 'global cap shared with photo restyle (makeover used it up)');
   r = await post('/makeover', { deviceId: 'devffffffff6', image: png, text: 'рокер' });
   ok(r.status === 429 && r.j.error === 'limit-global', 'makeover also refused at the global cap');
+  p.kill();
+
+  // --- не больше N в минуту на устройство
+  await wait(400);
+  ({ p, logs } = startServer({ GEN_PER_DAY: '50', GEN_PER_MIN: '2' })); await ready();
+  const B = 'devgggggggg7';
+  ok((await job(B, 'рокер')).q.status === 'done', 'burst: first ok');
+  ok((await job(B, 'рокер')).q.status === 'done', 'burst: second ok');
+  r = await post('/makeover', { deviceId: B, image: png, text: 'рокер' });
+  ok(r.status === 429 && r.j.error === 'busy', 'burst 2/min per device → busy');
+  ok((await job('devhhhhhhhh8', 'рокер')).q.status === 'done', 'burst is per device: another device still ok');
+  p.kill();
+
+  // --- не больше 1 одновременно
+  await wait(400);
+  ({ p, logs } = startServer({ GEN_PER_DAY: '50', GEN_PER_MIN: '50', GEN_CONCURRENCY: '1' })); await ready();
+  editHoldMs = 1500;
+  const slow = post('/makeover', { deviceId: 'deviiiiiiii9', image: png, text: 'рокер', lang: 'ru' });
+  await wait(250);
+  r = await post('/makeover', { deviceId: 'devjjjjjjjj0', image: png, text: 'рокер', lang: 'ru' });
+  ok(r.status === 503 && r.j.error === 'busy', 'concurrency 1: second request is busy');
+  const slowR = await slow;
+  ok(slowR.status === 200, 'first of the concurrent pair started');
+  editHoldMs = 0;
+  p.kill();
+
+  // --- расшифровка: скрытый суточный потолок, без лимита на устройство
+  await wait(400);
+  ({ p, logs } = startServer({ TRANSCRIBE_PER_DAY: '2', TRANSCRIBE_PER_MIN: '50' })); await ready();
+  const T2 = 'devkkkkkkkk1';
+  ok((await post('/transcribe', { deviceId: T2, audio })).status === 200, 'transcribe global #1');
+  ok((await post('/transcribe', { deviceId: 'devllllllll2', audio })).status === 200, 'transcribe global #2');
+  ok((await post('/transcribe', { deviceId: 'devmmmmmmmm3', audio })).j.error === 'limit-global', 'transcribe hits hidden daily cap');
   p.kill(); mock.close();
   console.log(fail ? '\nFAILED: ' + fail : '\nALL OK');
   process.exit(fail ? 1 : 0);

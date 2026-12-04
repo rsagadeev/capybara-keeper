@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.5';
+window.APP_VERSION = 'v0.9.6';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -127,7 +127,6 @@ window.APP_VERSION = 'v0.9.5';
       <div class="mk-only mk-stage" data-s="ask listening thinking transcript"><div class="pet-host small" id="pet-mk-host"></div></div>
       <div class="mk-only col gap center" data-s="ask listening">
         <p class="mk-lead" id="mk-lead" data-i18n="makeover.lead"></p>
-        <p class="mk-need hidden" id="mk-need" role="status"></p>
         <button class="mk-mic" id="btn-mk-mic" type="button" data-i18n-aria="makeover.micAria"><span class="mk-ring"></span><span class="mk-ring r2"></span><i class="ic" data-icon="mic"></i></button>
         <p class="hint mk-mic-hint" id="mk-mic-hint" aria-live="polite"></p>
       </div>
@@ -556,15 +555,6 @@ window.APP_VERSION = 'v0.9.5';
         <button class="btn" id="btn-remake-eyes" data-i18n="settings.remakeEyes"></button>
         <p class="small-text" data-i18n="settings.remakeEyesHint"></p>
         <p class="small-text" data-i18n="settings.photoTips"></p>
-      </div>
-      <div class="card col gap">
-        <h3 data-i18n="settings.makeover"></h3>
-        <div class="field"><span data-i18n="settings.makeoverCost"></span>
-          <div class="seg wide" id="set-mk-cost"><button type="button" data-v="1">1 ⭐</button><button type="button" data-v="2">2 ⭐</button><button type="button" data-v="3">3 ⭐</button><button type="button" data-v="4">4 ⭐</button><button type="button" data-v="5">5 ⭐</button></div>
-        </div>
-        <p class="small-text" data-i18n="settings.makeoverCostHint"></p>
-        <button class="hold-btn" id="btn-gift-stars" type="button"><span class="hold-fill"></span><span class="hold-text" data-i18n="settings.giftStars"></span></button>
-        <p class="small-text" data-i18n="settings.giftHint"></p>
       </div>
       <div class="card col gap">
         <div class="field"><span data-i18n="setup.age"></span><div class="seg wide" id="set-age"><button data-v="3">3–4</button><button data-v="5">5–6</button><button data-v="7">7–9</button><button data-v="10">10+</button></div></div>
