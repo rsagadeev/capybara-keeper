@@ -32,7 +32,7 @@ window.LOCALES.en = {
     micHold: 'Press, hold and talk', listening: 'Listening… let go when you are done', listeningTap: 'Listening… tap again when you are done',
     permHint: 'Microphone is on. Now press and hold the button.',
     type: 'Type it instead', typePh: 'For example: Minecraft style, rocker clothes', typeGo: 'Done',
-    thinking: 'Listening to what you said…', heard: 'I heard:', redo: 'Again', go: "Let's go!",
+    thinking: 'Listening to what you said…', heard: 'I heard:', redo: 'Again', go: 'Transform for {n} ⭐', need: 'You need {n} more ⭐ — earn them by bringing the phone back on time!', spent: 'Spent {n} ⭐', stars: '{n} ⭐',
     chips: ['Minecraft', 'Rocker', 'Astronaut', 'Princess', 'Big house'],
     chipTexts: ['in Minecraft style, all made of squares', 'dressed as a rocker with a guitar', 'an astronaut in a space suit', 'a princess in a pretty dress and a crown', 'living in a big cosy house'],
     loadingTitle: 'Changing…', steps: ['Listening to your wish 👂', 'Picking an outfit 🧥', 'Drawing the new look 🎨', 'Fixing the ears and whiskers ✨', 'Almost there, one more moment 🌟'],
@@ -44,7 +44,7 @@ window.LOCALES.en = {
     mic: { denied: 'The microphone is not allowed. You can type it instead — ask a grown-up to help.', unsupported: "The microphone doesn't work here. You can type it instead — ask a grown-up to help.", fail: "Couldn't start the microphone. You can type it instead." },
     wardrobe: {
       menu: "Pet's wardrobe", title: 'Wardrobe', hint: 'New looks show up here. Only a grown-up can switch a look on — and you can go back to the original at any time.',
-      original: 'Original', active: 'On the pet now', pending: 'Waiting for a grown-up', wear: 'Put on', approve: 'Hold 2 seconds to switch on', remove: 'Delete', removeConfirm: 'Delete this look?', empty: 'No new looks yet. A child can tap “Make me over!” on the home screen.', untitled: 'New look',
+      original: 'Original', active: 'On the pet now', pending: 'Waiting for a grown-up', wear: 'Put on', approve: 'Hold 2 seconds to switch on', remove: 'Delete', removeConfirm: 'Delete this look?', empty: 'No new looks yet. A child can tap “Transform me!” in the games menu.', untitled: 'New look',
       applied: 'New look is on!', restored: 'Original is back', full: 'The wardrobe is full — the oldest look was removed',
     },
   },
@@ -242,7 +242,7 @@ window.LOCALES.en = {
   },
   jar: {
     title: 'Stars and rewards', edit: 'Edit rewards', get: 'Get', redeemGate: 'Give “{title}” for {cost} ★?', redeemVoice: 'Hooray! Reward: {title}!',
-    add: 'Add a reward', note: 'Stars never expire and are never taken away. A grown-up chooses the rewards — screen-free is best.',
+    add: 'Add a reward', note: 'Stars never expire and are never taken away as a penalty. A child can spend them on “Transform me!”. A grown-up chooses the rewards — screen-free is best.',
     placeholder: 'Reward', del: 'Delete', newReward: 'New reward',
   },
   rewards: { game: 'Choose a family game', story: 'An extra bedtime story', playground: 'A trip to the playground', gift: 'A small gift', park: 'Go to the park', cookies: 'Bake cookies together', car: 'A new toy car' },
@@ -258,12 +258,13 @@ window.LOCALES.en = {
   },
   settings: {
     title: 'Settings', language: 'Language', petName: 'Pet name', pet: 'Pet', photo: 'Photograph your own toy', photoChange: 'Change photo', photoGallery: 'Choose a photo from the gallery', photoRestore: 'Back to plush Capy', photoTitle: 'Your own toy', photoLead: 'The capybara on the screen will become your real toy: she will blink, yawn and play with your child.', photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background. On iPhone you can open the camera or pick a photo from the library. Stars and history are kept.', remakeEyes: 'Mark the eyes again', remakeEyesHint: 'If the eyelids or glasses sit on the forehead, tap here and place two dots right on the pet’s eyes.', eyesSaved: 'New eye marks saved', demoRestored: 'Plush Capy is back. Stars and history are still here.', newPhoto: 'Photograph your toy', voice: 'Pet voice', sound: 'Sounds', testVoice: 'Test the voice', noVoice: "This browser can't speak",
+    makeover: 'Transform me!', makeoverCost: 'Stars for a makeover', makeoverCostHint: 'Stars are taken only if the makeover works. If there aren’t enough, the child earns them first by bringing the phone back on time.', giftStars: 'Gift 3 ⭐', giftHint: 'For testing: hold for 2 seconds to add 3 stars. Settings are for grown-ups only.', gifted: 'Gifted 3 ⭐ — now {n}',
     warn: 'Remind before the end', duration: 'Usual duration', ctx: 'Where you usually are', interimPush: 'Mid-session reminders', interimPushHint: 'While the child is in another app, the capybara will briefly say “5 minutes left” and “2 minutes left”. The mission warning at the end stays the same.', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
     games: 'End-of-session games', gamesHint: 'Choose which games can appear. Capy picks one of them at random each time.', gamesMin: 'At least one game has to stay on',
     g30: '30 s', g60: '1 min', g120: '2 min', g300: '5 min', backup: 'Backup (JSON)', reset: 'Delete all data', resetConfirm: 'Delete the pet, stars, history and all settings?',
   },
   arcade: {
-    choiceCapy: 'Play with Capybara', choiceCapySub: 'Racing, football, blocks, outfits',
+    choiceCapy: 'Play with Capybara', choiceCapySub: 'Racing, football, outfits and a voice makeover',
     choiceApps: 'YouTube / Roblox / other', choiceAppsSub: 'Capybara will wait for you at home',
     title: 'What shall we play?', menu: 'Menu', back: 'Back', oops: "Oops, the game didn't open. Try another one!",
     games: {
@@ -271,6 +272,7 @@ window.LOCALES.en = {
       walk: { name: 'Block World', sub: 'Run, jump, find coins' },
       dress: { name: 'Dress-up', sub: 'Hats, glasses and costumes' },
       goal: { name: 'Football', sub: '{name} is in goal — score!' },
+      makeover: { name: 'Transform me!', sub: 'Say out loud what Capybara should look like' },
     },
     race: { hint: 'Tilt the phone to steer', hintTilt: 'Tilt the phone to steer', hintTap: "Tilt isn't available — tap left or right to steer", recenter: 'Straight', recentered: 'Got it — this is straight', tilt: 'Tilt', tiltOn: 'Steer by tilting the phone!', tiltNo: "Tilt didn't turn on — steer with your finger", bump: ['Oops! No problem!', 'Bonk! Keep going!', 'Whoa! Hold on tight!'], cheer: 'Yay! {n} carrots already!',
       who: 'Who is playing?', play: "Let's go!", records: 'Records', board: 'Records', pbs: 'Personal bests', add: 'Add player', rename: 'Name', savePlayer: 'Save', cancel: 'Cancel', delete: 'Delete', close: 'Close', noName: 'Type a name',

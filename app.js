@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.3';
+const APP_VER = window.APP_VERSION || 'v0.9.4';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -52,7 +52,7 @@ function defaults() {
     pet: null, // {name, img, eyes:[{x,y},{x,y}]|null, eyeR, lidColor:[c,c], headTop, hatX, hat}
     settings: {
       voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, interimPush: true, ctx: 'home', age: 5, parentIdx: 0, mode: 'test',
-      parents: null, lang: null, baselineStart: null, games: { feed: true, ball: true, bath: true, brush: true },
+      parents: null, lang: null, baselineStart: null, makeoverCost: 3, games: { feed: true, ball: true, bath: true, brush: true },
     },
     push: { ok: false }, vapid: null,
     stars: 0, starsEarned: 0,
@@ -77,6 +77,10 @@ function load() {
   S.settings = Object.assign(defaults().settings, S.settings || {});
   S.settings.games = Object.assign({ feed: true, ball: true, bath: true, brush: true }, S.settings.games || {});
   if (!Object.values(S.settings.games).some(Boolean)) S.settings.games = { feed: true, ball: true, bath: true, brush: true };
+  {
+    const c = Number(S.settings.makeoverCost);
+    S.settings.makeoverCost = (c >= 1 && c <= 5) ? Math.round(c) : 3;
+  }
   if (!LANGS.includes(S.settings.lang)) S.settings.lang = detectLang();
   I18N.lang = S.settings.lang;
   if (!S.settings.parents) S.settings.parents = defaultParents(S.settings.lang);
@@ -1105,7 +1109,7 @@ function renderSessionBits() {
     ring.style.strokeDashoffset = (c * (1 - p)).toFixed(2);
   }
   const rl = $('#remind-left'); if (rl) rl.textContent = mmss(left);
-  ['#arc-left', '#game-left'].forEach(q => { const e = $(q); if (e) e.textContent = mmss(left); });
+  ['#arc-left', '#game-left', '#mk-session-left'].forEach(q => { const e = $(q); if (e) e.textContent = mmss(left); });
   const pp = $('#play-push');
   if (pp) {
     const s = a.server, ps = pushStatus();
@@ -1196,6 +1200,8 @@ function tryOpenApp(scheme, httpsUrl) {
   }, 650);
 }
 function openRemind(fresh) { clearPlayTimers();
+  if (typeof mkAbort === 'function') mkAbort();
+  if (typeof stopArcadeGame === 'function') stopArcadeGame();
   show('scr-remind'); remindPet.refresh(); remindPet.mood('remind');
   const g = (S.active && S.active.game) || (S.active && (S.active.game = pickGame())) || 'feed', rt = t(`games.${g}.remind`, { name: N() });
   $('#remind-title').textContent = t('remind.title'); $('#remind-text').textContent = rt; $('#remind-ico').textContent = gameMeta(g).ico;
@@ -1441,6 +1447,7 @@ function renderSettings() {
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
   const ip = $('#set-interim-push'); if (ip) ip.checked = st.interimPush !== false;
+  if ($('#set-mk-cost')) seg($('#set-mk-cost'), mkCost(), v => { st.makeoverCost = Math.max(1, Math.min(5, Number(v) || 3)); save(); });
   renderDurRings();
   renderCtxChips();
   renderGameToggles();
@@ -1453,6 +1460,7 @@ const onShow = {
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(), 'scr-parent': () => renderParent(),
   'scr-setup': () => renderSetup(), 'scr-notify': () => renderNotify(),
   'scr-wardrobe': () => renderWardrobe(),
+  'scr-makeover': () => { if (typeof mkSyncPay === 'function') mkSyncPay(); if (S.active) startTick(); },
 };
 function onSwMessage(e) {
   const d = e.data || {};
@@ -1480,19 +1488,47 @@ function mkChips() {
   labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = l; b.onclick = () => { SFX.click(); mkSetText(texts[i] || l); }; chips.appendChild(b); });
 }
 function mkHint(txt) { $('#mk-mic-hint').textContent = txt || ''; }
+function mkCost() { return Math.max(1, Math.min(5, Math.round(Number(S.settings && S.settings.makeoverCost) || 3))); }
+function mkCanPay() { return (S.stars || 0) >= mkCost(); }
+function mkSyncPay() {
+  const cost = mkCost(), have = S.stars || 0, ok = have >= cost;
+  const goLab = $('#btn-mk-go [data-i18n="makeover.go"]') || $('#btn-mk-go span:last-of-type');
+  if (goLab) goLab.textContent = t('makeover.go', { n: cost });
+  const go = $('#btn-mk-go'); if (go) go.disabled = !ok;
+  const again = $('#btn-mk-again'); if (again) again.disabled = !ok || MK.left === 0;
+  const mic = $('#btn-mk-mic');
+  if (mic) { mic.disabled = !ok; mic.classList.toggle('off', !ok); mic.setAttribute('aria-disabled', ok ? 'false' : 'true'); }
+  const need = $('#mk-need');
+  if (need) { need.classList.toggle('hidden', ok); if (!ok) need.textContent = t('makeover.need', { n: cost - have }); }
+  const sn = $('#mk-star-n'); if (sn) sn.textContent = have;
+  const type = $('#btn-mk-type'), form = $('#mk-type-form'), chips = $('#mk-chips');
+  if (type) type.disabled = !ok;
+  if (form) form.classList.toggle('is-off', !ok);
+  if (chips) chips.classList.toggle('is-off', !ok);
+  const pill = $('#mk-session-pill'); if (pill) pill.classList.toggle('hidden', !S.active);
+  if (S.active) renderSessionBits();
+}
+function mkAbort() { MK.token++; mkStopMic(true); clearInterval(mkStepT); }
 function openMakeover() {
   if (!S.pet) return;
-  MK.token++; MK.text = ''; MK.draft = null;
+  MK.token++; MK.text = ''; MK.draft = null; MK.starCost = null;
   mkStopMic(true);
   $('#mk-type-form').classList.add('hidden'); $('#btn-mk-type').classList.remove('hidden'); $('#mk-input').value = '';
   mkState('ask'); mkHint(t('makeover.micHold')); mkChips();
   if (!mkPet) mkPet = new Pet($('#pet-mk-host')); mkPet.refresh(); mkPet.setState('idle');
   show('scr-makeover');
-  mkPet.say(t('makeover.say'), t('makeover.say'), 3600);
+  mkSyncPay();
+  if (S.active) startTick();
+  if (mkCanPay()) mkPet.say(t('makeover.say'), t('makeover.say'), 3600);
+  else mkPet.say(t('makeover.need', { n: mkCost() - (S.stars || 0) }), t('makeover.need', { n: mkCost() - (S.stars || 0) }), 4200);
 }
-function mkLeave() { MK.token++; mkStopMic(true); mkState('ask'); show('scr-home'); }
+function mkLeave() {
+  mkAbort(); mkState('ask');
+  if (S.active) openArcade();
+  else show('scr-home');
+}
 function mkFail(code, back) {
-  MK.token++; mkStopMic(true);
+  MK.token++; MK.starCost = null; mkStopMic(true);
   const known = ['failed', 'limit', 'busy', 'timeout', 'offline', 'off', 'empty', 'tooShort'];
   const map = { 'limit-global': 'limit', 'busy-device': 'busy', 'org-not-verified': 'off', quota: 'off', 'not-configured': 'off', 'too-large': 'failed' };
   const k = map[code] || (known.includes(code) ? code : 'failed');
@@ -1520,6 +1556,7 @@ function mkTypeMode(reasonKey) {
 }
 async function mkMicDown(e) {
   e.preventDefault();
+  if (!mkCanPay()) { mkSyncPay(); return; }
   if (MK.mic || $('#scr-makeover').dataset.state !== 'ask') return;
   try { ac(); } catch (er) {}
   const btn = $('#btn-mk-mic'); try { btn.setPointerCapture(e.pointerId); } catch (er) {}
@@ -1579,6 +1616,7 @@ async function mkTranscribe(blob, mime) {
   } catch (e) { if (tok === MK.token) mkFail(navigator.onLine === false ? 'offline' : (e.message === 'The user aborted a request.' || e.name === 'AbortError') ? 'timeout' : e.message); }
 }
 function mkSetText(txt) {
+  if (!mkCanPay()) { mkSyncPay(); return; }
   MK.text = String(txt || '').trim().slice(0, 200);
   if (!MK.text) return mkFail('empty');
   $('#mk-text').textContent = MK.text; mkState('transcript');
@@ -1587,7 +1625,9 @@ function mkSetText(txt) {
 /* --- Картинка: тот же асинхронный job, что и у перерисовки фото --- */
 function mkBaseImage() { const o = (S.looks || []).find(l => l.orig); return (o ? o.pet.img : S.pet.img); }
 async function mkGo() {
+  if (!mkCanPay()) { mkSyncPay(); mkState('ask'); return; }
   if (navigator.onLine === false) return mkFail('offline', 'transcript');
+  MK.starCost = mkCost();
   const tok = ++MK.token; mkState('loading'); $('#mk-load-pet').src = S.pet.img;
   try {
     const r = await api('/makeover', { deviceId: S.deviceId, image: mkBaseImage(), text: MK.text, lang: I18N.lang }, 60000);
@@ -1677,10 +1717,14 @@ function mkDone(q, tok) {
       if (!look) { mkFail('failed', 'transcript'); return ok(); }
       const entry = addLook(look, q.title);
       MK.draft = entry.id; MK.cost = Object.assign(MK.cost || {}, { make: q.cost || 0 });
+      const pay = MK.starCost || mkCost();
+      if (pay > 0 && S.stars >= pay) { S.stars -= pay; save(); toast(t('makeover.spent', { n: pay })); }
+      MK.starCost = null;
       $('#mk-res-img').src = look.img; $('#mk-res-stage').classList.toggle('scene', !!q.scene);
       $('#mk-res-title').textContent = t('makeover.resultTitle');
       $('#mk-left').textContent = MK.left == null ? '' : t('makeover.left', { n: MK.left });
-      $('#btn-mk-again').disabled = MK.left === 0;
+      mkSyncPay();
+      $('#btn-mk-again').disabled = MK.left === 0 || !mkCanPay();
       mkState('result'); SFX.chime && SFX.chime(); ok();
     };
     im.onerror = () => { mkFail('failed', 'transcript'); ok(); };
@@ -1729,7 +1773,6 @@ function initMakeover() {
   mic.addEventListener('pointerdown', ev => { if (MK.mic && MK.mic.tap) { ev.preventDefault(); return mkMicTapStop(); } mkMicDown(ev); });
   mic.addEventListener('pointerup', mkMicUp); mic.addEventListener('pointercancel', mkMicUp);
   mic.addEventListener('contextmenu', ev => ev.preventDefault());
-  $('#btn-makeover').onclick = () => { SFX.click(); openMakeover(); };
   $('#btn-mk-back').onclick = () => {
     const st = $('#scr-makeover').dataset.state;
     if (st === 'transcript') { mkState('ask'); mkHint(t('makeover.micHold')); } else mkLeave();
@@ -1743,7 +1786,14 @@ function initMakeover() {
   $('#btn-mk-again').onclick = () => { SFX.click(); openMakeover(); };
   $('#btn-mk-later').onclick = () => mkLeave();
   $('#btn-p-wardrobe').onclick = () => { SFX.click(); show('scr-wardrobe'); };
+  const gift = $('#btn-gift-stars');
+  if (gift) holdable(gift, () => {
+    S.stars = (S.stars || 0) + 3; save();
+    toast(t('settings.gifted', { n: S.stars }));
+    renderHome(); if (typeof mkSyncPay === 'function') mkSyncPay();
+  });
 }
+
 
 function init() {
   load();

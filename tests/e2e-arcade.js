@@ -41,7 +41,8 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
 
   // ---------- меню ----------
   await p.click('#btn-choice-capy'); await p.waitForSelector('#scr-arcade.active');
-  check((await p.locator('#arc-menu .arc-tile').count()) === 4, 'в меню 4 игры');
+  check((await p.locator('#arc-menu .arc-tile').count()) === 5, 'в меню 5 плиток, включая «Преврати меня!»');
+  check(await p.locator('.arc-tile[data-game="makeover"]').isVisible(), 'пятая плитка — превращение голосом');
   check((await arc(() => S.active.stage)) === 'arcade', 'сессия помнит, что ребёнок в играх');
   const left1 = await p.textContent('#arc-left'); check(/^\d+:\d\d$/.test(left1), 'таймер сессии виден в меню: ' + left1);
   await sleep(400); await shot('02-menu');

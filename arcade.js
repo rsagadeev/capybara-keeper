@@ -5,7 +5,7 @@
 const ARC = { cur: null, id: null, imgs: {} };
 const ARC_GAMES = [
   { id: 'race', color: '#FFE3C2' }, { id: 'walk', color: '#D7F0D2' },
-  { id: 'dress', color: '#F6DDF0' }, { id: 'goal', color: '#D9ECFA' },
+  { id: 'dress', color: '#F6DDF0' }, { id: 'goal', color: '#D9ECFA' }, { id: 'makeover', color: '#F3E4FF' },
 ];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -46,15 +46,22 @@ const ARC_ICONS = {
   walk: '<svg viewBox="0 0 96 96"><rect x="8" y="58" width="80" height="26" rx="4" fill="#8ACB7A"/><rect x="8" y="58" width="80" height="7" fill="#6DB35C"/><rect x="56" y="36" width="24" height="22" rx="3" fill="#F2B84B"/><rect x="56" y="36" width="24" height="6" fill="#F6CB6B"/><rect x="26" y="24" width="20" height="20" rx="3" fill="#C88E5A"/><rect x="29" y="44" width="14" height="14" rx="2" fill="#6FB4F2"/><circle cx="32" cy="32" r="2.500" fill="#2B2B2B"/><circle cx="40" cy="32" r="2.500" fill="#2B2B2B"/><circle cx="68" cy="22" r="7" fill="#FFD25E" stroke="#E0A93A" stroke-width="3"/></svg>',
   dress: '<svg viewBox="0 0 96 96"><path d="M24 40h48l-6 12H30z" fill="#3E4958"/><rect x="34" y="14" width="28" height="28" rx="4" fill="#3E4958"/><rect x="34" y="32" width="28" height="6" fill="#F26B6B"/><circle cx="34" cy="66" r="12" fill="none" stroke="#F2B84B" stroke-width="6"/><circle cx="62" cy="66" r="12" fill="none" stroke="#F2B84B" stroke-width="6"/><path d="M46 66h4" stroke="#F2B84B" stroke-width="6"/></svg>',
   goal: '<svg viewBox="0 0 96 96"><path d="M10 64V20h76v44" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="M16 26h64v38H16z" fill="none" stroke="#C9DCEB" stroke-width="2" stroke-dasharray="4 4"/><circle cx="48" cy="72" r="14" fill="#fff" stroke="#3E4958" stroke-width="3"/><path d="M48 62l6 5-2 8h-8l-2-8z" fill="#3E4958"/></svg>',
+  makeover: '<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="36" fill="#E9D2FF"/><rect x="42" y="18" width="12" height="22" rx="6" fill="#6B5AE0"/><rect x="30" y="36" width="36" height="28" rx="14" fill="#6B5AE0"/><circle cx="38" cy="50" r="3.5" fill="#F7F2FF"/><path d="M68 22l4 8 8 3-8 3-4 8-4-8-8-3 8-3z" fill="#FFD25E"/><path d="M76 52l3 6 6 2-6 2-3 6-3-6-6-2 6-2z" fill="#FF9B8F"/></svg>',
 };
 function renderArcadeMenu() {
   const box = $('#arc-menu'); box.innerHTML = '';
+  const cost = typeof mkCost === 'function' ? mkCost() : 3;
   ARC_GAMES.forEach(gm => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'arc-tile'; b.dataset.game = gm.id; b.style.background = gm.color;
-    b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-name"></span><span class="arc-sub"></span>';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'arc-tile' + (gm.id === 'makeover' ? ' arc-mk' : ''); b.dataset.game = gm.id; b.style.background = gm.color;
+    const costBadge = gm.id === 'makeover' ? '<span class="arc-cost">' + cost + ' ⭐</span>' : '';
+    if (gm.id === 'makeover') {
+      b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-txt"><span class="arc-name"></span><span class="arc-sub"></span></span>' + costBadge;
+    } else {
+      b.innerHTML = '<span class="arc-ico">' + ARC_ICONS[gm.id] + '</span><span class="arc-name"></span><span class="arc-sub"></span>';
+    }
     b.querySelector('.arc-name').textContent = t('arcade.games.' + gm.id + '.name', { name: N() });
     b.querySelector('.arc-sub').textContent = t('arcade.games.' + gm.id + '.sub', { name: N() });
-    b.onclick = () => { SFX.click(); openArcadeGame(gm.id); };
+    b.onclick = () => { SFX.click(); if (gm.id === 'makeover') openMakeover(); else openArcadeGame(gm.id); };
     box.appendChild(b);
   });
 }

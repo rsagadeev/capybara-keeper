@@ -643,6 +643,17 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .arc-ico{width:96px;height:96px;display:block}
 .arc-ico svg{width:100%;height:100%}
 .arc-name{font-size:19px;font-weight:800;line-height:1.15}
+.arc-tile.arc-mk{grid-column:1/-1;min-height:112px;flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 18px;text-align:left}
+.arc-tile.arc-mk .arc-ico{width:72px;height:72px;flex:none}
+.arc-tile.arc-mk .arc-txt{display:flex;flex-direction:column;gap:2px;flex:1;align-items:flex-start;min-width:0}
+.arc-cost{font-size:14px;font-weight:800;background:rgba(255,255,255,.72);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.mk-need{background:#FFF4DE;color:#8A6420;border-radius:16px;padding:12px 16px;font-weight:700;font-size:15px;line-height:1.35;text-align:center;max-width:320px}
+.mk-mic.off,.mk-mic:disabled{opacity:.45;pointer-events:none;filter:grayscale(.25)}
+#mk-chips.is-off,#btn-mk-type:disabled,#mk-type-form.is-off{opacity:.4;pointer-events:none}
+#scr-makeover .topbar .time-pill{font-size:16px;padding:6px 12px}
+#scr-makeover .topbar .time-pill .ic{width:16px;height:16px}
+#mk-star-pill{pointer-events:none}
+.scr-settings .hold-btn,#scr-settings .hold-btn{font-size:16px;padding:14px 18px}
 .arc-sub{font-size:13px;font-weight:700;color:#5A6674;line-height:1.25}
 #scr-game{overflow:hidden;background:#F4F8FB}
 .game-top{display:flex;align-items:center;gap:10px;padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top));z-index:3}

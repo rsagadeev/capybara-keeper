@@ -39,14 +39,14 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   await p.fill('#pet-name', LANG === 'ru' ? 'Капа' : 'Capy'); await p.click('#btn-name-next');
   await p.waitForSelector('#scr-setup.active'); await p.click('#setup-age button[data-v="7"]'); await p.click('#btn-setup-next');
   await p.waitForSelector('#scr-notify.active'); await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active'); await sleep(1200);
-  // ---------- 1. вход ----------
-  await p.evaluate(() => { document.querySelector('#how-modal') && (S.seenHow = true, save(), renderHome()); }); await sleep(300);
-  const pill = await p.locator('#btn-makeover').boundingBox(), give = await p.locator('#btn-give').boundingBox();
-  check(await p.locator('#btn-makeover').isVisible() && (await p.textContent('#btn-makeover')).trim() === await T('makeover.pill'), 'на главной есть маленькая кнопка «' + await T('makeover.pill') + '»');
-  check(give.width > pill.width * 1.2 && give.height > pill.height * 1.3, 'главная кнопка «Дать телефон» остаётся крупнее и заметнее (' + Math.round(give.width) + '×' + Math.round(give.height) + ' против ' + Math.round(pill.width) + '×' + Math.round(pill.height) + ')');
+  // ---------- 1. вход: кнопки нет на главной, вход из меню игр, звёзды уже есть ----------
+  await p.evaluate(() => { document.querySelector('#how-modal') && (S.seenHow = true, save(), renderHome()); S.stars = 12; save(); renderHome(); }); await sleep(300);
+  check((await p.locator('#btn-makeover').count()) === 0, 'на главной нет кнопки «Преврати меня!»');
+  check(await p.locator('#btn-give').isVisible(), 'главная кнопка «Дать телефон» на месте');
   await shot('01-home-entry');
   const before = await st();
-  await p.click('#btn-makeover'); await p.waitForSelector('#scr-makeover.active'); await sleep(500);
+  await p.evaluate(() => openMakeover());
+  await p.waitForSelector('#scr-makeover.active'); await sleep(500);
   check((await p.getAttribute('#scr-makeover', 'data-state')) === 'ask', 'экран превращения открыт в состоянии ask');
   check(await p.locator('#btn-mk-mic').isVisible() && (await p.locator('#mk-chips .chip').count()) === 5, 'большая кнопка микрофона и 5 подсказок-чипов');
   await shot('02-ask');
@@ -128,7 +128,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
     // два следующих стиля набором (запасной ввод) — для коллажа «до/после»
     for (const [i, txt] of [[1, LANG === 'ru' ? 'в стиле Майнкрафт, весь из квадратиков' : 'in Minecraft style, all made of squares'], [2, LANG === 'ru' ? 'живёт в большом уютном доме' : 'living in a big cosy house']]) {
       await p.click('#btn-p-wardrobe').catch(() => {}); await p.evaluate(() => show('scr-home')); await sleep(300);
-      await p.click('#btn-makeover'); await p.waitForSelector('#scr-makeover.active'); await sleep(300);
+      await p.evaluate(() => openMakeover()); await p.waitForSelector('#scr-makeover.active'); await sleep(300);
       await p.click('#btn-mk-type'); await p.fill('#mk-input', txt); await p.press('#mk-input', 'Enter'); await sleep(300);
       await p.click('#btn-mk-go');
       await p.waitForSelector('#scr-makeover[data-state="result"]', { timeout: 175000 }); await sleep(700);
@@ -140,7 +140,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
     await p.evaluate(() => show('scr-wardrobe')); await sleep(500); await shot('11-wardrobe-all');
   } else {
     // ---------- 5. отказ ----------
-    await p.evaluate(() => show('scr-home')); await sleep(200); await p.click('#btn-makeover'); await sleep(300);
+    await p.evaluate(() => { S.active = null; save(); openMakeover(); }); await sleep(300);
     mkMode = 'refused'; await p.click('#mk-chips .chip:nth-child(1)'); await p.click('#btn-mk-go'); await sleep(600);
     check((await p.getAttribute('#scr-makeover', 'data-state')) === 'ask' && (await p.textContent('#toast')) === await T('makeover.refused'), 'отказ: «' + await T('makeover.refused') + '», возврат к началу');
     check((await st()).looks.length === 2, 'при отказе ничего не сохраняется');

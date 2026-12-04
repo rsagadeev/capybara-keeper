@@ -59,6 +59,8 @@ function sayStep(text, voice = true) { missionPet.say(text, voice ? text : false
 /* ---------- вход: экран игры ---------- */
 function openMission(fresh) {
   clearPlayTimers();
+  if (typeof mkAbort === 'function') mkAbort();
+  if (typeof stopArcadeGame === 'function') stopArcadeGame();
   const a = S.active; if (!a) return show('scr-home');
   if (!a.game) a.game = pickGame();
   if (a.phase !== 'mission' && a.phase !== 'ready') a.phase = 'mission';
