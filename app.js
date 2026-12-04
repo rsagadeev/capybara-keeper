@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.13';
+const APP_VER = window.APP_VERSION || 'v0.9.14';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -1041,10 +1041,25 @@ function renderCtxChips() {
   });
 }
 let customDraft = 25;
-function setCustomDraft(n) {
+function givePickerOpen() {
+  const el = $('#give-custom');
+  return !!(el && !el.classList.contains('hidden'));
+}
+function paintGiveHold() {
+  const ht = $('#btn-start .hold-text');
+  if (ht) ht.textContent = t('home.give', { n: S.settings.minutes });
+}
+function setCustomDraft(n, { persist } = { persist: true }) {
   customDraft = clampMinutes(n);
   const v = $('#give-custom-val'); if (v) v.textContent = customDraft;
   $$('#give-custom-chips button').forEach(b => b.classList.toggle('sel', Number(b.dataset.min) === customDraft));
+  if (persist) {
+    S.settings.customMinutes = customDraft;
+    S.settings.minutes = customDraft;
+    save();
+    renderGiveSheet({ keepPicker: true });
+    renderDurRings();
+  }
 }
 function renderCustomChips() {
   const box = $('#give-custom-chips'); if (!box) return;
@@ -1055,7 +1070,7 @@ function renderCustomChips() {
     b.onclick = () => { SFX.click(); setCustomDraft(m); };
     box.appendChild(b);
   });
-  setCustomDraft(customDraft);
+  setCustomDraft(customDraft, { persist: false });
 }
 function showCustomPicker(on) {
   const el = $('#give-custom'); if (!el) return;
@@ -1065,25 +1080,28 @@ function showCustomPicker(on) {
   if (on) { renderCustomChips(); }
 }
 function applyCustomMinutes() {
-  const n = clampMinutes(customDraft);
-  S.settings.customMinutes = n;
-  S.settings.minutes = n;
-  save();
+  setCustomDraft(customDraft);
   showCustomPicker(false);
   renderGiveSheet();
   renderDurRings();
   SFX.pop();
 }
-function renderGiveSheet() {
+function renderGiveSheet(opts = {}) {
   const st = S.settings, host = $('#give-mins'); if (!host) return;
+  const keepPicker = !!opts.keepPicker || givePickerOpen();
   const customSel = isCustomMinutes(st.minutes);
   host.innerHTML = MINUTES_PRESETS.map(m => `<button type="button" class="give-min${st.minutes === m ? ' sel' : ''}" data-min="${m}"><b>${m}</b><span>${t('common.minShort')}</span></button>`).join('')
     + `<button type="button" class="give-min give-custom-tile${customSel ? ' sel' : ''}" data-min="c"><b>${customSel ? st.minutes : t('home.custom')}</b><span>${customSel ? t('common.minShort') : ''}</span></button>`;
   $$('#give-mins .give-min').forEach(b => b.onclick = () => {
     if (b.dataset.min === 'c') {
       customDraft = lastCustomMinutes();
+      st.customMinutes = customDraft;
+      st.minutes = customDraft;
+      save();
       showCustomPicker(true);
-      setCustomDraft(customDraft);
+      renderGiveSheet({ keepPicker: true });
+      renderDurRings();
+      setCustomDraft(customDraft, { persist: false });
       SFX.click();
       return;
     }
@@ -1094,7 +1112,9 @@ function renderGiveSheet() {
     renderDurRings();
     SFX.click();
   });
-  const ht = $('#btn-start .hold-text'); if (ht) ht.textContent = t('home.give', { n: st.minutes });
+  const tile = $('#give-mins .give-custom-tile');
+  if (tile) tile.classList.toggle('picking', keepPicker);
+  paintGiveHold();
 }
 function openGiveSheet() { SFX.click(); showCustomPicker(false); renderGiveSheet(); $('#sheet-give').classList.remove('hidden'); }
 function closeGiveSheet() { showCustomPicker(false); const el = $('#sheet-give'); if (el) el.classList.add('hidden'); }
