@@ -586,12 +586,30 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .sheet-card{position:relative;background:#fff;border-radius:28px 28px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 36px rgba(54,64,75,.14);animation:sheetUp .28s ease}
 @keyframes sheetUp{from{transform:translateY(28px)}to{transform:none}}
 .sheet-card h3{margin:0 0 4px;text-align:center;font-size:20px}
-.give-mins{display:flex;gap:10px;justify-content:center;margin:6px 0 8px}
-.give-min{flex:1;border:0;background:var(--pill);border-radius:22px;padding:16px 6px 14px;font:inherit;cursor:pointer;color:var(--ink)}
-.give-min b{display:block;font-size:28px;font-weight:800;line-height:1.1}
-.give-min span{display:block;margin-top:2px;font-size:13px;font-weight:700;color:var(--mute)}
+.give-mins{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 8px}
+.give-min{border:0;background:var(--pill);border-radius:20px;padding:14px 2px 12px;font:inherit;cursor:pointer;color:var(--ink);min-width:0}
+.give-min b{display:block;font-size:22px;font-weight:800;line-height:1.1;white-space:nowrap}
+.give-min.give-custom-tile b{font-size:16px}
+.give-min.give-custom-tile.sel b,.give-min.give-custom-tile.picking b{font-size:22px}
+.give-min.give-custom-tile.picking{box-shadow:0 0 0 3px var(--slate)}
+.give-min span{display:block;margin-top:2px;font-size:12px;font-weight:700;color:var(--mute)}
 .give-min.sel{background:var(--slate);color:#fff}
 .give-min.sel span{color:rgba(255,255,255,.8)}
+.give-custom{display:flex;flex-direction:column;align-items:center;gap:10px;padding:4px 0 6px}
+.give-custom.hidden{display:none}
+.give-custom-label{font-size:14px;font-weight:800;color:var(--slate)}
+.give-custom-step{display:flex;align-items:center;gap:10px}
+.give-custom-step b{font-size:28px;font-weight:800;min-width:48px;text-align:center}
+.give-custom-step span{font-size:15px;font-weight:800;color:var(--mute)}
+.give-custom-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+.give-custom-chips button{border:0;background:var(--pill);border-radius:16px;padding:8px 4px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;color:var(--ink);min-width:0}
+.give-custom-chips button.sel{background:var(--slate);color:#fff}
+.give-custom .btn{min-width:160px}
+@media (max-width:360px){
+  .give-mins{grid-template-columns:repeat(2,1fr)}
+  .give-min b{font-size:24px}
+  .give-min.give-custom-tile b{font-size:18px}
+}
 .sheet-card .hold-hint{text-align:center;margin:0;color:var(--mute);font-size:13px;font-weight:700}
 .sheet-card .btn.link{align-self:center}
 #how-it-works .how-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}

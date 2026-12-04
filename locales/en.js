@@ -73,7 +73,7 @@ window.LOCALES.en = {
     testTitle: '{name} is here 🐾', testBody: "This is how I'll call your child when time is almost up.", testSent: 'Sent! The notification will arrive in a few seconds.', testFail: "The server couldn't send the notification: {e}",
   },
   home: {
-    parent: 'For parents', forAdult: 'For grown-ups · new session', give: 'Give the phone for {n} min', giveShort: 'Give the phone', sheetTitle: 'How many minutes?', custom: 'own',
+    parent: 'For parents', forAdult: 'For grown-ups · new session', give: 'Give the phone for {n} min', giveShort: 'Give the phone', sheetTitle: 'How many minutes?', custom: 'Custom', customTitle: 'Custom time',
     warnLabel: 'Remind', warn1: '1 min before', warn2: '2 min before', test: 'Test: 2 min', testGate: 'Test session: 2 minutes, reminder after 1 minute',
     sleeping: '{name} is asleep in the little house', sleepingHint: 'A grown-up wakes it up when giving the phone',
     tapSleep: 'Shh… I am sleeping 😴', resting: "I'll rest a little… 😴",

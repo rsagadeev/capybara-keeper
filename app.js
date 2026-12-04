@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.12';
+const APP_VER = window.APP_VERSION || 'v0.9.13';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -68,6 +68,19 @@ function defaultRewards() {
     { id: uid(), icon: '🎁', tkey: 'rewards.gift', title: '', cost: 15 },
   ];
 }
+const MINUTES_PRESETS = [10, 15, 20];
+const CUSTOM_CHIPS = [25, 30, 45, 60];
+function clampMinutes(n) {
+  const v = Math.round(Number(n) / 5) * 5;
+  return Math.max(5, Math.min(120, v || 25));
+}
+function isCustomMinutes(n) { return !MINUTES_PRESETS.includes(Number(n)); }
+function lastCustomMinutes() {
+  const st = S.settings;
+  if (st.customMinutes) return clampMinutes(st.customMinutes);
+  if (isCustomMinutes(st.minutes)) return clampMinutes(st.minutes);
+  return 25;
+}
 let S;
 function load() {
   try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
@@ -96,6 +109,9 @@ function load() {
   if (!S.mstats) S.mstats = {};
   if (!S.seenHow) S.seenHow = false;
   if (!S.seenPushPrompt) S.seenPushPrompt = false;
+  S.settings.minutes = clampMinutes(S.settings.minutes || 15);
+  if (S.settings.customMinutes != null) S.settings.customMinutes = clampMinutes(S.settings.customMinutes);
+  else if (isCustomMinutes(S.settings.minutes)) S.settings.customMinutes = S.settings.minutes;
   save();
 }
 function defaultParents(lang) { const p = tv('parents', lang); return [{ emoji: '👩', dat: p[0] }, { emoji: '👨', dat: p[1] }]; }
@@ -1000,15 +1016,15 @@ let homePet, playPet, waitPet, remindPet, missionPet, handPet, resPet;
 function nextReward() { const sorted = [...S.rewards].sort((a, b) => a.cost - b.cost); return sorted.find(r => r.cost > S.stars) || sorted[sorted.length - 1]; }
 function renderDurRings() {
   const st = S.settings, rings = $('#dur-rings'); if (!rings) return;
-  const custom = ![10, 15, 20].includes(st.minutes);
+  const custom = isCustomMinutes(st.minutes);
   rings.innerHTML = '';
   [10, 15, 20, 'c'].forEach(m => {
     const b = document.createElement('button'); const sel = m === 'c' ? custom : st.minutes === m;
     b.className = 'ring-btn dur' + (sel ? ' sel' : ''); b.dataset.min = m; b.type = 'button';
-    const p = m === 'c' ? (custom ? Math.min(1, st.minutes / 60) : 0) : m / 20;
+    const p = m === 'c' ? (custom ? Math.min(1, st.minutes / 120) : 0) : m / 20;
     b.innerHTML = `<svg class="ring" viewBox="0 0 84 84"><circle class="ring-bg" cx="42" cy="42" r="39"/><circle class="ring-fg" cx="42" cy="42" r="39"/></svg><span class="ring-num">${m === 'c' ? (custom ? st.minutes : '•••') : m}</span><span class="ring-unit">${m === 'c' && !custom ? t('home.custom') : t('common.minShort')}</span>`;
     b.style.setProperty('--p', p);
-    b.onclick = () => { SFX.click(); if (m === 'c') { if (!custom) st.minutes = 25; } else st.minutes = m; save(); renderDurRings(); renderGiveSheet(); };
+    b.onclick = () => { SFX.click(); if (m === 'c') { if (!custom) st.minutes = lastCustomMinutes(); st.customMinutes = st.minutes; } else st.minutes = m; save(); renderDurRings(); renderGiveSheet(); };
     rings.appendChild(b);
   });
   const cd = $('#custom-dur'); if (cd) cd.classList.toggle('hidden', !custom);
@@ -1024,16 +1040,64 @@ function renderCtxChips() {
     cc.appendChild(b);
   });
 }
+let customDraft = 25;
+function setCustomDraft(n) {
+  customDraft = clampMinutes(n);
+  const v = $('#give-custom-val'); if (v) v.textContent = customDraft;
+  $$('#give-custom-chips button').forEach(b => b.classList.toggle('sel', Number(b.dataset.min) === customDraft));
+}
+function renderCustomChips() {
+  const box = $('#give-custom-chips'); if (!box) return;
+  box.innerHTML = '';
+  CUSTOM_CHIPS.forEach(m => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.min = String(m);
+    b.textContent = t('common.min', { n: m });
+    b.onclick = () => { SFX.click(); setCustomDraft(m); };
+    box.appendChild(b);
+  });
+  setCustomDraft(customDraft);
+}
+function showCustomPicker(on) {
+  const el = $('#give-custom'); if (!el) return;
+  el.classList.toggle('hidden', !on);
+  const tile = $('#give-mins .give-custom-tile');
+  if (tile) tile.classList.toggle('picking', !!on);
+  if (on) { renderCustomChips(); }
+}
+function applyCustomMinutes() {
+  const n = clampMinutes(customDraft);
+  S.settings.customMinutes = n;
+  S.settings.minutes = n;
+  save();
+  showCustomPicker(false);
+  renderGiveSheet();
+  renderDurRings();
+  SFX.pop();
+}
 function renderGiveSheet() {
   const st = S.settings, host = $('#give-mins'); if (!host) return;
-  const opts = [10, 15, 20];
-  if (!opts.includes(st.minutes)) opts.push(st.minutes);
-  host.innerHTML = opts.map(m => `<button type="button" class="give-min${st.minutes === m ? ' sel' : ''}" data-min="${m}"><b>${m}</b><span>${t('common.minShort')}</span></button>`).join('');
-  $$('#give-mins .give-min').forEach(b => b.onclick = () => { st.minutes = Number(b.dataset.min); save(); renderGiveSheet(); renderDurRings(); });
+  const customSel = isCustomMinutes(st.minutes);
+  host.innerHTML = MINUTES_PRESETS.map(m => `<button type="button" class="give-min${st.minutes === m ? ' sel' : ''}" data-min="${m}"><b>${m}</b><span>${t('common.minShort')}</span></button>`).join('')
+    + `<button type="button" class="give-min give-custom-tile${customSel ? ' sel' : ''}" data-min="c"><b>${customSel ? st.minutes : t('home.custom')}</b><span>${customSel ? t('common.minShort') : ''}</span></button>`;
+  $$('#give-mins .give-min').forEach(b => b.onclick = () => {
+    if (b.dataset.min === 'c') {
+      customDraft = lastCustomMinutes();
+      showCustomPicker(true);
+      setCustomDraft(customDraft);
+      SFX.click();
+      return;
+    }
+    st.minutes = Number(b.dataset.min);
+    save();
+    showCustomPicker(false);
+    renderGiveSheet();
+    renderDurRings();
+    SFX.click();
+  });
   const ht = $('#btn-start .hold-text'); if (ht) ht.textContent = t('home.give', { n: st.minutes });
 }
-function openGiveSheet() { SFX.click(); renderGiveSheet(); $('#sheet-give').classList.remove('hidden'); }
-function closeGiveSheet() { const el = $('#sheet-give'); if (el) el.classList.add('hidden'); }
+function openGiveSheet() { SFX.click(); showCustomPicker(false); renderGiveSheet(); $('#sheet-give').classList.remove('hidden'); }
+function closeGiveSheet() { showCustomPicker(false); const el = $('#sheet-give'); if (el) el.classList.add('hidden'); }
 function dismissHow() {
   S.seenHow = true; save();
   const how = $('#how-modal'); if (how) how.classList.add('hidden');
@@ -1062,7 +1126,7 @@ let tickT = null;
 function startSession(opts = {}) {
   const st = S.settings, now = Date.now();
   const test = !!opts.test;
-  const minutes = test ? 2 : st.minutes, warnMin = test ? 1 : Math.min(st.warnMin, minutes - 1);
+  const minutes = test ? 2 : clampMinutes(st.minutes), warnMin = test ? 1 : Math.min(st.warnMin || 2, Math.max(1, minutes - 1));
   const dur = minutes * 60000 / SPEED;
   S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, game: pickGame(), gameDone: false }; S.active.pushVar = pickPushVar(S.active.game);
   S.seenHow = true; closeGiveSheet(); const how = $('#how-modal'); if (how) how.classList.add('hidden'); save(); ac(); primeSpeech();
@@ -1849,8 +1913,11 @@ function init() {
   $('#btn-how-ok').onclick = () => { SFX.click(); dismissHow(); };
   holdable($('#btn-start'), () => startSession());
   $('#btn-test-session').onclick = () => gate(t('home.testGate'), () => startSession({ test: true }));
-  $('#dur-minus').onclick = () => { S.settings.minutes = Math.max(5, S.settings.minutes - 5); save(); renderDurRings(); renderGiveSheet(); };
-  $('#dur-plus').onclick = () => { S.settings.minutes = Math.min(60, S.settings.minutes + 5); save(); renderDurRings(); renderGiveSheet(); };
+  $('#dur-minus').onclick = () => { S.settings.minutes = clampMinutes(S.settings.minutes - 5); S.settings.customMinutes = S.settings.minutes; save(); renderDurRings(); renderGiveSheet(); };
+  $('#dur-plus').onclick = () => { S.settings.minutes = clampMinutes(S.settings.minutes + 5); S.settings.customMinutes = S.settings.minutes; save(); renderDurRings(); renderGiveSheet(); };
+  $('#give-custom-minus').onclick = () => { SFX.click(); setCustomDraft(customDraft - 5); };
+  $('#give-custom-plus').onclick = () => { SFX.click(); setCustomDraft(customDraft + 5); };
+  $('#give-custom-ok').onclick = () => applyCustomMinutes();
   $('#push-nudge').onclick = ev => {
     if (ev.target.closest('#btn-push-nudge-x')) return;
     S.seenPushPrompt = true; save(); refreshPushUi();

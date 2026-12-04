@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.12';
+window.APP_VERSION = 'v0.9.13';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -599,6 +599,17 @@ window.APP_VERSION = 'v0.9.12';
     <div class="sheet-card col gap">
       <h3 data-i18n="home.sheetTitle"></h3>
       <div class="give-mins" id="give-mins"></div>
+      <div class="give-custom hidden" id="give-custom">
+        <div class="give-custom-label" data-i18n="home.customTitle"></div>
+        <div class="give-custom-step">
+          <button type="button" class="reward-step" id="give-custom-minus" aria-label="−">−</button>
+          <b id="give-custom-val">25</b>
+          <span data-i18n="common.minShort"></span>
+          <button type="button" class="reward-step" id="give-custom-plus" aria-label="+">+</button>
+        </div>
+        <div class="give-custom-chips" id="give-custom-chips"></div>
+        <button type="button" class="btn primary" id="give-custom-ok" data-i18n="common.done"></button>
+      </div>
       <button class="hold-btn" id="btn-start" type="button"><span class="hold-fill"></span><span class="hold-text"></span></button>
       <p class="hold-hint" data-i18n="common.holdHint"></p>
       <button class="btn link" id="btn-sheet-close" type="button" data-i18n="common.cancel"></button>
