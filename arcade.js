@@ -95,7 +95,7 @@ function initArcade() {
   holdable($('#btn-arc-adult'), () => show('scr-parent'));
 }
 
-/* ================= a) Гонки (v0.9.1: ступени скорости, сердца, рекорды) ================= */
+/* ================= a) Гонки (v0.9.2: руль наклоном по умолчанию; уровни, сердца, рекорды) ================= */
 const RACE_SPEEDS = [.40, .52, .66, .82, .98, 1.12];
 const RACE_LEVEL_SECS = 28;
 const RACE_CARROT = 15, RACE_STAR = 40;
@@ -118,36 +118,85 @@ function gameRace(host) {
   const C = arcCanvas(host), g = C.g, pet = arcPetImg();
   raceEnsure();
   const hud = arcHud(host, '<span class="pill race-hearts" id="race-h"></span><span class="pill"><b class="car">🥕</b> <span id="race-c">0</span></span><span class="pill"><b>⭐</b> <span id="race-s">0</span></span><span class="pill" id="race-score">0</span><span class="pill race-lvl" id="race-lvl"></span>');
-  const tilt = document.createElement('button'); tilt.type = 'button'; tilt.className = 'arc-chip race-tilt hidden'; tilt.textContent = t('arcade.race.tilt'); host.appendChild(tilt);
-  const st = { phase: 'pick', level: 1, lane: 0, target: 0, speed: RACE_SPEEDS[0], dist: 0, objs: [], carrots: 0, stars: 0, bump: 0, spawn: 0, t: 0, driveT: 0, tilt: false, hits: 0, hearts: 3, ended: false };
-  const api = { game: 'race', st, levelSecs: RACE_LEVEL_SECS, speeds: RACE_SPEEDS };
+  const recBtn = document.createElement('button'); recBtn.type = 'button'; recBtn.className = 'arc-chip race-flat hidden'; recBtn.textContent = t('arcade.race.recenter'); host.appendChild(recBtn);
+  const st = { phase: 'pick', level: 1, lane: 0, target: 0, speed: RACE_SPEEDS[0], dist: 0, objs: [], carrots: 0, stars: 0, bump: 0, spawn: 0, t: 0, driveT: 0, tilt: false, tap: false, hits: 0, hearts: 3, ended: false, cal: { ready: false, g0: 0, samples: 0, sum: 0 }, lastAxis: null, wantTilt: false };
+  const TILT = { dz: 5, range: 16, snap: .2, wait: 700 };
+  const api = { game: 'race', st, levelSecs: RACE_LEVEL_SECS, speeds: RACE_SPEEDS, tiltCfg: TILT };
   window.__arc = api;
 
   const LW = () => C.W * .3;
   const HY = () => C.H * .34;
   const proj = z => { const f = 1 / (1 + z * 7), p = (f - 1 / 8) / (7 / 8); return p; };
-  const steer = d => { if (st.phase !== 'run') return; st.target = clamp(Math.round(st.target) + d, -1, 1); SFX.pop(); };
+  const screenAngle = () => {
+    if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+    if (typeof window.orientation === 'number') return window.orientation;
+    return 0;
+  };
+  const tiltAxis = (e, ang) => {
+    const a = ((((ang != null ? ang : screenAngle()) % 360) + 360) % 360), b = e.beta, g = e.gamma;
+    if (b == null && g == null) return null;
+    if (a === 90) return b || 0;
+    if (a === 270) return -(b || 0);
+    if (a === 180) return -(g || 0);
+    return g || 0; // портрет и остальные углы: влево-вправо — gamma
+  };
+  const resetCal = () => { st.cal = { ready: false, g0: 0, samples: 0, sum: 0, angle: screenAngle() }; };
+  const applyTilt = v => {
+    if (!st.cal.ready) {
+      st.cal.sum += v; st.cal.samples++;
+      if (st.cal.samples >= 5) {
+        st.cal.g0 = st.cal.sum / st.cal.samples; st.cal.ready = true; st.cal.angle = screenAngle();
+        recBtn.classList.remove('hidden');
+        if (!st.hintedTilt) { st.hintedTilt = true; arcSay(host, t('arcade.race.hintTilt'), 2400); }
+      }
+      return;
+    }
+    if (st.cal.angle != null && screenAngle() !== st.cal.angle) { resetCal(); st.cal.sum = v; st.cal.samples = 1; return; }
+    let x = v - st.cal.g0;
+    if (Math.abs(x) < TILT.dz) x = 0;
+    else x = (x - Math.sign(x) * TILT.dz) / TILT.range;
+    let tgt = clamp(x, -1, 1);
+    const snapped = Math.round(tgt);
+    if (Math.abs(tgt - snapped) < TILT.snap) tgt = snapped;
+    st.target = tgt;
+  };
+  const enableTap = (say) => {
+    st.tilt = false; st.tap = true; recBtn.classList.add('hidden');
+    if (say) arcSay(host, t('arcade.race.hintTap'), 3000);
+  };
+  const enableTilt = () => { st.tilt = true; st.tap = false; };
+  const steerTap = d => { if (st.phase !== 'run' || !st.tap) return; st.target = clamp(Math.round(st.target) + d, -1, 1); SFX.pop(); };
   const onDown = e => {
-    if (st.phase !== 'run') return;
-    if (e.target === tilt || e.target.closest('.race-overlay, .arc-chip')) return;
+    if (st.phase !== 'run' || !st.tap) return;
+    if (e.target.closest('.race-overlay, .arc-chip')) return;
     e.preventDefault();
-    const r = C.cv.getBoundingClientRect(); steer(e.clientX - r.left < r.width / 2 ? -1 : 1);
+    const r = C.cv.getBoundingClientRect(); steerTap(e.clientX - r.left < r.width / 2 ? -1 : 1);
   };
   const onKey = e => {
-    if (st.phase !== 'run') return;
+    if (st.phase !== 'run' || !st.tap) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    if (e.key === 'ArrowLeft') steer(-1); if (e.key === 'ArrowRight') steer(1);
+    if (e.key === 'ArrowLeft') steerTap(-1); if (e.key === 'ArrowRight') steerTap(1);
   };
-  const onTilt = e => { if (st.phase !== 'run' || !st.tilt || e.gamma == null) return; st.target = clamp(e.gamma / 22, -1, 1); };
-  tilt.onclick = async () => {
-    if (st.tilt) { st.tilt = false; tilt.classList.remove('on'); return; }
-    try {
-      if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') throw 0; }
-      if (typeof DeviceOrientationEvent === 'undefined') throw 0;
-      st.tilt = true; tilt.classList.add('on'); arcSay(host, t('arcade.race.tiltOn'));
-    } catch (e) { arcSay(host, t('arcade.race.tiltNo'), 2600); }
+  const onTilt = e => {
+    if (st.phase !== 'run' || st.ended) return;
+    const v = tiltAxis(e);
+    if (v == null) return;
+    st.lastAxis = v;
+    if (!st.wantTilt) return;
+    if (!st.tilt) enableTilt();
+    clearTimeout(st.tiltWait);
+    applyTilt(v);
+  };
+  const onOrientChange = () => { if (st.phase === 'run' && st.tilt) resetCal(); };
+  recBtn.onclick = () => {
+    if (!st.tilt || st.phase !== 'run') return;
+    if (st.lastAxis == null) { resetCal(); return; }
+    st.cal = { ready: true, g0: st.lastAxis, samples: 5, sum: st.lastAxis * 5, angle: screenAngle() };
+    st.target = 0; SFX.pop(); arcSay(host, t('arcade.race.recentered'), 1600);
   };
   C.cv.addEventListener('pointerdown', onDown); window.addEventListener('keydown', onKey); window.addEventListener('deviceorientation', onTilt);
+  window.addEventListener('orientationchange', onOrientChange);
+  try { screen.orientation && screen.orientation.addEventListener('change', onOrientChange); } catch (e) {}
   window.addEventListener('resize', C.fit);
 
   const KINDS = ['cone', 'puddle', 'log', 'carrot', 'carrot', 'carrot', 'star'];
@@ -236,7 +285,7 @@ function gameRace(host) {
   }
   function finish() {
     if (st.phase === 'end') return;
-    st.phase = 'end'; st.ended = true; tilt.classList.add('hidden'); hud.classList.add('hidden');
+    st.phase = 'end'; st.ended = true; recBtn.classList.add('hidden'); hud.classList.add('hidden'); clearTimeout(st.tiltWait);
     const score = raceScore(st), pl = raceCur(), prevBest = pl.best || 0;
     const prevTop = (S.race.runs || []).reduce((m, r) => Math.max(m, r.score), 0);
     const isPB = score > prevBest, isChamp = score > prevTop;
@@ -250,13 +299,38 @@ function gameRace(host) {
     else SFX.pop();
   }
   function resetRun() {
-    Object.assign(st, { phase: 'run', level: 1, lane: 0, target: 0, speed: RACE_SPEEDS[0], dist: 0, objs: [], carrots: 0, stars: 0, bump: 0, spawn: .4, t: 0, driveT: 0, hits: 0, hearts: 3, ended: false, tilt: false });
-    tilt.classList.remove('on', 'hidden'); hud.classList.remove('hidden');
+    clearTimeout(st.tiltWait);
+    Object.assign(st, { phase: 'run', level: 1, lane: 0, target: 0, speed: RACE_SPEEDS[0], dist: 0, objs: [], carrots: 0, stars: 0, bump: 0, spawn: .4, t: 0, driveT: 0, hits: 0, hearts: 3, ended: false, tilt: false, tap: false, lastAxis: null, hintedTilt: false });
+    resetCal(); recBtn.classList.add('hidden'); hud.classList.remove('hidden');
     host.querySelectorAll('.race-overlay').forEach(el => el.remove());
   }
-  function startRun() {
+  async function requestTiltFromGesture() {
+    const r = raceEnsure();
+    if (r.tiltPerm === 'denied') return false;
+    try {
+      if (typeof DeviceOrientationEvent === 'undefined') { r.tiltPerm = 'denied'; save(true); return false; }
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const p = await DeviceOrientationEvent.requestPermission();
+        r.tiltPerm = (p === 'granted') ? 'granted' : 'denied';
+        save(true);
+        return p === 'granted';
+      }
+      return true;
+    } catch (err) { r.tiltPerm = 'denied'; save(true); return false; }
+  }
+  function startRun(wantTilt) {
     resetRun();
-    arcSay(host, t('arcade.race.hint'), 2600);
+    st.wantTilt = !!wantTilt;
+    if (!wantTilt) { enableTap(true); return; }
+    enableTilt();
+    st.tiltWait = setTimeout(() => {
+      if (st.phase !== 'run' || st.ended) return;
+      if (!st.cal.samples) enableTap(true);
+    }, TILT.wait);
+  }
+  async function goRace() {
+    const want = await requestTiltFromGesture();
+    startRun(want);
   }
 
   /* ----- оверлеи: выбор игрока, финиш, таблица ----- */
@@ -265,7 +339,7 @@ function gameRace(host) {
     const d = document.createElement('div'); d.className = 'race-overlay ' + cls; d.innerHTML = html; host.appendChild(d); return d;
   }
   function renderPick() {
-    st.phase = 'pick'; tilt.classList.add('hidden'); hud.classList.add('hidden');
+    st.phase = 'pick'; recBtn.classList.add('hidden'); hud.classList.add('hidden'); clearTimeout(st.tiltWait);
     const r = raceEnsure();
     const cards = r.players.map(p => {
       const sel = p.id === r.current ? ' sel' : '';
@@ -277,7 +351,7 @@ function gameRace(host) {
       const ed = e.target.closest('[data-edit]'); if (ed) { e.preventDefault(); e.stopPropagation(); renderEdit(ed.getAttribute('data-edit')); return; }
       const add = e.target.closest('[data-add]'); if (add) { renderEdit(null); return; }
       const av = e.target.closest('.race-ava[data-id]'); if (av) { S.race.current = av.getAttribute('data-id'); save(true); renderPick(); SFX.pop(); return; }
-      if (e.target.closest('.race-go')) { SFX.boing(); startRun(); return; }
+      if (e.target.closest('.race-go')) { SFX.boing(); goRace(); return; }
       if (e.target.closest('[data-board]')) { renderBoard('pick'); }
     };
   }
@@ -305,7 +379,7 @@ function gameRace(host) {
   function renderEnd(info) {
     const rec = (info.isPB || info.isChamp) ? '<div class="race-newrec">' + t('arcade.race.newBest') + '</div>' : '<div class="race-vs">' + t('arcade.race.vsBest', { n: info.prevBest }) + '</div>';
     overlay('race-end', '<div class="race-end-title">' + t('arcade.race.finish') + '</div><div class="race-end-score">' + info.score + '</div><div class="race-end-sub">' + t('arcade.race.yourScore', { n: info.score }) + '</div><div class="race-end-break"><span>🥕 ' + st.carrots + '</span><span>⭐ ' + st.stars + '</span><span>🏁 ' + Math.round(st.dist) + '</span></div>' + rec + '<button type="button" class="btn big primary race-again">' + t('arcade.race.again') + '</button><button type="button" class="race-link" data-board="1">' + t('arcade.race.records') + '</button><button type="button" class="race-link" data-switch="1">' + t('arcade.race.who') + '</button>');
-    host.querySelector('.race-again').onclick = () => { SFX.boing(); startRun(); };
+    host.querySelector('.race-again').onclick = () => { SFX.boing(); goRace(); };
     host.querySelector('[data-board]').onclick = () => renderBoard('end');
     host.querySelector('[data-switch]').onclick = () => renderPick();
   }
@@ -319,6 +393,9 @@ function gameRace(host) {
   }
 
   api.start = startRun;
+  api.go = goRace;
+  api.tiltAxis = tiltAxis;
+  api.recenter = () => recBtn.click();
   api.crash = crash;
   api.finish = finish;
   api.setLevel = n => setLevel(n, true);
@@ -352,7 +429,7 @@ function gameRace(host) {
   }
   const stopLoop = arcLoop(frame);
   renderPick();
-  return { stop() { stopLoop(); C.cv.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey); window.removeEventListener('deviceorientation', onTilt); window.removeEventListener('resize', C.fit); } };
+  return { stop() { clearTimeout(st.tiltWait); stopLoop(); C.cv.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey); window.removeEventListener('deviceorientation', onTilt); window.removeEventListener('orientationchange', onOrientChange); try { screen.orientation && screen.orientation.removeEventListener('change', onOrientChange); } catch (e) {} window.removeEventListener('resize', C.fit); } };
 }
 
 /* ================= d) Футбол: питомец на воротах ================= */

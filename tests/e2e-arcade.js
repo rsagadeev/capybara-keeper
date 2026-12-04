@@ -52,8 +52,13 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   // ---------- a) гонки ----------
   await p.click('.arc-tile[data-game="race"]'); await p.waitForSelector('#scr-game.active'); await sleep(400);
   await p.waitForSelector('.race-pick .race-go', { timeout: 5000 });
-  await p.click('.race-ava[data-id="kid"]'); await p.click('.race-go'); await sleep(700);
-  check((await arc(() => window.__arc && window.__arc.game === 'race' && window.__arc.st.phase === 'run')) === true, 'гонки запущены');
+  await p.click('.race-ava[data-id="kid"]'); await p.click('.race-go');
+  await p.waitForFunction(() => window.__arc && window.__arc.st && window.__arc.st.phase === 'run', null, { timeout: 5000 });
+  await p.waitForFunction(() => window.__arc.st.tap, null, { timeout: 2500 });
+  check(true, 'гонки запущены');
+  check(!(await vis('.race-tilt')), 'кнопки «Наклон» больше нет');
+  check((await arc(() => window.__arc.st.tap && !window.__arc.st.tilt)) === true, 'без датчика наклона — управление пальцем');
+  check((await arc(() => { const b = document.querySelector('.arc-toast'); return b && b.classList.contains('show') && b.textContent; })) === (await T('arcade.race.hintTap')), 'тост: рули пальцем');
   const box = await p.locator('#arc-host').boundingBox();
   const lane0 = await arc(() => window.__arc.st.target);
   await p.mouse.click(box.x + box.width * .85, box.y + box.height * .6); await sleep(300);
@@ -71,7 +76,6 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   const rs = await arc(() => { const s = window.__arc.st; return { d: s.dist, c: s.carrots, st: s.stars, h: s.hits }; });
   check(rs.d > 5, 'машинка едет (дистанция ' + rs.d.toFixed(1) + ')');
   check(rs.c >= 1, 'собраны морковки: ' + rs.c + ', звёзды: ' + rs.st + ', столкновений: ' + rs.h);
-  check(await vis('.race-tilt'), 'есть кнопка «Наклон»');
   await p.click('#btn-game-back'); await p.waitForSelector('#scr-arcade.active');
   check((await arc(() => ARC.id)) == null, 'кнопка «Меню» останавливает игру');
 

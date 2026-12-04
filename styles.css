@@ -764,3 +764,7 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .race-pbs{width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
 .rb-pb{display:flex;justify-content:space-between;background:#fff;border-radius:16px;padding:10px 14px;font-weight:800;box-shadow:var(--shadow-s)}
 #fx-layer{pointer-events:none}
+
+/* v0.9.2: руль наклоном, кнопка «Ровно» вместо переключателя «Наклон» */
+.race-flat{font-size:14px}
+.race-tilt{display:none}
