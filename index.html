@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.2';
+window.APP_VERSION = 'v0.9.3';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -553,6 +553,8 @@ window.APP_VERSION = 'v0.9.2';
         <button class="btn primary" id="btn-new-photo"><i class="ic" data-icon="camera"></i><span id="btn-set-photo-t" data-i18n="settings.photo"></span></button>
         <button class="btn" id="btn-set-gallery"><span data-i18n="settings.photoGallery"></span></button>
         <button class="btn link hidden" id="btn-restore-demo" data-i18n="settings.photoRestore"></button>
+        <button class="btn" id="btn-remake-eyes" data-i18n="settings.remakeEyes"></button>
+        <p class="small-text" data-i18n="settings.remakeEyesHint"></p>
         <p class="small-text" data-i18n="settings.photoTips"></p>
       </div>
       <div class="card col gap">

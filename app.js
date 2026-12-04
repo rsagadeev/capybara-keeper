@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.2';
+const APP_VER = window.APP_VERSION || 'v0.9.3';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -72,6 +72,8 @@ let S;
 function load() {
   try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch (e) { S = defaults(); }
+  if (S.pet) { delete S.pet._eyesChecked; delete S.pet._eyesChecking; }
+  (S.looks || []).forEach(l => { if (l.pet) { delete l.pet._eyesChecked; delete l.pet._eyesChecking; } });
   S.settings = Object.assign(defaults().settings, S.settings || {});
   S.settings.games = Object.assign({ feed: true, ball: true, bath: true, brush: true }, S.settings.games || {});
   if (!Object.values(S.settings.games).some(Boolean)) S.settings.games = { feed: true, ball: true, bath: true, brush: true };
@@ -223,7 +225,8 @@ class Pet {
     if (p.over) { this.over.src = p.over; this.over.classList.remove('hidden'); } else { this.over.removeAttribute('src'); this.over.classList.add('hidden'); }
     if (typeof rigSetup === 'function') rigSetup(this, p);
     if (p.kind === 'demo' && p.asset === DEMO_ASSET) p.lidColor = ['#C88E5A', '#9B673A'];
-    this.drawLids(p);
+    if (p._eyesChecking || (typeof eyesLookTooHigh === 'function' && eyesLookTooHigh(p) && !p._eyesChecked)) { if (this.lidsSvg) this.lidsSvg.style.display = 'none'; }
+    else this.drawLids(p);
     this.placeMouth(p);
     this.setHat(p.hat, false);
   }
@@ -412,7 +415,13 @@ function finishImage(srcCanvas, extra) {
   o.imageSmoothingQuality = 'high'; o.drawImage(c, x0, y0, w, h, dx, dy, dw, dh);
   draftPet = { img: out.toDataURL('image/png'), headTop: dy / 512, eyes: null, eyeR: .045, hatX: .5, kind: 'photo', asset: null, _canvas: out };
   if (extra && extra.restyled) draftPet.restyled = true;
-  autoPlaceFace(draftPet, out);
+  let hint = null;
+  const mk = marksPayload();
+  if (mk && extra && extra.restyled) { // отметки с исходного фото переносим через обрезку нового рисунка (композиция обычно та же)
+    const mapX = x => (dx + (x * 512 - x0) * k) / 512, mapY = y => (dy + (y * 512 - y0) * k) / 512;
+    hint = { y: (mapY(mk.leftEye.y) + mapY(mk.rightEye.y)) / 2, dx: Math.abs(mapX(mk.rightEye.x) - mapX(mk.leftEye.x)), loose: true };
+  }
+  autoPlaceFace(draftPet, out, hint);
   openEyes();
 }
 
@@ -545,12 +554,66 @@ function initMarks() {
   $('#btn-marks-skip').onclick = () => { faceMarks = {}; goAfterMarks(); };
   $('#btn-marks-next').onclick = () => goAfterMarks();
 }
-/* На плюшевом рисунке ищем пару тёмных глазок; если есть отметки с фото — переносим нос и рот. */
+/* Силуэт игрушки на холсте 512: верх, низ, ширина. Нужен, чтобы не принять шапку/лоб за глаза. */
+function petSilhouette(cv) {
+  const W = 512, g = cv.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, W, W).data;
+  let x0 = W, y0 = W, x1 = -1, y1 = -1;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 60) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  return { top: y0 / W, bot: (y1 + 1) / W, left: x0 / W, right: (x1 + 1) / W, h: (y1 - y0 + 1) / W, w: (x1 - x0 + 1) / W, cx: (x0 + x1) / 2 / W };
+}
+/* Зрачок темнее кольца меха вокруг. Светлые глаза тоже проходят, если центр заметно темнее окружения. */
+function eyePixelOk(cv, pt, r) {
+  const W = 512, g = cv.getContext('2d', { willReadFrequently: true });
+  const cx = Math.round(pt.x * W), cy = Math.round(pt.y * W), R = Math.max(6, Math.round((r || .045) * W));
+  const lumAt = (px, py) => {
+    if (px < 0 || py < 0 || px >= W || py >= W) return null;
+    const d = g.getImageData(px, py, 1, 1).data; if (d[3] < 80) return null;
+    return 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2];
+  };
+  let c = 0, n = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const L = lumAt(cx + dx, cy + dy); if (L != null) { c += L; n++; } }
+  if (!n) return false;
+  const center = c / n;
+  let ring = 0, rn = 0;
+  for (let a = 0; a < 360; a += 20) {
+    const rad = R * 1.65, L = lumAt(Math.round(cx + Math.cos(a * Math.PI / 180) * rad), Math.round(cy + Math.sin(a * Math.PI / 180) * rad));
+    if (L != null) { ring += L; rn++; }
+  }
+  if (!rn) return center < 90;
+  return center < ring / rn - 16 || center < 70;
+}
+/* Веки на шапке: якорь слишком близко к макушке (CSS-шапка сидит у headTop + 0.085). */
+function eyesLookTooHigh(p, sil) {
+  if (!p || !p.eyes || p.eyes.length !== 2) return false;
+  const midy = (p.eyes[0].y + p.eyes[1].y) / 2;
+  if (sil) return midy < sil.top + 0.16 * sil.h;
+  return midy < (p.headTop || 0) + 0.14;
+}
+function eyesNeedRepair(cv, p) {
+  if (!p || !p.eyes || p.eyes.length !== 2) return true;
+  const midy = (p.eyes[0].y + p.eyes[1].y) / 2, dx = Math.abs(p.eyes[1].x - p.eyes[0].x), dy = Math.abs(p.eyes[1].y - p.eyes[0].y);
+  if (dx < 0.06 || dx > 0.5 || dy > 0.14) return true;
+  const sil = petSilhouette(cv);
+  if (eyesLookTooHigh(p, sil)) return true;
+  if (sil && midy > sil.top + 0.50 * sil.h) return true;
+  const r = p.eyeR || .045;
+  if (!eyePixelOk(cv, p.eyes[0], r) || !eyePixelOk(cv, p.eyes[1], r)) return true;
+  return false;
+}
+/* На плюшевом рисунке ищем пару тёмных глазок. Не режем поиск по y=0.36 — у фото-игрушки глаза часто ниже.
+   Пары на макушке/в шапке отбрасываем; если есть подсказка (отметки или глаза оригинала) — предпочитаем её. */
 function detectPlushEyes(cv, hint) {
   const W = 512, g = cv.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, W, W).data;
+  const sil = petSilhouette(cv);
+  const capY = sil ? sil.top + 0.16 * sil.h : 0.18, bellyY = sil ? sil.top + 0.50 * sil.h : 0.62;
+  const faceY = sil ? sil.top + 0.28 * sil.h : 0.34;
   const seen = new Uint8Array(W * W), blobs = [];
-  const isEye = i => d[i + 3] > 200 && (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) < 55 && d[i] < 80;
-  for (let y = 36; y < 310; y++) for (let x = 36; x < 476; x++) {
+  const isEye = i => d[i + 3] > 200 && (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) < 62 && d[i] < 90;
+  const y0 = Math.max(16, Math.floor((sil ? sil.top : 0) * W) + 8), y1 = Math.min(450, Math.ceil((sil ? sil.bot : 1) * W) - 8);
+  for (let y = y0; y < y1; y++) for (let x = 24; x < 488; x++) {
     const p = y * W + x; if (seen[p] || !isEye(p * 4)) continue;
     let minx = x, maxx = x, miny = y, maxy = y, sx = 0, sy = 0, n = 0, st = [p];
     while (st.length) {
@@ -566,18 +629,54 @@ function detectPlushEyes(cv, hint) {
     blobs.push({ x: (sx / n) / W, y: (sy / n) / W, n, r: Math.max(bw, bh) / 2 / W });
   }
   let best = null, bestScore = -999;
+  const hintY = hint && hint.y, hintDx = hint && hint.dx, hintWin = hint && hint.loose ? 0.16 : (hint ? 0.12 : 0);
   for (let i = 0; i < blobs.length; i++) for (let j = i + 1; j < blobs.length; j++) {
     const A = blobs[i], B = blobs[j], dx = Math.abs(A.x - B.x), dy = Math.abs(A.y - B.y), midy = (A.y + B.y) / 2;
-    if (hint) { if (dx < 0.06 || dy > 0.035 || Math.abs(midy - hint.y) > 0.07 || dx < hint.dx * 0.6 || dx > hint.dx * 1.6) continue; } // «образ»: глаза ищем только там, где они были у оригинала
-    else if (dx < 0.08 || dx > 0.42 || dy > 0.13 || midy > 0.36) continue;
+    if (dx < 0.06 || dx > 0.48 || dy > 0.14) continue;
+    if (midy < capY || midy > bellyY) continue; // шапка / туловище
+    if (hintY != null && Math.abs(midy - hintY) > Math.max(hintWin, 0.12)) continue;
+    if (hintDx && (dx < hintDx * 0.5 || dx > hintDx * 1.8)) continue;
     const ratio = Math.max(A.n, B.n) / Math.max(Math.min(A.n, B.n), 1);
     if (ratio > 10) continue;
-    const score = 1 / (dy + 0.01) + Math.min(A.n, B.n) / 200 + (0.25 - Math.abs(dx - 0.2)) * 3 - (ratio - 1) * 0.25 - midy * 2;
+    let score = 1 / (dy + 0.01) + Math.min(A.n, B.n) / 200 + (0.24 - Math.abs(dx - 0.22)) * 3 - (ratio - 1) * 0.25 - Math.abs(midy - faceY) * 2;
+    if (hintY != null) score += 4 * (1 - Math.min(1, Math.abs(midy - hintY) / 0.16));
     if (score > bestScore) { bestScore = score; best = [A, B]; }
   }
   if (!best) return null;
   const [a, b] = best[0].x < best[1].x ? best : [best[1], best[0]];
   return { eyes: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], eyeR: Math.max(.025, Math.min(.08, (a.r + b.r) * 0.7)) };
+}
+/* Общий якорь глаз для век, очков и нарядов. */
+function resolveEyes(p, cv, hint) {
+  const orig = ((S.looks || []).find(l => l.orig) || { pet: (p && p.lookId) ? null : p }).pet;
+  const oe = orig && orig.eyes && orig.eyes.length === 2 ? orig.eyes : null;
+  let h = hint || null;
+  const origProbe = oe ? { eyes: oe, eyeR: orig.eyeR || .045, headTop: orig.headTop || (p && p.headTop) } : null;
+  const sameFrame = !!(p && orig && (orig === p || (orig.img && p.img && orig.img === p.img)));
+  if (!h && oe && !(sameFrame && eyesNeedRepair(cv, origProbe))) {
+    const H0 = .988 - (orig.headTop || 0), H1 = .988 - (p.headTop || 0);
+    const fr = ((oe[0].y + oe[1].y) / 2 - (orig.headTop || 0)) / Math.max(0.2, H0);
+    h = { y: (p.headTop || 0) + fr * H1, dx: Math.abs(oe[1].x - oe[0].x) / Math.max(0.2, H0) * H1, loose: true };
+  }
+  let det = null;
+  if (p && p.eyes && eyesNeedRepair(cv, p)) det = detectPlushEyes(cv, null); // свои неверные отметки не сужают поиск
+  if (!det) det = detectPlushEyes(cv, h);
+  if (!det) det = detectPlushEyes(cv, null);
+  if (det && h && h.y != null) { // пара на пузике не должна перебивать подсказку с оригинала
+    const mid = (det.eyes[0].y + det.eyes[1].y) / 2;
+    if (Math.abs(mid - h.y) > 0.20) det = null;
+  }
+  if (det && !eyesNeedRepair(cv, { eyes: det.eyes, eyeR: det.eyeR, headTop: p && p.headTop })) {
+    return { eyes: det.eyes, eyeR: det.eyeR, guess: false };
+  }
+  if (oe && h && h.y != null) {
+    const sil = petSilhouette(cv);
+    let y = h.y;
+    if (sil && y < sil.top + 0.16 * sil.h) y = sil.top + 0.28 * sil.h;
+    const cx = (oe[0].x + oe[1].x) / 2, dx = h.dx || Math.abs(oe[1].x - oe[0].x);
+    return { eyes: [{ x: cx - dx / 2, y }, { x: cx + dx / 2, y }], eyeR: orig.eyeR || .045, guess: true };
+  }
+  return null;
 }
 function mapFace(src, outEyes) {
   const sL = src.leftEye, sR = src.rightEye, oL = outEyes[0], oR = outEyes[1];
@@ -587,9 +686,11 @@ function mapFace(src, outEyes) {
   const rot = p => { const dx = p.x - sL.x, dy = p.y - sL.y; return { x: oL.x + scale * (dx * cs - dy * sn), y: oL.y + scale * (dx * sn + dy * cs) }; };
   return { nose: rot(src.nose), mouth: rot(src.mouth) };
 }
-function autoPlaceFace(pet, cv) {
-  const det = detectPlushEyes(cv);
+function autoPlaceFace(pet, cv, hint) {
   const mk = marksPayload();
+  let h = hint || null;
+  if (!h && mk) h = { y: (mk.leftEye.y + mk.rightEye.y) / 2, dx: Math.abs(mk.rightEye.x - mk.leftEye.x), loose: true };
+  const det = detectPlushEyes(cv, h) || detectPlushEyes(cv, null);
   let eyes = det && det.eyes, eyeR = det && det.eyeR;
   if (!eyes && mk && !pet.restyled) { // исходное фото: отметки уже в той же системе координат
     eyes = [mk.leftEye, mk.rightEye]; eyeR = Math.max(.025, Math.min(.08, Math.hypot(mk.rightEye.x - mk.leftEye.x, mk.rightEye.y - mk.leftEye.y) * .22));
@@ -605,9 +706,9 @@ function autoPlaceFace(pet, cv) {
   }
   pet._faceSource = 'auto';
 }
-let draftPet = null, eyeTaps = [];
+let draftPet = null, eyeTaps = [], eyesRemake = false;
 function openEyes() {
-  $('#scr-eyes [data-back]').dataset.back = draftPet.restyled ? 'scr-magic' : 'scr-bg';
+  $('#scr-eyes [data-back]').dataset.back = eyesRemake ? 'scr-settings' : (draftPet.restyled ? 'scr-magic' : 'scr-bg');
   $('#eyes-img').src = draftPet.img; eyeTaps = []; $('#eyes-marks').innerHTML = '';
   const hint = $('#scr-eyes .hint');
   if (draftPet.eyes && draftPet.eyes.length === 2) {
@@ -631,13 +732,21 @@ function initEyes() {
     if (eyeTaps.length === 2) $('#btn-eyes-next').disabled = false;
   });
   $('#btn-eyes-reset').onclick = () => { eyeTaps = []; $('#eyes-marks').innerHTML = ''; $('#btn-eyes-next').disabled = true; if (draftPet) draftPet._faceSource = 'manual'; const h = $('#scr-eyes .hint'); if (h) h.textContent = t('eyes.hint'); };
-  $('#btn-eyes-skip').onclick = () => { draftPet.eyes = null; openName(); };
+  $('#btn-eyes-skip').onclick = () => { if (eyesRemake) { eyesRemake = false; draftPet = null; show('scr-settings'); return; } draftPet.eyes = null; openName(); };
   $('#btn-eyes-next').onclick = () => {
     const [a, b] = eyeTaps[0].x < eyeTaps[1].x ? eyeTaps : [eyeTaps[1], eyeTaps[0]];
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     draftPet.eyes = [a, b]; draftPet.eyeR = Math.max(.025, Math.min(.08, dist * .22)); draftPet.hatX = (a.x + b.x) / 2;
     if (draftPet._faceSource !== 'auto') delete draftPet.mouth;
     draftPet.lidColor = [a, b].map(pt => sampleLidColor(draftPet._canvas, pt.x, pt.y, draftPet.eyeR));
+    if (eyesRemake) {
+      ['eyes', 'eyeR', 'hatX', 'lidColor'].forEach(k => { S.pet[k] = draftPet[k]; });
+      delete S.pet.eyesGuess; S.pet._eyesChecked = true;
+      const entry = (S.looks || []).find(l => l.id === S.pet.lookId) || (S.looks || []).find(l => l.orig);
+      if (entry && entry.pet) { entry.pet.eyes = S.pet.eyes; entry.pet.eyeR = S.pet.eyeR; entry.pet.hatX = S.pet.hatX; entry.pet.lidColor = S.pet.lidColor; delete entry.pet.eyesGuess; }
+      save(); refreshPets(); eyesRemake = false; draftPet = null;
+      show('scr-settings'); toast(t('settings.eyesSaved')); return;
+    }
     openName();
   };
 }
@@ -1516,12 +1625,11 @@ function lookFromImage(im, scene) {
   try { // глаза: только если нашлась пара там, где глаза были у оригинала (иначе веки не рисуем — лучше без моргания, чем в ушах)
     const o = ((S.looks || []).find(l => l.orig) || { pet: S.pet }).pet, oe = o && o.eyes;
     if (oe && oe.length === 2) {
-      const H0 = .988 - (o.headTop || 0), H1 = .988 - look.headTop;
-      const fr = ((oe[0].y + oe[1].y) / 2 - (o.headTop || 0)) / H0, dxr = Math.abs(oe[1].x - oe[0].x) / H0;
-      const det = detectPlushEyes(cv, { y: look.headTop + fr * H1, dx: dxr * H1 });
-      if (det) {
-        look.eyes = det.eyes; look.eyeR = det.eyeR; look.hatX = (det.eyes[0].x + det.eyes[1].x) / 2;
-        look.lidColor = det.eyes.map(pt => sampleLidColor(cv, pt.x, pt.y, det.eyeR));
+      const found = resolveEyes(look, cv);
+      if (found) {
+        look.eyes = found.eyes; look.eyeR = found.eyeR; look.eyesGuess = found.guess || undefined;
+        look.hatX = (found.eyes[0].x + found.eyes[1].x) / 2;
+        look.lidColor = found.eyes.map(pt => sampleLidColor(cv, pt.x, pt.y, found.eyeR));
       }
     }
   } catch (e) {}
@@ -1540,13 +1648,24 @@ function addLook(look, title) {
   if (dropped) toast(t('makeover.wardrobe.full'));
   return e;
 }
+
+function openRemakeEyes() {
+  if (!S.pet || !S.pet.img) return;
+  const im = new Image();
+  im.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, 0, 0, 512, 512);
+    draftPet = Object.assign({}, snapshotPet(), { name: S.pet.name, img: S.pet.img, _canvas: cv });
+    eyesRemake = true; openEyes();
+  };
+  im.src = S.pet.img;
+}
 function applyLook(id) {
   const e = (S.looks || []).find(l => l.id === id); if (!e) return false;
   const keep = { name: S.pet.name, hat: S.pet.hat };
   LOOK_FIELDS.forEach(k => delete S.pet[k]);
   Object.assign(S.pet, JSON.parse(JSON.stringify(e.pet)), keep);
   if (e.orig) delete S.pet.lookId; else S.pet.lookId = e.id;
-  e.status = 'ok'; save(); refreshPets(); renderHome();
+  delete S.pet._eyesChecked; e.status = 'ok'; save(); refreshPets(); renderHome();
   return true;
 }
 function mkDone(q, tok) {
@@ -1644,13 +1763,14 @@ function init() {
   $('#btn-parent-photo').onclick = () => { SFX.click(); openPhoto('scr-parent'); };
   $('#btn-new-photo').onclick = () => { SFX.click(); openPhoto('scr-settings'); };
   $('#btn-set-gallery').onclick = () => pickGallery('scr-settings');
+  $('#btn-remake-eyes').onclick = () => { SFX.click(); openRemakeEyes(); };
   $('#btn-photo-camera').onclick = () => pickCamera(photoFrom || 'scr-home');
   $('#btn-photo-gallery').onclick = () => pickGallery(photoFrom || 'scr-home');
   $('#btn-photo-back').onclick = () => show(photoFrom || 'scr-home');
   $('#btn-photo-restore').onclick = () => { SFX.click(); useDemo({ keep: true }); };
   $('#btn-restore-demo').onclick = () => { SFX.click(); photoFrom = 'scr-settings'; useDemo({ keep: true }); };
   initCrop(); initBg(); initMarks(); initMagic(); initEyes();
-  $$('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back));
+  $$('[data-back]').forEach(b => b.onclick = () => { if (b.closest('#scr-eyes')) eyesRemake = false; show(b.dataset.back); });
   $('#btn-install-skip').onclick = () => { try { sessionStorage.setItem('capy-skip-install', '1'); } catch (e) {} show(S.onboarded && S.pet ? 'scr-home' : 'scr-welcome'); };
   $('#btn-name-next').onclick = () => {
     const n = $('#pet-name').value.trim(); if (!n) { toast(t('name.need')); $('#pet-name').focus(); return; }
