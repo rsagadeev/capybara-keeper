@@ -1,4 +1,4 @@
-/* v0.9.10 — «Играть с Капибарой»: меню и 5 игр (гонки, ловля, кубический мир, превращение, футбол).
+/* v0.9.11 — «Играть с Капибарой»: меню и 5 игр (гонки, ловля, кубический мир, превращение, футбол).
    Таймер сессии идёт как обычно: когда пора — app.js откроет напоминание, а show() остановит текущую игру.
    Кубический мир (three.js) грузится только при входе в него (walk3d.js). */
 'use strict';
@@ -670,9 +670,15 @@ function gameCatch(host) {
   const hud = arcHud(host, '<span class="pill catch-hearts" id="catch-h"></span><span class="pill" id="catch-score">0</span><span class="pill"><b>🥕</b> <span id="catch-f">0</span></span><span class="pill"><b>⭐</b> <span id="catch-s">0</span></span><span class="pill race-lvl" id="catch-lvl"></span><button type="button" class="pill catch-lcd-btn" id="catch-lcd"></button>');
   const lcdBtn = $('#catch-lcd', hud); lcdBtn.textContent = t(lcdOn ? 'arcade.catch.lcdOn' : 'arcade.catch.lcdOff');
   const pads = document.createElement('div'); pads.className = 'catch-pads';
+  const PAD_ARROWS = [
+    '<svg class="catch-pad-arrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M34 34L14 14M14 14h16M14 14v16" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    '<svg class="catch-pad-arrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M34 14L14 34M14 34h16M14 34v-16" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    '<svg class="catch-pad-arrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 34L34 14M34 14h-16M34 14v16" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    '<svg class="catch-pad-arrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 14L34 34M34 34h-16M34 34v-16" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  ];
   ;[['tl',0],['bl',1],['tr',2],['br',3]].forEach(([k, i]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'catch-pad ' + k; b.dataset.pos = String(i);
-    b.innerHTML = ['↖','↙','↗','↘'][i]; b.setAttribute('aria-label', t('arcade.catch.pad', { n: i + 1 }));
+    b.innerHTML = PAD_ARROWS[i]; b.setAttribute('aria-label', t('arcade.catch.pad', { n: i + 1 }));
     pads.appendChild(b);
   });
   host.appendChild(pads);
@@ -685,8 +691,8 @@ function gameCatch(host) {
   const scoreOf = () => catchScore(st);
   const chuteOf = i => {
     const W = C.W, H = C.H, left = i < 2, top = i % 2 === 0;
-    const sx = left ? W * .16 : W * .84, sy = top ? H * .32 : H * .64;
-    const bx = left ? W * .34 : W * .66, by = top ? H * .49 : H * .75;
+    const sx = left ? W * .18 : W * .82, sy = top ? H * .30 : H * .58;
+    const bx = left ? W * .38 : W * .62, by = top ? H * .47 : H * .68;
     const ex = bx + (left ? -14 : 14), ey = by - 12;
     return { sx, sy, ex, ey, bx, by, left, top };
   };
@@ -701,8 +707,8 @@ function gameCatch(host) {
     const bx = lerp(lerp(p0.bx, p2.bx, sx), lerp(p1.bx, p3.bx, sx), hy);
     const by = lerp(lerp(p0.by, p2.by, sx), lerp(p1.by, p3.by, sx), hy);
     const hop = Math.sin(Math.max(0, st.hop) * Math.PI) * 16;
-    const cx = W / 2 + st.side * W * .13;
-    const cy = lerp(H * .52, H * .72, hy) - hop;
+    const cx = W / 2 + st.side * W * .10;
+    const cy = lerp(H * .50, H * .66, hy) - hop;
     return { bx, by, cx, cy, side: st.side, high: st.high, want: st.want, pos: st.pos };
   }
   function snapVisual(i) {
