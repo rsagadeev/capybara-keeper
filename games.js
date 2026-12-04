@@ -46,7 +46,33 @@ function stopGame() {
   G = null;
 }
 function setPanels(which) { ['game-intro', 'game-tray', 'game-end'].forEach(id => $('#' + id).classList.toggle('hidden', id !== 'game-' + which)); }
-function renderDots() { $('#game-dots').innerHTML = Array.from({ length: GAME_TOTAL }, (_, i) => `<i class="${G && i < G.steps ? 'on' : ''}"></i>`).join(''); }
+function burstBarSparkles(bar, pct) {
+  const track = bar.querySelector('.game-bar-track'); if (!track) return;
+  const r = track.getBoundingClientRect(), br = bar.getBoundingClientRect();
+  const x = Math.max(18, Math.min(r.width - 8, r.width * pct)) + (r.left - br.left);
+  const y = r.height / 2 + (r.top - br.top);
+  for (let i = 0; i < 5; i++) {
+    const s = document.createElement('span'); s.className = 'game-bar-spark'; s.textContent = i % 2 ? '✨' : '★';
+    const ang = -Math.PI * .15 - Math.random() * Math.PI * .7, dist = 16 + Math.random() * 22;
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    s.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(1) + 'px');
+    s.style.setProperty('--dy', (Math.sin(ang) * dist).toFixed(1) + 'px');
+    s.style.animationDelay = (i * 40) + 'ms';
+    bar.appendChild(s); setTimeout(() => s.remove(), 800);
+  }
+}
+function renderProgress(opts) {
+  opts = opts || {};
+  const el = $('#game-progress'), fill = $('#game-bar-fill'); if (!el || !fill) return;
+  const n = G ? G.steps : 0, pct = Math.max(0, Math.min(1, n / GAME_TOTAL));
+  fill.style.width = (pct * 100) + '%';
+  el.setAttribute('aria-valuenow', String(n));
+  el.classList.toggle('is-done', n >= GAME_TOTAL);
+  if (opts.advance && n > 0) {
+    el.classList.remove('is-pop'); void el.offsetWidth; el.classList.add('is-pop');
+    burstBarSparkles(el, pct);
+  }
+}
 function resetStage(id) {
   const pet = gpet(); pet.className = 'game-pet g-' + id; pet.style.removeProperty('--full'); pet.style.transform = '';
   gover().innerHTML = ''; gfx().innerHTML = ''; $('#game-tray').innerHTML = '';
@@ -69,8 +95,8 @@ function openMission(fresh) {
   if (G && G.sid === a.id && $('#scr-mission').classList.contains('active')) return; // игра уже идёт или закончилась
   stopGame(); G = { sid: a.id, id: a.game, steps: 0, busy: false, done: false, started: false, timers: [], cleanup: [] };
   show('scr-mission'); missionPet.refresh();
-  resetStage(a.game); renderDots();
-  if (a.gameDone) { missionPet.mood('sleep'); G.done = true; G.steps = GAME_TOTAL; renderDots(); showEnd(); return; }
+  resetStage(a.game); renderProgress();
+  if (a.gameDone) { missionPet.mood('sleep'); G.done = true; G.steps = GAME_TOTAL; renderProgress(); showEnd(); return; }
   renderIntro();
 }
 function renderIntro() {
@@ -99,7 +125,7 @@ function armHint() {
 /* ---------- общий шаг: питомец становится сытее/сонливее ---------- */
 function gameStep() {
   const g = G; if (!g || g.done) return;
-  g.steps++; renderDots();
+  g.steps++; renderProgress({ advance: true });
   const n = g.steps, id = g.id;
   gpet().style.setProperty('--full', n);
   if (id === 'feed') drowsy(n * .09); else if (id === 'ball') drowsy(n * .12); else if (id === 'brush') drowsy(n * .13); else if (id === 'bath' && n >= 3) drowsy((n - 2) * .1);
@@ -114,7 +140,7 @@ function finishGame(skip) {
   const a = S.active; if (a && !skip) { a.gameDone = true; save(); }
   setPanels('none'); gfx().innerHTML = '';
   g.cleanup.forEach(f => { try { f(); } catch (e) {} }); g.cleanup = [];
-  g.steps = GAME_TOTAL; renderDots();
+  const wasShort = g.steps < GAME_TOTAL; g.steps = GAME_TOTAL; renderProgress({ advance: wasShort });
   const par = (S.settings.parents[a ? a.parentIdx : 0] || S.settings.parents[0]), v = { name: N(), to: par.dat };
   SFX.chime(); missionPet.badge.textContent = ''; missionPet.hearts('❤️', 5); missionPet.play('boing');
   missionPet.say(t(`games.${g.id}.thanksShort`, v), t(`games.${g.id}.thanks`, v), 7000);

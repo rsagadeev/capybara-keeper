@@ -125,7 +125,7 @@ window.LOCALES.en = {
   },
   remind: { title: 'Wow, time flew by!', go: 'Play with Capy!' },
   mission: {
-    ready: 'Hand over the phone', early: 'Finishing early — {name} is so happy!',
+    ready: 'Hand over the phone', early: 'Finishing early — {name} is so happy!', progress: 'How close the game with the pet is to being finished',
   },
   games: {
     feed: {

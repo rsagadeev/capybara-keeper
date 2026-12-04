@@ -25,6 +25,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
     console.log('--- игра: ' + id);
     await open(id); await p.waitForSelector('#scr-mission.active'); await sleep(1000);
     check(await p.locator('#btn-game-start').isVisible() && !(await p.locator('#btn-ready').isVisible()), id + ': приглашение поиграть');
+    check((await p.locator('#game-dots, .game-dots').count()) === 0 && await p.locator('#game-progress').isVisible(), id + ': вместо точек — большая шкала над питомцем');
     check((await p.textContent('#btn-game-start-t')) === (await T(`games.${id}.start`)), id + ': кнопка «' + (await p.textContent('#btn-game-start-t')) + '»');
     await shot(`08-game-${id}-1-intro`);
     await p.click('#btn-game-start'); await sleep(800);
