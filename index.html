@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.6';
+window.APP_VERSION = 'v0.9.7';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -438,7 +438,7 @@ window.APP_VERSION = 'v0.9.6';
     </div>
   </section>
 
-  <!-- ===== Спасибо + звезда + настоящая игра ===== -->
+  <!-- ===== Спасибо + звезда ===== -->
   <section class="screen" id="scr-result">
     <div class="result-top" id="result-top">
       <div class="result-hero"><div class="pet-host tiny" id="pet-res-host"></div><div class="big-star" id="big-star"><i class="ic" data-icon="star"></i></div></div>
@@ -446,10 +446,6 @@ window.APP_VERSION = 'v0.9.6';
       <div class="result-sub" id="result-sub"></div>
     </div>
     <div class="pad col gap">
-      <div class="card col gap play-card">
-        <div class="panel-label" data-i18n="result.playLabel"></div>
-        <div class="mission-row"><div class="mission-ico" id="play-ico"></div><div class="mission-text" id="play-idea"></div></div>
-      </div>
       <div class="card col gap diary-card">
         <h3 data-i18n="result.diaryTitle"></h3>
         <div class="field"><span data-i18n="result.conflict"></span><div class="scale" id="res-tantrum"></div></div>

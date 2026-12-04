@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.6';
+const APP_VER = window.APP_VERSION || 'v0.9.7';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -994,22 +994,6 @@ async function restoreFromServer() {
   } catch (e) { if (S.active && !S.active.server) { S.active.server = 'error'; save(); renderSessionBits(); } }
 }
 
-/* ================= Идеи игр без телефона (небольшая строка после звезды) ================= */
-// ctx: где подходит; min/max: возраст (включительно). Сами игры с капибарой — в games.js
-const PLAYS = [
-  { id: 'tower', ico: '🧱', ctx: ['home'], max: 9 }, { id: 'color5', ico: '🎨', ctx: ['home', 'guests'] }, { id: 'draw', ico: '🖍️', ctx: ['home', 'restaurant', 'guests'] },
-  { id: 'pillow', ico: '🏠', ctx: ['home'] }, { id: 'story', ico: '📖', ctx: ['home', 'guests', 'travel', 'restaurant'], min: 4 }, { id: 'toy', ico: '🧸', ctx: ['home', 'guests'], max: 9 },
-  { id: 'warmup', ico: '🤸', ctx: ['home', 'guests'] }, { id: 'parentgame', ico: '🎲', ctx: ['home', 'guests', 'restaurant', 'travel'] },
-  { id: 'ispy', ico: '👀', ctx: ['travel', 'restaurant', 'guests'] }, { id: 'words', ico: '🔤', ctx: ['travel', 'restaurant'], min: 6 },
-  { id: 'napkin', ico: '✏️', ctx: ['restaurant'] }, { id: 'clap', ico: '👏', ctx: ['restaurant', 'travel', 'home'] },
-];
-const fits = (m, ctx, age) => m.ctx.includes(ctx) && (m.min == null || age >= m.min) && (m.max == null || age <= m.max);
-function pickPlay(ctx, age, exclude) {
-  let pool = PLAYS.filter(p => fits(p, ctx, age) && p.id !== exclude); if (!pool.length) pool = PLAYS.filter(p => p.id !== exclude);
-  return pool[Math.random() * pool.length | 0].id;
-}
-const playMeta = id => PLAYS.find(p => p.id === id) || PLAYS[0];
-
 /* ================= Главный экран: сон в домике ================= */
 let homePet, playPet, waitPet, remindPet, missionPet, handPet, resPet;
 function nextReward() { const sorted = [...S.rewards].sort((a, b) => a.cost - b.cost); return sorted.find(r => r.cost > S.stars) || sorted[sorted.length - 1]; }
@@ -1241,7 +1225,7 @@ function confirmReturn() {
     actualMin: Math.round((now - a.start) * SPEED / 600) / 100, endAt: new Date(a.end).toISOString(), handedAt: new Date(now).toISOString(),
     delaySec: Math.max(0, Math.round((now - a.end) * SPEED / 1000)), onTime, early: !!a.early, parentEnded: !!a.parentEnded, star: true,
     ctx: a.ctx, test: !!a.test, mission: a.game || null, missionCat: a.game || null, missionText: a.game ? t(`games.${a.game}.title`, { name: N() }) : '', game: a.game || null,
-    play: pickPlay(a.ctx, S.settings.age), tantrum: null, missionDone: !!a.gameDone, notes: '', phase: S.settings.mode,
+    tantrum: null, missionDone: !!a.gameDone, notes: '', phase: S.settings.mode,
   };
   S.sessions.push(rec); S.stars++; S.starsEarned++;
   cancelServer(a.id, 'returned');
@@ -1256,16 +1240,14 @@ function openResult(rec) {
   const next = S.rewards.filter(r => r.cost > S.stars).sort((a, b) => a.cost - b.cost)[0];
   const can = S.rewards.filter(r => r.cost <= S.stars).sort((a, b) => b.cost - a.cost)[0];
   $('#result-sub').textContent = can ? t('result.canGet', { stars: S.stars, title: rTitle(can), icon: can.icon }) : next ? t('result.toNext', { stars: S.stars, left: next.cost - S.stars, title: rTitle(next), icon: next.icon }) : t('result.stars', { stars: S.stars });
-  showPlayIdea(rec);
   speak(t('result.thanksVoice', { name: N() }));
   scale($('#res-tantrum'), 0, 5, null, v => { resRec.tantrum = v; });
   $('#res-notes').value = '';
 }
-function showPlayIdea(rec) { const p = playMeta(rec.play); $('#play-ico').textContent = p.ico; $('#play-idea').textContent = t('plays.' + p.id); }
 function saveResult() {
   const r = S.sessions.find(x => x.id === resRec.id);
   if (r) {
-    r.tantrum = resRec.tantrum; r.notes = $('#res-notes').value.trim(); r.play = resRec.play;
+    r.tantrum = resRec.tantrum; r.notes = $('#res-notes').value.trim();
   }
   save(); show('scr-home');
   homePet.mood('rest'); setTimeout(() => homePet.say(t('home.resting'), false, 2400), 200);

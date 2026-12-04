@@ -216,7 +216,8 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(await p.evaluate(() => !document.querySelector('#res-mission, #btn-play-other')), 'без вопроса «задание выполнено?» и кнопки «другая идея»');
   check(await p.evaluate(() => resPet.stage.classList.contains('m-thanks')), 'состояние «благодарность»');
   check((await st()).stars === 1, 'звезда после подтверждения взрослым: 1');
-  check((await p.textContent('#play-idea')).length > 5, 'предложение настоящей игры: ' + (await p.textContent('#play-idea')));
+  check((await p.locator('#play-idea, .play-card').count()) === 0, 'карточки «идея игры без телефона» нет');
+  check(await p.locator('#res-tantrum').isVisible() && await p.locator('#btn-res-save').isVisible(), 'оценка 0–5 и кнопка «Готово» на месте');
   await sleep(1400); await shot('09-result-star');
   await p.click('#res-tantrum button:nth-child(2)'); await p.fill('#res-notes', 'ok');
   await p.click('#btn-res-save'); await p.waitForSelector('#scr-home.active'); await sleep(500);

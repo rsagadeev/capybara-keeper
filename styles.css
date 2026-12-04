@@ -336,7 +336,6 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 /* итог */
 .result-hero{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:4px}
 .result-hero .big-star{width:100px;height:100px}
-.play-card{background:linear-gradient(160deg,#F2FAF5,#fff)}
 /* родитель */
 .menu-btn{display:flex;align-items:center;gap:14px;border:0;background:#fff;border-radius:22px;padding:16px 18px;box-shadow:var(--shadow-s);font:inherit;font-size:16.5px;font-weight:800;color:var(--ink);cursor:pointer;text-align:left}
 .menu-btn span{flex:1}
