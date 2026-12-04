@@ -264,7 +264,7 @@ window.LOCALES.en = {
     g30: '30 s', g60: '1 min', g120: '2 min', g300: '5 min', backup: 'Backup (JSON)', reset: 'Delete all data', resetConfirm: 'Delete the pet, stars, history and all settings?',
   },
   arcade: {
-    choiceCapy: 'Play with Capybara', choiceCapySub: 'Racing, football, blocks and a voice makeover',
+    choiceCapy: 'Play with Capybara', choiceCapySub: 'Racing, catch, football, blocks and a voice makeover',
     choiceApps: 'YouTube / Roblox / other', choiceAppsSub: 'Capybara will wait for you at home',
     title: 'What shall we play?', menu: 'Menu', back: 'Back', oops: "Oops, the game didn't open. Try another one!",
     games: {
@@ -273,11 +273,17 @@ window.LOCALES.en = {
       dress: { name: 'Dress-up', sub: 'Hats, glasses and costumes' },
       goal: { name: 'Football', sub: '{name} is in goal — score!' },
       makeover: { name: 'Transform me!', sub: 'Say out loud what Capybara should look like' },
+      catch: { name: 'Capybara Catch', sub: 'Catch carrots and tangerines' },
     },
     race: { hint: 'Tilt the phone to steer', hintTilt: 'Tilt the phone to steer', hintTap: "Tilt isn't available — tap left or right to steer", recenter: 'Straight', recentered: 'Got it — this is straight', tilt: 'Tilt', tiltOn: 'Steer by tilting the phone!', tiltNo: "Tilt didn't turn on — steer with your finger", bump: ['Oops! No problem!', 'Bonk! Keep going!', 'Whoa! Hold on tight!'], cheer: 'Yay! {n} carrots already!',
       who: 'Who is playing?', play: "Let's go!", records: 'Records', board: 'Records', pbs: 'Personal bests', add: 'Add player', rename: 'Name', savePlayer: 'Save', cancel: 'Cancel', delete: 'Delete', close: 'Close', noName: 'Type a name',
       dad: 'Dad', kid: 'Kid', lvl: 'Lv. {n}', levelUp: 'Level {n}! Faster!', maxSpeed: 'Level {n}! Full speed!',
       finish: 'Finish!', yourScore: 'Your score: {n}', vsBest: 'Your best: {n}', bestShort: 'best {n}', newBest: 'New record!', again: 'Play again', emptyBoard: 'No scores yet. Let’s race!' },
+    catch: { hint: 'Tap the corner buttons — or tilt the phone', hintTilt: 'Tilt the phone toward the chute', play: 'Catch!', board: 'Catch records', emptyBoard: 'No scores yet. Go catch!', finish: 'All done!',
+      oops: ['Oops!', 'Oh, it splatted!', 'So close! Try again!'], cheer: 'Yay! {n} already!', star: 'A gold star!',
+      bunny: 'A bunny peeked out! The next miss only counts half', bunnySave: 'The bunny helped! That miss counts half',
+      levelUp: 'Level {n}! Faster!', maxSpeed: 'Level {n}! Full speed!',
+      lcdOn: 'LCD', lcdOff: 'Color', pad: 'Corner {n}' },
     goal: { hint: 'Swipe the ball toward the goal!', goal: 'GOAL!', saved: ['{name} caught it! Try again!', 'Wow, {name} jumped! One more!', 'So close! {name} is quick!'], miss: 'Missed! Aim for the goal', cheer: ['Super shot!', 'What a goal!', "You're a champion!", 'Awesome!'] },
     walk: { loading: 'Building a world of blocks…', noGl: "This phone can't do 3D. Pick another game!", hint: 'Joystick to run, button to jump. Collect the coins!', jump: 'Jump!', coins: '{n} / {total}', all: 'All the coins! Here are new ones!', oops: 'Oops! Back to the start' },
     dress: {

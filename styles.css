@@ -765,3 +765,20 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 /* v0.9.2: руль наклоном, кнопка «Ровно» вместо переключателя «Наклон» */
 .race-flat{font-size:14px}
 .race-tilt{display:none}
+
+/* v0.9.9: пятая плитка «Капибара ловит» и поле ловли */
+.arc-menu{align-content:start}
+.arc-tile.arc-wide{grid-column:1/-1;min-height:112px;flex-direction:row;justify-content:center;gap:14px;padding:10px 18px}
+.arc-tile.arc-wide .arc-ico{width:72px;height:72px;flex:none}
+@media (max-height:740px){.arc-tile{min-height:150px}.arc-ico{width:80px;height:80px}.arc-tile.arc-wide{min-height:96px}}
+.catch-pads{position:absolute;inset:0;z-index:5;pointer-events:none}
+.catch-pad{pointer-events:auto;position:absolute;width:70px;height:70px;border:0;border-radius:22px;background:rgba(255,255,255,.92);box-shadow:0 8px 18px rgba(54,64,75,.16);cursor:pointer;display:grid;place-items:center;padding:0;font-size:30px;line-height:1;color:#B5792E;font-weight:800}
+.catch-pad:active,.catch-pad.on{transform:scale(.94);background:#FFE3B0}
+.catch-pad.tl{left:8px;top:96px}.catch-pad.tr{right:8px;top:96px}
+.catch-pad.bl{left:8px;bottom:12px}.catch-pad.br{right:8px;bottom:12px}
+.catch-pads.hidden{display:none}
+.arc-hud .catch-lcd-btn{pointer-events:auto;cursor:pointer;border:0;font:inherit;font-weight:800;font-size:14px}
+.arc-hud.catch-lcd .catch-lcd-btn{background:#16321C;color:#9CFF8C}
+.arc-hud .pill.catch-hearts{letter-spacing:1px;padding:6px 10px;font-size:16px}
+.arc-hud.catch-lcd .pill{background:#0C1F12;color:#9CFF8C;box-shadow:inset 0 0 0 2px #246330}
+.catch-end-score{font-variant-numeric:tabular-nums}

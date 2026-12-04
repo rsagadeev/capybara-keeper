@@ -41,11 +41,11 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
 
   // ---------- меню ----------
   await p.click('#btn-choice-capy'); await p.waitForSelector('#scr-arcade.active');
-  check((await p.locator('#arc-menu .arc-tile').count()) === 4, 'в меню 4 плитки');
-  check(await p.locator('.arc-tile[data-game="makeover"]').isVisible(), 'третья плитка — «Преврати меня!»');
+  check((await p.locator('#arc-menu .arc-tile').count()) === 5, 'в меню 5 плиток');
+  check(await p.locator('.arc-tile[data-game="makeover"]').isVisible() && await p.locator('.arc-tile[data-game="catch"]').isVisible(), 'есть «Преврати меня!» и «Капибара ловит»');
   check((await p.locator('.arc-tile[data-game="dress"]').count()) === 0, 'игры «Наряды» в меню нет');
   const order = await p.evaluate(() => [...document.querySelectorAll('#arc-menu .arc-tile')].map(b => b.dataset.game));
-  check(order.join(',') === 'race,walk,makeover,goal', 'порядок: гонки, кубики, превращение, футбол (' + order + ')');
+  check(order.join(',') === 'race,catch,walk,goal,makeover', 'порядок: гонки, ловля, кубики, футбол, превращение (' + order + ')');
   check((await arc(() => S.active.stage)) === 'arcade', 'сессия помнит, что ребёнок в играх');
   const left1 = await p.textContent('#arc-left'); check(/^\d+:\d\d$/.test(left1), 'таймер сессии виден в меню: ' + left1);
   await sleep(400); await shot('02-menu');

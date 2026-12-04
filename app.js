@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.8';
+const APP_VER = window.APP_VERSION || 'v0.9.9';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -139,6 +139,7 @@ const SFX = {
   soft: () => { tone(392, .5, 'sine', null, .1); tone(330, .6, 'sine', null, .08, .3); },
   hat: () => { tone(600, .1, 'triangle', 900, .12); tone(900, .12, 'triangle', 1200, .1, .1); },
   click: () => { tone(500, .05, 'triangle', null, .08); },
+  boop: () => { tone(190, .14, 'square', 90, .1); },
 };
 let ruVoice = null;
 function pickVoice() {
