@@ -1,4 +1,4 @@
-/* v0.9.9 — «Играть с Капибарой»: меню и 5 игр (гонки, ловля, кубический мир, превращение, футбол).
+/* v0.9.10 — «Играть с Капибарой»: меню и 5 игр (гонки, ловля, кубический мир, превращение, футбол).
    Таймер сессии идёт как обычно: когда пора — app.js откроет напоминание, а show() остановит текущую игру.
    Кубический мир (three.js) грузится только при входе в него (walk3d.js). */
 'use strict';
@@ -669,7 +669,6 @@ function gameCatch(host) {
   const lcdOn = !!S.race.catchLcd;
   const hud = arcHud(host, '<span class="pill catch-hearts" id="catch-h"></span><span class="pill" id="catch-score">0</span><span class="pill"><b>🥕</b> <span id="catch-f">0</span></span><span class="pill"><b>⭐</b> <span id="catch-s">0</span></span><span class="pill race-lvl" id="catch-lvl"></span><button type="button" class="pill catch-lcd-btn" id="catch-lcd"></button>');
   const lcdBtn = $('#catch-lcd', hud); lcdBtn.textContent = t(lcdOn ? 'arcade.catch.lcdOn' : 'arcade.catch.lcdOff');
-  const recBtn = document.createElement('button'); recBtn.type = 'button'; recBtn.className = 'arc-chip race-flat hidden'; recBtn.textContent = t('arcade.race.recenter'); host.appendChild(recBtn);
   const pads = document.createElement('div'); pads.className = 'catch-pads';
   ;[['tl',0],['bl',1],['tr',2],['br',3]].forEach(([k, i]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'catch-pad ' + k; b.dataset.pos = String(i);
@@ -678,8 +677,7 @@ function gameCatch(host) {
   });
   host.appendChild(pads);
 
-  const st = { phase: 'pick', pos: 0, want: 0, level: 1, speed: CATCH_SPEEDS[0], t: 0, driveT: 0, spawn: .6, items: [], fx: [], fruits: 0, stars: 0, hearts: 3, hits: 0, ended: false, lcd: lcdOn, bunny: 0, bunnyIn: 0, bunnyNext: 8, tilt: false, cal: { ready: false, g0: 0, b0: 0, gs: 0, bs: 0, n: 0 }, lastAxis: null, hinted: false };
-  const TILT = { dz: 6, range: 16, bdz: 8, brange: 18, wait: 800 };
+  const st = { phase: 'pick', pos: 0, want: 0, side: -1, high: -1, hop: 0, level: 1, speed: CATCH_SPEEDS[0], t: 0, driveT: 0, spawn: .6, items: [], fx: [], fruits: 0, stars: 0, hearts: 3, hits: 0, ended: false, lcd: lcdOn, bunny: 0, bunnyIn: 0, bunnyNext: 8, hinted: false };
   const api = { game: 'catch', st, levelSecs: CATCH_LEVEL_SECS, speeds: CATCH_SPEEDS };
   window.__arc = api;
 
@@ -687,60 +685,51 @@ function gameCatch(host) {
   const scoreOf = () => catchScore(st);
   const chuteOf = i => {
     const W = C.W, H = C.H, left = i < 2, top = i % 2 === 0;
-    const sx = left ? W * .16 : W * .84, sy = top ? H * .32 : H * .62;
-    const ex = left ? W * .40 : W * .60, ey = top ? H * .56 : H * .72;
-    return { sx, sy, ex, ey, left, top };
+    const sx = left ? W * .16 : W * .84, sy = top ? H * .32 : H * .64;
+    const bx = left ? W * .34 : W * .66, by = top ? H * .49 : H * .75;
+    const ex = bx + (left ? -14 : 14), ey = by - 12;
+    return { sx, sy, ex, ey, bx, by, left, top };
   };
   const along = (ch, u) => ({ x: ch.sx + (ch.ex - ch.sx) * u, y: ch.sy + (ch.ey - ch.sy) * u });
+  const sideOf = i => (i >= 2) ? 1 : -1;
+  const highOf = i => (i % 2 === 0) ? -1 : 1;
 
-  const screenAngle = () => {
-    if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
-    if (typeof window.orientation === 'number') return window.orientation;
-    return 0;
-  };
-  const tiltLR = (e, ang) => {
-    const a = ((((ang != null ? ang : screenAngle()) % 360) + 360) % 360), b = e.beta, gm = e.gamma;
-    if (b == null && gm == null) return null;
-    if (a === 90) return b || 0;
-    if (a === 270) return -(b || 0);
-    if (a === 180) return -(gm || 0);
-    return gm || 0;
-  };
-  const tiltUD = (e, ang) => {
-    const a = ((((ang != null ? ang : screenAngle()) % 360) + 360) % 360), b = e.beta, gm = e.gamma;
-    if (b == null && gm == null) return null;
-    if (a === 90) return -(gm || 0);
-    if (a === 270) return gm || 0;
-    if (a === 180) return -(b || 0);
-    return b || 0;
-  };
-  const resetCal = () => { st.cal = { ready: false, g0: 0, b0: 0, gs: 0, bs: 0, n: 0, angle: screenAngle() }; };
-  const applyTilt = e => {
-    const lr = tiltLR(e), ud = tiltUD(e); if (lr == null || ud == null) return;
-    if (!st.cal.ready) {
-      st.cal.gs += lr; st.cal.bs += ud; st.cal.n++;
-      if (st.cal.n >= 5) {
-        st.cal.g0 = st.cal.gs / st.cal.n; st.cal.b0 = st.cal.bs / st.cal.n; st.cal.ready = true; st.cal.angle = screenAngle();
-        recBtn.classList.remove('hidden');
-        if (!st.hinted) { st.hinted = true; arcSay(host, t('arcade.catch.hintTilt'), 2400); }
-      }
-      return;
-    }
-    if (st.cal.angle != null && screenAngle() !== st.cal.angle) { resetCal(); st.cal.gs = lr; st.cal.bs = ud; st.cal.n = 1; return; }
-    let x = lr - st.cal.g0, y = ud - st.cal.b0;
-    if (Math.abs(x) < TILT.dz) x = 0; else x = (x - Math.sign(x) * TILT.dz) / TILT.range;
-    if (Math.abs(y) < TILT.bdz) y = 0; else y = (y - Math.sign(y) * TILT.bdz) / TILT.brange;
-    if (x === 0 && y === 0) return;
-    const left = x < 0, top = y < 0;
-    setPos((left ? 0 : 2) + (top ? 0 : 1), false);
-  };
-  const onTilt = e => { if (!st.tilt || st.phase !== 'run') return; st.lastAxis = e; applyTilt(e); };
-  const onOrientChange = () => { if (st.phase === 'run' && st.tilt) resetCal(); };
+  function heroPose() {
+    const W = C.W, H = C.H;
+    const sx = (st.side + 1) / 2, hy = (st.high + 1) / 2;
+    const p0 = chuteOf(0), p1 = chuteOf(1), p2 = chuteOf(2), p3 = chuteOf(3);
+    const bx = lerp(lerp(p0.bx, p2.bx, sx), lerp(p1.bx, p3.bx, sx), hy);
+    const by = lerp(lerp(p0.by, p2.by, sx), lerp(p1.by, p3.by, sx), hy);
+    const hop = Math.sin(Math.max(0, st.hop) * Math.PI) * 16;
+    const cx = W / 2 + st.side * W * .13;
+    const cy = lerp(H * .52, H * .72, hy) - hop;
+    return { bx, by, cx, cy, side: st.side, high: st.high, want: st.want, pos: st.pos };
+  }
+  function snapVisual(i) {
+    i = clamp(i | 0, 0, 3);
+    st.want = i; st.pos = i; st.side = sideOf(i); st.high = highOf(i); st.hop = 0;
+    $$('.catch-pad', pads).forEach(b => b.classList.toggle('on', +b.dataset.pos === i));
+  }
+  function nearBasket(p) {
+    const b = heroPose();
+    const R = Math.min(C.W, C.H) * .12;
+    return Math.hypot(p.x - b.bx, p.y - b.by) < R;
+  }
+  function posFromPoint(cx, cy) {
+    const r = C.cv.getBoundingClientRect();
+    const x = cx - r.left, y = cy - r.top;
+    const midX = r.width / 2;
+    const midY = (chuteOf(0).by + chuteOf(1).by) / 2 * (r.height / Math.max(1, C.H));
+    const left = x < midX, top = y < midY;
+    return (left ? 0 : 2) + (top ? 0 : 1);
+  }
 
   function setPos(i, beep) {
     i = clamp(i | 0, 0, 3);
     if (st.want === i) return;
-    st.want = i;
+    const heightChanged = highOf(st.want) !== highOf(i);
+    st.want = i; st.pos = i;
+    if (heightChanged) st.hop = 1;
     $$('.catch-pad', pads).forEach(b => b.classList.toggle('on', +b.dataset.pos === i));
     if (beep !== false) SFX.pop();
   }
@@ -748,25 +737,32 @@ function gameCatch(host) {
     const ch = chute == null ? (Math.random() * 4 | 0) : (chute | 0);
     let k = kind;
     if (!k) k = (Math.random() < .12 ? 'star' : pick(CATCH_KINDS));
-    const it = { id: uid(), k, chute: ch, u: 0, done: false, splat: 0 };
+    const it = { id: uid(), k, chute: ch, u: 0, phase: 'roll', done: false, splat: 0, fly: 0 };
     st.items.push(it); return it;
   }
   function catchItem(it) {
     if (!it || it.done) return;
-    it.done = true; it.got = true;
+    it.done = true; it.got = true; it.phase = 'in'; it.fly = 1;
     if (it.k === 'star') { st.stars++; SFX.chime(); arcSay(host, t('arcade.catch.star'), 1400); }
     else { st.fruits++; SFX.nom(); if (st.fruits && st.fruits % 10 === 0) arcSay(host, t('arcade.catch.cheer', { n: st.fruits }), 1600); }
-    st.fx.push({ k: 'spark', x: 0, y: 0, chute: it.chute, t: 0 });
   }
   function missItem(it) {
     if (!it || it.done) return;
-    it.done = true; it.splat = 1;
+    it.done = true; it.splat = 1; it.phase = 'splat';
+    if (it.fx == null) { const p = along(chuteOf(it.chute), 1); it.fx = p.x; it.fy = C.H * .86; }
     const half = st.bunny > 0;
     const dmg = half ? .5 : 1;
     st.hits++; st.hearts = Math.max(0, +(st.hearts - dmg).toFixed(1));
     SFX.boop();
     arcSay(host, half ? t('arcade.catch.bunnySave') : pick(tv('arcade.catch.oops') || ['Упс!']), 1600);
     if (st.hearts <= 0) { st.ended = true; setTimeout(() => { if (ARC.id === 'catch') finish(); }, 900); }
+  }
+  function beginFlyIn(it, p) {
+    it.phase = 'in'; it.fly = 0; it.fx0 = p.x; it.fy0 = p.y; it.fx = p.x; it.fy = p.y;
+  }
+  function beginFall(it, p, ch) {
+    it.phase = 'fall'; it.fx = p.x; it.fy = p.y;
+    it.vx = (ch.left ? 50 : -50); it.vy = 70;
   }
   function setLevel(n, toast) {
     const max = CATCH_SPEEDS.length, L = clamp(n | 0, 1, max);
@@ -784,7 +780,7 @@ function gameCatch(host) {
   }
   function finish() {
     if (st.phase === 'end') return;
-    st.phase = 'end'; st.ended = true; recBtn.classList.add('hidden'); hud.classList.add('hidden'); pads.classList.add('hidden'); lcdBtn.classList.add('hidden'); clearTimeout(st.tiltWait);
+    st.phase = 'end'; st.ended = true; hud.classList.add('hidden'); pads.classList.add('hidden'); lcdBtn.classList.add('hidden');
     const score = scoreOf(), pl = raceCur(), prevBest = arcadeBest(pl, 'catch');
     const prevTop = arcadeRuns('catch').reduce((m, r) => Math.max(m, r.score), 0);
     const isPB = score > prevBest, isChamp = score > prevTop;
@@ -796,47 +792,50 @@ function gameCatch(host) {
     if (isPB || isChamp) { SFX.chime(); confetti(80); } else SFX.pop();
   }
   function resetRun() {
-    clearTimeout(st.tiltWait);
-    Object.assign(st, { phase: 'run', pos: 0, want: 0, level: 1, speed: CATCH_SPEEDS[0], t: 0, driveT: 0, spawn: .5, items: [], fx: [], fruits: 0, stars: 0, hearts: 3, hits: 0, ended: false, bunny: 0, bunnyIn: 0, bunnyNext: rnd(7, 12), tilt: false, hinted: false, lastAxis: null });
-    resetCal(); recBtn.classList.add('hidden'); hud.classList.remove('hidden'); pads.classList.remove('hidden'); lcdBtn.classList.remove('hidden');
+    Object.assign(st, { phase: 'run', pos: 0, want: 0, side: -1, high: -1, hop: 0, level: 1, speed: CATCH_SPEEDS[0], t: 0, driveT: 0, spawn: .5, items: [], fx: [], fruits: 0, stars: 0, hearts: 3, hits: 0, ended: false, bunny: 0, bunnyIn: 0, bunnyNext: rnd(7, 12), hinted: false });
+    hud.classList.remove('hidden'); pads.classList.remove('hidden'); lcdBtn.classList.remove('hidden');
     host.querySelectorAll('.race-overlay').forEach(el => el.remove());
-    setPos(0, false);
+    snapVisual(0);
   }
-  async function requestTiltFromGesture() {
-    const r = raceEnsure();
-    if (r.tiltPerm === 'denied') return false;
-    try {
-      if (typeof DeviceOrientationEvent === 'undefined') { r.tiltPerm = 'denied'; save(true); return false; }
-      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-        const p = await DeviceOrientationEvent.requestPermission();
-        r.tiltPerm = (p === 'granted') ? 'granted' : 'denied'; save(true);
-        return p === 'granted';
-      }
-      return true;
-    } catch (err) { r.tiltPerm = 'denied'; save(true); return false; }
-  }
-  function startRun(wantTilt) {
+  function startRun() {
     resetRun();
-    if (wantTilt) {
-      st.tilt = true;
-      st.tiltWait = setTimeout(() => { if (st.phase === 'run' && !st.cal.n) { /* кнопки всегда работают */ } }, TILT.wait);
-    }
-    arcSay(host, t('arcade.catch.hint'), 2600);
+    if (!st.hinted) { st.hinted = true; arcSay(host, t('arcade.catch.hint'), 2600); }
+    else arcSay(host, t('arcade.catch.hint'), 2000);
   }
-  async function goCatch() {
-    const want = await requestTiltFromGesture();
-    startRun(want);
-  }
+  function goCatch() { startRun(); }
 
   pads.addEventListener('pointerdown', e => {
     const b = e.target.closest('.catch-pad'); if (!b || st.phase !== 'run') return;
-    e.preventDefault(); setPos(+b.dataset.pos, true);
+    e.preventDefault(); e.stopPropagation(); setPos(+b.dataset.pos, true);
   });
   lcdBtn.onclick = () => { st.lcd = !st.lcd; S.race.catchLcd = st.lcd; save(true); lcdBtn.textContent = t(st.lcd ? 'arcade.catch.lcdOn' : 'arcade.catch.lcdOff'); SFX.click(); };
-  recBtn.onclick = () => { resetCal(); arcSay(host, t('arcade.race.recentered'), 1600); SFX.pop(); };
-  window.addEventListener('deviceorientation', onTilt);
-  window.addEventListener('orientationchange', onOrientChange);
-  try { screen.orientation && screen.orientation.addEventListener('change', onOrientChange); } catch (e) {}
+
+  let swipe = null;
+  const playIgnore = t => t && t.closest && t.closest('.catch-pad, .arc-hud, .race-overlay, button, a, input');
+  const onPlayDown = e => {
+    if (st.phase !== 'run' || st.ended) return;
+    if (playIgnore(e.target)) return;
+    swipe = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+  };
+  const onPlayUp = e => {
+    if (!swipe || swipe.id !== e.pointerId) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, dtm = performance.now() - swipe.t;
+    swipe = null;
+    if (st.phase !== 'run' || st.ended) return;
+    if (playIgnore(e.target)) return;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 36 && dtm < 520) {
+      let left = st.want < 2, top = st.want % 2 === 0;
+      if (Math.abs(dx) > Math.abs(dy)) left = dx < 0; else top = dy < 0;
+      setPos((left ? 0 : 2) + (top ? 0 : 1), true);
+    } else {
+      setPos(posFromPoint(e.clientX, e.clientY), true);
+    }
+  };
+  const onPlayCancel = e => { if (swipe && swipe.id === e.pointerId) swipe = null; };
+  C.cv.addEventListener('pointerdown', onPlayDown);
+  C.cv.addEventListener('pointerup', onPlayUp);
+  C.cv.addEventListener('pointercancel', onPlayCancel);
   window.addEventListener('resize', C.fit);
 
   function overlay(cls, html) {
@@ -844,7 +843,7 @@ function gameCatch(host) {
     const d = document.createElement('div'); d.className = 'race-overlay ' + cls; d.innerHTML = html; host.appendChild(d); return d;
   }
   function renderPick() {
-    st.phase = 'pick'; recBtn.classList.add('hidden'); hud.classList.add('hidden'); pads.classList.add('hidden'); lcdBtn.classList.add('hidden'); clearTimeout(st.tiltWait);
+    st.phase = 'pick'; hud.classList.add('hidden'); pads.classList.add('hidden'); lcdBtn.classList.add('hidden');
     const r = raceEnsure();
     const cards = r.players.map(p => {
       const sel = p.id === r.current ? ' sel' : '';
@@ -899,8 +898,8 @@ function gameCatch(host) {
 
   /* ----- рисование ----- */
   const pal = () => st.lcd
-    ? { bg: '#0C1F12', wall: '#16321C', line: '#7CFF8A', soft: '#0F2918', hen: '#8CFF7A', wood: '#246330', fruit: '#B8FF90', ink: '#9CFF8C', window: '#0A180E', bunny: '#A8FFB0' }
-    : { bg: '#F7EFE3', wall: '#EAD9C3', line: '#C9A27A', soft: '#F3E6D4', hen: '#F8E1A8', wood: '#D9B48C', fruit: '#F26B3A', ink: '#36404B', window: '#C9E4F5', bunny: '#F6EDE3' };
+    ? { bg: '#0C1F12', wall: '#16321C', line: '#7CFF8A', soft: '#0F2918', hen: '#8CFF7A', wood: '#246330', fruit: '#B8FF90', ink: '#9CFF8C', window: '#0A180E', bunny: '#A8FFB0', arm: '#6CFF7A' }
+    : { bg: '#F7EFE3', wall: '#EAD9C3', line: '#C9A27A', soft: '#F3E6D4', hen: '#F8E1A8', wood: '#D9B48C', fruit: '#F26B3A', ink: '#36404B', window: '#C9E4F5', bunny: '#F6EDE3', arm: '#D4A574' };
 
   function lcdDigit(g, x, y, w, h, n, on) {
     const s = (n | 0) % 10;
@@ -969,15 +968,29 @@ function gameCatch(host) {
     g.fillStyle = st.lcd ? P.line : '#F6A6C8'; g.beginPath(); g.ellipse(0, s * .28, s * .16, s * .12, 0, 0, 7); g.fill();
     g.restore();
   }
+  function drawArms(g, pose, u, P) {
+    const flip = pose.side > 0;
+    const shx = pose.cx + pose.side * u * .22, shy = pose.cy - u * .12;
+    g.save();
+    g.strokeStyle = P.arm; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.lineWidth = Math.max(8, u * .16);
+    g.beginPath(); g.moveTo(shx, shy);
+    g.quadraticCurveTo((shx + pose.bx) / 2, (shy + pose.by) / 2 - u * .08, pose.bx, pose.by);
+    g.stroke();
+    g.fillStyle = P.arm;
+    g.beginPath(); g.ellipse(pose.bx + (flip ? -6 : 6), pose.by, u * .1, u * .08, 0, 0, 7); g.fill();
+    g.restore();
+  }
   function drawHero(g, P) {
-    const W = C.W, H = C.H;
-    st.pos = lerp(st.pos, st.want, .22);
-    const i = st.want, side = (i >= 2) ? 1 : -1, high = (i % 2 === 0) ? -1 : 1;
-    const cx = W / 2 + side * W * .055, cy = H * .64 + high * H * .025;
-    const rot = side * .16 + high * .05, flip = side > 0;
-    const u = Math.min(W, H) * .28;
+    st.side = lerp(st.side, sideOf(st.want), .28);
+    st.high = lerp(st.high, highOf(st.want), .28);
+    const pose = heroPose();
+    const u = Math.min(C.W, C.H) * .26;
+    const rot = pose.side * .18 + pose.high * .1;
+    const flip = pose.side > 0;
     const im = petImg();
-    g.save(); g.translate(cx, cy); g.rotate(rot);
+    drawArms(g, pose, u, P);
+    g.save(); g.translate(pose.cx, pose.cy); g.rotate(rot);
     g.fillStyle = 'rgba(40,50,60,.16)'; g.beginPath(); g.ellipse(0, u * .42, u * .55, u * .12, 0, 0, 7); g.fill();
     g.save(); if (flip) g.scale(-1, 1);
     if (im && im.complete && im.naturalWidth) {
@@ -986,9 +999,8 @@ function gameCatch(host) {
       g.fillStyle = P.soft; rrect(g, -u * .5, -u * .9, u, u, u * .2); g.fill();
     }
     g.restore();
-    const bx = side * u * .62, by = high * u * .08 + u * .12;
-    drawBasket(g, bx, by, u * .28, flip, P);
     g.restore();
+    drawBasket(g, pose.bx, pose.by, u * .32, flip, P);
   }
   function drawChute(g, ch, P) {
     const w = Math.max(10, C.W * .045);
@@ -1000,18 +1012,21 @@ function gameCatch(host) {
     g.beginPath(); g.moveTo(ch.sx + ox, ch.sy + oy); g.lineTo(ch.ex + ox, ch.ey + oy); g.stroke();
     g.beginPath(); g.moveTo(ch.sx - ox, ch.sy - oy); g.lineTo(ch.ex - ox, ch.ey - oy); g.stroke();
   }
+  function fruitXY(it) {
+    if (it.phase === 'in' || it.phase === 'fall' || it.phase === 'splat') return { x: it.fx, y: it.fy, s: 1 };
+    const p = along(chuteOf(it.chute), it.u);
+    return { x: p.x, y: p.y, s: 1 };
+  }
   function paint() {
     const W = C.W, H = C.H, P = pal();
     g.clearRect(0, 0, W, H);
     g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
-    // стена и окошко
     g.fillStyle = P.wall; rrect(g, W * .32, H * .04, W * .36, H * .26, 16); g.fill();
     const wx = W / 2, wy = H * .14, ww = W * .2, wh = H * .14;
     g.fillStyle = P.window; rrect(g, wx - ww / 2, wy - wh / 2, ww, wh, 10); g.fill();
     g.strokeStyle = P.line; g.lineWidth = 3; rrect(g, wx - ww / 2, wy - wh / 2, ww, wh, 10); g.stroke();
     g.beginPath(); g.moveTo(wx, wy - wh / 2); g.lineTo(wx, wy + wh / 2); g.moveTo(wx - ww / 2, wy); g.lineTo(wx + ww / 2, wy); g.stroke();
     if (st.bunny > 0) drawBunny(g, wx, wy + wh * .15, Math.min(ww, wh) * .28, P);
-    // пол
     g.fillStyle = st.lcd ? '#0A180E' : '#E2D0B5'; g.fillRect(0, H * .78, W, H * .22);
     if (!st.lcd) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, H * .78, W, 6); }
 
@@ -1020,12 +1035,18 @@ function gameCatch(host) {
       drawChute(g, ch, P);
       drawHen(g, ch.sx, ch.sy, Math.min(W, H) * .055, !ch.left, P);
     }
+    // фрукты на жёлобе — под героем; в корзину и падение — поверх
+    const fs = Math.min(W, H) * .045;
     st.items.forEach(it => {
-      const ch = chuteOf(it.chute);
-      if (it.splat > 0) {
-        const p = along(ch, 1);
-        const s = Math.min(W, H) * .05 * (1 + (1 - it.splat) * .8);
-        g.save(); g.translate(p.x, p.y + 8);
+      if (it.phase !== 'roll' || it.done) return;
+      const p = fruitXY(it);
+      drawFruit(g, it.k, p.x, p.y, fs, P);
+    });
+    if (st.phase === 'run' || st.phase === 'end') drawHero(g, P);
+    st.items.forEach(it => {
+      if (it.phase === 'splat' && it.splat > 0) {
+        const s = fs * (1 + (1 - it.splat) * .8);
+        g.save(); g.translate(it.fx, it.fy);
         g.fillStyle = st.lcd ? 'rgba(180,255,144,.7)' : 'rgba(242,107,58,.7)';
         g.beginPath(); g.ellipse(0, 0, s * 1.6, s * .55, 0, 0, 7); g.fill();
         for (let k = 0; k < 5; k++) {
@@ -1033,13 +1054,11 @@ function gameCatch(host) {
           g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d * .4, s * .18, 0, 7); g.fill();
         }
         g.restore();
-      } else {
-        const p = along(ch, it.u);
-        drawFruit(g, it.k, p.x, p.y, Math.min(W, H) * .045, P);
+      } else if (it.phase === 'in' || it.phase === 'fall') {
+        const k = it.phase === 'in' ? 1 - it.fly * .25 : 1;
+        drawFruit(g, it.k, it.fx, it.fy, fs * k, P);
       }
     });
-    if (st.phase === 'run' || st.phase === 'end') drawHero(g, P);
-    // HUD цифры в LCD-режиме — дополнительные сегменты в правом верху, основной счёт уже в pill
     if (st.lcd && st.phase === 'run') {
       const sc = String(scoreOf()).padStart(4, '0');
       const dw = 18, dh = 28, gap = 6, x0 = W / 2 - (4 * (dw + gap) - gap) / 2;
@@ -1068,13 +1087,14 @@ function gameCatch(host) {
   }
   function frame(dt) {
     st.t += dt;
+    if (st.hop > 0) st.hop = Math.max(0, st.hop - dt * 3.6);
     if (st.phase === 'run' && !st.ended) {
       st.driveT += dt;
       while (st.level < CATCH_SPEEDS.length && st.driveT >= st.level * CATCH_LEVEL_SECS) setLevel(st.level + 1, true);
       st.speed = CATCH_SPEEDS[st.level - 1];
       const maxItems = st.level >= 4 ? 2 : 1;
       st.spawn -= dt;
-      if (st.spawn <= 0 && st.items.filter(it => !it.done).length < maxItems) {
+      if (st.spawn <= 0 && st.items.filter(it => !it.done && it.phase === 'roll').length < maxItems) {
         spawn(); st.spawn = rnd(.85, 1.35) / (0.7 + st.speed);
       }
       if (st.bunny > 0) {
@@ -1083,15 +1103,34 @@ function gameCatch(host) {
         st.bunnyNext -= dt;
         if (st.bunnyNext <= 0) showBunny(true);
       }
+      const floorY = C.H * .86;
       st.items.forEach(it => {
-        if (it.splat > 0) { it.splat -= dt * 1.6; return; }
+        if (it.phase === 'splat') { it.splat -= dt * 1.6; return; }
         if (it.done) return;
+        if (it.phase === 'in') {
+          it.fly = Math.min(1, it.fly + dt * 4.2);
+          const b = heroPose();
+          const t = it.fly * it.fly * (3 - 2 * it.fly);
+          it.fx = lerp(it.fx0, b.bx, t);
+          it.fy = lerp(it.fy0, b.by - 6, t) - Math.sin(it.fly * Math.PI) * 22;
+          if (it.fly >= 1) catchItem(it);
+          return;
+        }
+        if (it.phase === 'fall') {
+          it.vy += 1700 * dt; it.fx += it.vx * dt; it.fy += it.vy * dt;
+          if (nearBasket({ x: it.fx, y: it.fy })) { beginFlyIn(it, { x: it.fx, y: it.fy }); return; }
+          if (it.fy >= floorY) missItem(it);
+          return;
+        }
         it.u += dt * st.speed;
-        if (it.u >= .97) {
-          if (st.want === it.chute) catchItem(it); else missItem(it);
+        if (it.u >= 1) {
+          const ch = chuteOf(it.chute);
+          const p = along(ch, 1);
+          if (nearBasket(p)) beginFlyIn(it, p);
+          else beginFall(it, p, ch);
         }
       });
-      st.items = st.items.filter(it => !(it.done && it.splat <= 0 && !it.got));
+      st.items = st.items.filter(it => !it.done || (it.phase === 'splat' && it.splat > 0));
     }
     syncHud();
     paint();
@@ -1101,9 +1140,12 @@ function gameCatch(host) {
   api.start = startRun;
   api.go = goCatch;
   api.setPos = i => setPos(i, false);
+  api.snapPos = i => snapVisual(i);
+  api.basketPos = () => heroPose();
+  api.poseAt = i => { const ch = chuteOf(i); return { bx: ch.bx, by: ch.by, chute: i }; };
   api.spawn = (k, c) => spawn(k, c);
-  api.catchNow = it => { it = it || st.items.filter(x => !x.done).pop(); if (!it) return null; setPos(it.chute, false); st.pos = it.chute; it.u = .97; catchItem(it); return it; };
-  api.missNow = it => { it = it || st.items.filter(x => !x.done).pop(); if (!it) return null; setPos((it.chute + 1) % 4, false); st.pos = st.want; missItem(it); return it; };
+  api.catchNow = it => { it = it || st.items.filter(x => !x.done).pop(); if (!it) return null; snapVisual(it.chute); it.u = 1; catchItem(it); return it; };
+  api.missNow = it => { it = it || st.items.filter(x => !x.done).pop(); if (!it) return null; const other = (it.chute + 1) % 4; snapVisual(other); const p = along(chuteOf(it.chute), 1); it.fx = p.x; it.fy = C.H * .86; missItem(it); return it; };
   api.showBunny = showBunny;
   api.setLcd = on => { st.lcd = !!on; S.race.catchLcd = st.lcd; lcdBtn.textContent = t(st.lcd ? 'arcade.catch.lcdOn' : 'arcade.catch.lcdOff'); };
   api.setLevel = n => setLevel(n, true);
@@ -1115,5 +1157,5 @@ function gameCatch(host) {
   api.petReady = () => { const im = petImg(); return !!(im && im.complete && im.naturalWidth); };
 
   renderPick();
-  return { stop() { clearTimeout(st.tiltWait); stopLoop(); window.removeEventListener('deviceorientation', onTilt); window.removeEventListener('orientationchange', onOrientChange); try { screen.orientation && screen.orientation.removeEventListener('change', onOrientChange); } catch (e) {} window.removeEventListener('resize', C.fit); } };
+  return { stop() { stopLoop(); C.cv.removeEventListener('pointerdown', onPlayDown); C.cv.removeEventListener('pointerup', onPlayUp); C.cv.removeEventListener('pointercancel', onPlayCancel); window.removeEventListener('resize', C.fit); } };
 }

@@ -279,7 +279,7 @@ window.LOCALES.en = {
       who: 'Who is playing?', play: "Let's go!", records: 'Records', board: 'Records', pbs: 'Personal bests', add: 'Add player', rename: 'Name', savePlayer: 'Save', cancel: 'Cancel', delete: 'Delete', close: 'Close', noName: 'Type a name',
       dad: 'Dad', kid: 'Kid', lvl: 'Lv. {n}', levelUp: 'Level {n}! Faster!', maxSpeed: 'Level {n}! Full speed!',
       finish: 'Finish!', yourScore: 'Your score: {n}', vsBest: 'Your best: {n}', bestShort: 'best {n}', newBest: 'New record!', again: 'Play again', emptyBoard: 'No scores yet. Let’s race!' },
-    catch: { hint: 'Tap the corner buttons — or tilt the phone', hintTilt: 'Tilt the phone toward the chute', play: 'Catch!', board: 'Catch records', emptyBoard: 'No scores yet. Go catch!', finish: 'All done!',
+    catch: { hint: 'Tap a corner of the screen or a button — the basket will go there', hintTilt: 'Tap a corner of the screen or a button — the basket will go there', play: 'Catch!', board: 'Catch records', emptyBoard: 'No scores yet. Go catch!', finish: 'All done!',
       oops: ['Oops!', 'Oh, it splatted!', 'So close! Try again!'], cheer: 'Yay! {n} already!', star: 'A gold star!',
       bunny: 'A bunny peeked out! The next miss only counts half', bunnySave: 'The bunny helped! That miss counts half',
       levelUp: 'Level {n}! Faster!', maxSpeed: 'Level {n}! Full speed!',
