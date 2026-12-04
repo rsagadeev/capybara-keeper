@@ -50,8 +50,10 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   check(true, 'после перезагрузки — снова меню игр');
 
   // ---------- a) гонки ----------
-  await p.click('.arc-tile[data-game="race"]'); await p.waitForSelector('#scr-game.active'); await sleep(700);
-  check((await arc(() => window.__arc && window.__arc.game)) === 'race', 'гонки запущены');
+  await p.click('.arc-tile[data-game="race"]'); await p.waitForSelector('#scr-game.active'); await sleep(400);
+  await p.waitForSelector('.race-pick .race-go', { timeout: 5000 });
+  await p.click('.race-ava[data-id="kid"]'); await p.click('.race-go'); await sleep(700);
+  check((await arc(() => window.__arc && window.__arc.game === 'race' && window.__arc.st.phase === 'run')) === true, 'гонки запущены');
   const box = await p.locator('#arc-host').boundingBox();
   const lane0 = await arc(() => window.__arc.st.target);
   await p.mouse.click(box.x + box.width * .85, box.y + box.height * .6); await sleep(300);

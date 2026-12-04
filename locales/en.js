@@ -272,7 +272,10 @@ window.LOCALES.en = {
       dress: { name: 'Dress-up', sub: 'Hats, glasses and costumes' },
       goal: { name: 'Football', sub: '{name} is in goal — score!' },
     },
-    race: { hint: 'Tap left or right to steer!', tilt: 'Tilt', tiltOn: 'Steer by tilting the phone!', tiltNo: "Tilt didn't turn on — steer with your finger", bump: ['Oops! No problem!', 'Bonk! Keep going!', 'Whoa! Hold on tight!'], cheer: 'Yay! {n} carrots already!' },
+    race: { hint: 'Tap left or right to steer!', tilt: 'Tilt', tiltOn: 'Steer by tilting the phone!', tiltNo: "Tilt didn't turn on — steer with your finger", bump: ['Oops! No problem!', 'Bonk! Keep going!', 'Whoa! Hold on tight!'], cheer: 'Yay! {n} carrots already!',
+      who: 'Who is playing?', play: "Let's go!", records: 'Records', board: 'Records', pbs: 'Personal bests', add: 'Add player', rename: 'Name', savePlayer: 'Save', cancel: 'Cancel', delete: 'Delete', close: 'Close', noName: 'Type a name',
+      dad: 'Dad', kid: 'Kid', lvl: 'Lv. {n}', levelUp: 'Level {n}! Faster!', maxSpeed: 'Level {n}! Full speed!',
+      finish: 'Finish!', yourScore: 'Your score: {n}', vsBest: 'Your best: {n}', bestShort: 'best {n}', newBest: 'New record!', again: 'Play again', emptyBoard: 'No scores yet. Let’s race!' },
     goal: { hint: 'Swipe the ball toward the goal!', goal: 'GOAL!', saved: ['{name} caught it! Try again!', 'Wow, {name} jumped! One more!', 'So close! {name} is quick!'], miss: 'Missed! Aim for the goal', cheer: ['Super shot!', 'What a goal!', "You're a champion!", 'Awesome!'] },
     walk: { loading: 'Building a world of blocks…', noGl: "This phone can't do 3D. Pick another game!", hint: 'Joystick to run, button to jump. Collect the coins!', jump: 'Jump!', coins: '{n} / {total}', all: 'All the coins! Here are new ones!', oops: 'Oops! Back to the start' },
     dress: {

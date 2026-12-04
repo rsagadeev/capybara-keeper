@@ -95,23 +95,50 @@ function initArcade() {
   holdable($('#btn-arc-adult'), () => show('scr-parent'));
 }
 
-/* ================= a) Гонки ================= */
+/* ================= a) Гонки (v0.9.1: ступени скорости, сердца, рекорды) ================= */
+const RACE_SPEEDS = [.40, .52, .66, .82, .98, 1.12];
+const RACE_LEVEL_SECS = 28;
+const RACE_CARROT = 15, RACE_STAR = 40;
+const RACE_EMOJIS = ['👨', '👩', '🧒', '👧', '👦', '👴', '👵', '🐶', '🐱', '🦄', '⭐', '🎮', '🚗', '👑', '🦊', '🐻'];
+function raceScore(st) { return Math.round(st.dist) + st.carrots * RACE_CARROT + st.stars * RACE_STAR; }
+function raceEnsure() {
+  if (!S.race || !Array.isArray(S.race.players) || !S.race.players.length) S.race = { players: [], current: 'kid', runs: [] };
+  if (!Array.isArray(S.race.runs)) S.race.runs = [];
+  const have = id => S.race.players.some(p => p.id === id);
+  if (!have('dad')) S.race.players.unshift({ id: 'dad', name: t('arcade.race.dad'), emoji: '👨', best: 0, bestAt: 0 });
+  if (!have('kid')) S.race.players.splice(1, 0, { id: 'kid', name: t('arcade.race.kid'), emoji: '🧒', best: 0, bestAt: 0 });
+  if (!S.race.players.some(p => p.id === S.race.current)) S.race.current = (S.race.players.find(p => p.id === 'kid') || S.race.players[0]).id;
+  return S.race;
+}
+function racePName(p) { return (!p.custom && (p.id === 'dad' || p.id === 'kid')) ? t('arcade.race.' + p.id) : (p.name || ''); }
+function raceCur() { const r = raceEnsure(); return r.players.find(p => p.id === r.current) || r.players[0]; }
+function raceDate(ts) { try { return new Date(ts).toLocaleDateString(I18N.lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } }
+
 function gameRace(host) {
   const C = arcCanvas(host), g = C.g, pet = arcPetImg();
-  const hud = arcHud(host, '<span class="pill"><b class="car">🥕</b> <span id="race-c">0</span></span><span class="pill"><b>⭐</b> <span id="race-s">0</span></span>');
-  const tilt = document.createElement('button'); tilt.type = 'button'; tilt.className = 'arc-chip race-tilt'; tilt.textContent = t('arcade.race.tilt'); host.appendChild(tilt);
-  const st = { lane: 0, target: 0, speed: .55, dist: 0, objs: [], carrots: 0, stars: 0, bump: 0, spawn: 0, t: 0, tilt: false, hits: 0 };
-  window.__arc = { game: 'race', st };
-  const LW = () => C.W * .3;                       // ширина полосы внизу экрана
-  const HY = () => C.H * .34;                      // линия горизонта
-  const proj = z => { const f = 1 / (1 + z * 7), p = (f - 1 / 8) / (7 / 8); return p; }; // 1 — у носа машинки, 0 — на горизонте
-  const steer = d => { st.target = clamp(Math.round(st.target) + d, -1, 1); SFX.pop(); };
+  raceEnsure();
+  const hud = arcHud(host, '<span class="pill race-hearts" id="race-h"></span><span class="pill"><b class="car">🥕</b> <span id="race-c">0</span></span><span class="pill"><b>⭐</b> <span id="race-s">0</span></span><span class="pill" id="race-score">0</span><span class="pill race-lvl" id="race-lvl"></span>');
+  const tilt = document.createElement('button'); tilt.type = 'button'; tilt.className = 'arc-chip race-tilt hidden'; tilt.textContent = t('arcade.race.tilt'); host.appendChild(tilt);
+  const st = { phase: 'pick', level: 1, lane: 0, target: 0, speed: RACE_SPEEDS[0], dist: 0, objs: [], carrots: 0, stars: 0, bump: 0, spawn: 0, t: 0, driveT: 0, tilt: false, hits: 0, hearts: 3, ended: false };
+  const api = { game: 'race', st, levelSecs: RACE_LEVEL_SECS, speeds: RACE_SPEEDS };
+  window.__arc = api;
+
+  const LW = () => C.W * .3;
+  const HY = () => C.H * .34;
+  const proj = z => { const f = 1 / (1 + z * 7), p = (f - 1 / 8) / (7 / 8); return p; };
+  const steer = d => { if (st.phase !== 'run') return; st.target = clamp(Math.round(st.target) + d, -1, 1); SFX.pop(); };
   const onDown = e => {
-    if (e.target === tilt) return; e.preventDefault();
+    if (st.phase !== 'run') return;
+    if (e.target === tilt || e.target.closest('.race-overlay, .arc-chip')) return;
+    e.preventDefault();
     const r = C.cv.getBoundingClientRect(); steer(e.clientX - r.left < r.width / 2 ? -1 : 1);
   };
-  const onKey = e => { if (e.key === 'ArrowLeft') steer(-1); if (e.key === 'ArrowRight') steer(1); };
-  const onTilt = e => { if (!st.tilt || e.gamma == null) return; st.target = clamp(e.gamma / 22, -1, 1); };
+  const onKey = e => {
+    if (st.phase !== 'run') return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.key === 'ArrowLeft') steer(-1); if (e.key === 'ArrowRight') steer(1);
+  };
+  const onTilt = e => { if (st.phase !== 'run' || !st.tilt || e.gamma == null) return; st.target = clamp(e.gamma / 22, -1, 1); };
   tilt.onclick = async () => {
     if (st.tilt) { st.tilt = false; tilt.classList.remove('on'); return; }
     try {
@@ -122,7 +149,7 @@ function gameRace(host) {
   };
   C.cv.addEventListener('pointerdown', onDown); window.addEventListener('keydown', onKey); window.addEventListener('deviceorientation', onTilt);
   window.addEventListener('resize', C.fit);
-  arcSay(host, t('arcade.race.hint'), 2600);
+
   const KINDS = ['cone', 'puddle', 'log', 'carrot', 'carrot', 'carrot', 'star'];
   function spawn() {
     const free = [-1, 0, 1]; let n = Math.random() < .35 ? 2 : 1;
@@ -145,7 +172,7 @@ function gameRace(host) {
     const u = C.W * .2, wob = st.bump > 0 ? Math.sin(st.t * 40) * .12 : 0;
     g.save(); g.translate(x, y); g.rotate(wob + (st.target - st.lane) * .12);
     g.fillStyle = 'rgba(40,50,60,.18)'; g.beginPath(); g.ellipse(0, u * .32, u * .62, u * .12, 0, 0, 7); g.fill();
-    if (pet && pet.complete && pet.naturalWidth) { // питомец сидит в машинке: видна верхняя половина
+    if (pet && pet.complete && pet.naturalWidth) {
       g.save(); rrect(g, -u, -u * 1.6, u * 2, u * 1.55, 0); g.clip();
       g.drawImage(pet, -u * .62, -u * 1.15, u * 1.24, u * 1.24); g.restore();
     }
@@ -153,30 +180,16 @@ function gameRace(host) {
     const grd = g.createLinearGradient(0, -u * .1, 0, u * .3); grd.addColorStop(0, '#FF8A80'); grd.addColorStop(1, '#E85D5D');
     g.fillStyle = grd; rrect(g, -u * .62, -u * .12, u * 1.24, u * .38, u * .16); g.fill();
     g.fillStyle = '#FFD25E'; g.beginPath(); g.arc(-u * .42, u * .06, u * .06, 0, 7); g.arc(u * .42, u * .06, u * .06, 0, 7); g.fill();
-    g.fillStyle = '#fff'; g.font = '800 ' + Math.round(u * .16) + 'px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('1', 0, u * .16);
+    g.fillStyle = '#fff'; g.font = '800 ' + Math.round(u * .16) + 'px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText(String(st.level), 0, u * .16);
     g.restore();
   }
-  function frame(dt) {
-    st.t += dt; st.speed = Math.min(1.25, st.speed + dt * .006); if (st.bump > 0) st.bump -= dt;
-    const sp = st.speed * (st.bump > 0 ? .55 : 1);
-    st.dist += dt * sp * 6; st.lane = lerp(st.lane, st.target, Math.min(1, dt * 9));
-    st.spawn -= dt * sp; if (st.spawn <= 0) { spawn(); st.spawn = rnd(.75, 1.15); }
-    for (const o of st.objs) {
-      o.z -= dt * sp * .42;
-      if (!o.deco && !o.done && o.z < .05 && o.z > -.03 && Math.abs(o.lane - st.lane) < .5) {
-        o.done = true;
-        if (o.k === 'carrot') { st.carrots++; SFX.nom(); if (st.carrots % 10 === 0) arcSay(host, t('arcade.race.cheer', { n: st.carrots })); }
-        else if (o.k === 'star') { st.stars++; SFX.chime(); }
-        else { st.bump = .7; st.hits++; SFX.boing(); if (st.hits % 3 === 1) arcSay(host, pick(tv('arcade.race.bump') || ['Ой!'])); }
-      }
-    }
-    st.objs = st.objs.filter(o => o.z > -.08 && !(o.done && !o.deco));
+  function paintRoad(moving) {
     const W = C.W, H = C.H, hy = HY(), cx = W / 2;
     const sky = g.createLinearGradient(0, 0, 0, hy); sky.addColorStop(0, '#BFE3FA'); sky.addColorStop(1, '#EAF6FD'); g.fillStyle = sky; g.fillRect(0, 0, W, hy + 2);
     g.fillStyle = '#CFE9C5'; g.beginPath(); g.ellipse(W * .2, hy + 6, W * .45, H * .07, 0, Math.PI, 0); g.ellipse(W * .85, hy + 6, W * .4, H * .09, 0, Math.PI, 0); g.fill();
     g.fillStyle = '#fff'; [[.2, .1], [.7, .16]].forEach(([a, b]) => { const x = ((a * W + st.t * 8) % (W + 120)) - 60; g.beginPath(); g.arc(x, b * H, 18, 0, 7); g.arc(x + 20, b * H - 8, 22, 0, 7); g.arc(x + 42, b * H, 16, 0, 7); g.fill(); });
     const N = 48;
-    for (let i = N - 1; i >= 0; i--) {                 // дорога полосами: от горизонта к нам
+    for (let i = N - 1; i >= 0; i--) {
       const z0 = i / N, z1 = (i + 1) / N, p0 = proj(z0), p1 = proj(z1);
       const y0 = hy + (H - hy) * p0, y1 = hy + (H - hy) * p1;
       const w0 = lerp(W * .03, LW() * 1.75, p0), w1 = lerp(W * .03, LW() * 1.75, p1);
@@ -185,7 +198,7 @@ function gameRace(host) {
       const quad = (wa, wb, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(cx - wa, y0); g.lineTo(cx + wa, y0); g.lineTo(cx + wb, y1); g.lineTo(cx - wb, y1); g.fill(); };
       quad(w0 * 1.1, w1 * 1.1, band ? '#F26B6B' : '#fff');
       quad(w0, w1, band ? '#BCC6D0' : '#B3BEC9');
-      if (band) { [-1 / 3, 1 / 3].forEach(k => { g.fillStyle = '#F4F7FA'; g.beginPath(); g.moveTo(cx + w0 * k - w0 * .02, y0); g.lineTo(cx + w0 * k + w0 * .02, y0); g.lineTo(cx + w1 * k + w1 * .02, y1); g.lineTo(cx + w1 * k - w1 * .02, y1); g.fill(); }); } // 3 полосы: разметка на ±1/3
+      if (band) { [-1 / 3, 1 / 3].forEach(k => { g.fillStyle = '#F4F7FA'; g.beginPath(); g.moveTo(cx + w0 * k - w0 * .02, y0); g.lineTo(cx + w0 * k + w0 * .02, y0); g.lineTo(cx + w1 * k + w1 * .02, y1); g.lineTo(cx + w1 * k - w1 * .02, y1); g.fill(); }); }
     }
     st.objs.slice().sort((a, b) => b.z - a.z).forEach(o => {
       const p = proj(Math.max(0, o.z)), y = hy + (H - hy) * p, w = lerp(W * .03, LW() * 1.75, p);
@@ -193,9 +206,152 @@ function gameRace(host) {
     });
     const ky = H * .88, kw = lerp(W * .03, LW() * 1.75, (ky - hy) / (H - hy));
     drawKart(cx + st.lane * kw * .66, ky);
+    if (!moving) return;
     $('#race-c', hud).textContent = st.carrots; $('#race-s', hud).textContent = st.stars;
+    $('#race-score', hud).textContent = String(raceScore(st));
+    const h = $('#race-h', hud); if (h) h.innerHTML = [0, 1, 2].map(i => i < st.hearts ? '❤️' : '🤍').join('');
+    const lv = $('#race-lvl', hud);
+    if (lv) {
+      const bars = RACE_SPEEDS.map((_, i) => '<i class="' + (i < st.level ? 'on' : '') + '"></i>').join('');
+      lv.innerHTML = t('arcade.race.lvl', { n: st.level }) + '<span class="race-bars">' + bars + '</span>';
+    }
+  }
+
+  function setLevel(n, toast) {
+    const max = RACE_SPEEDS.length, L = clamp(n | 0, 1, max);
+    const up = L > st.level;
+    st.level = L; st.speed = RACE_SPEEDS[L - 1];
+    if (up && toast !== false) {
+      const msg = L >= max ? t('arcade.race.maxSpeed', { n: L }) : t('arcade.race.levelUp', { n: L });
+      arcSay(host, msg, 2200); SFX.chime();
+      hud.classList.add('lvl-pop'); setTimeout(() => hud.classList.remove('lvl-pop'), 700);
+    }
+  }
+  function crash() {
+    if (st.phase !== 'run' || st.bump > 0 || st.ended) return false;
+    st.bump = .7; st.hits++; st.hearts = Math.max(0, st.hearts - 1);
+    SFX.boing(); arcSay(host, pick(tv('arcade.race.bump') || ['Ой!']), 1400);
+    if (st.hearts <= 0) { st.ended = true; setTimeout(() => { if (ARC.id === 'race') finish(); }, 800); }
+    return true;
+  }
+  function finish() {
+    if (st.phase === 'end') return;
+    st.phase = 'end'; st.ended = true; tilt.classList.add('hidden'); hud.classList.add('hidden');
+    const score = raceScore(st), pl = raceCur(), prevBest = pl.best || 0;
+    const prevTop = (S.race.runs || []).reduce((m, r) => Math.max(m, r.score), 0);
+    const isPB = score > prevBest, isChamp = score > prevTop;
+    if (isPB) { pl.best = score; pl.bestAt = Date.now(); }
+    S.race.runs.push({ id: uid(), playerId: pl.id, name: racePName(pl), emoji: pl.emoji, score, dist: Math.round(st.dist), carrots: st.carrots, stars: st.stars, level: st.level, at: Date.now() });
+    S.race.runs = S.race.runs.sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 40);
+    save(true);
+    st.endInfo = { score, prevBest, isPB, isChamp };
+    renderEnd(st.endInfo);
+    if (isPB || isChamp) { SFX.chime(); confetti(80); }
+    else SFX.pop();
+  }
+  function resetRun() {
+    Object.assign(st, { phase: 'run', level: 1, lane: 0, target: 0, speed: RACE_SPEEDS[0], dist: 0, objs: [], carrots: 0, stars: 0, bump: 0, spawn: .4, t: 0, driveT: 0, hits: 0, hearts: 3, ended: false, tilt: false });
+    tilt.classList.remove('on', 'hidden'); hud.classList.remove('hidden');
+    host.querySelectorAll('.race-overlay').forEach(el => el.remove());
+  }
+  function startRun() {
+    resetRun();
+    arcSay(host, t('arcade.race.hint'), 2600);
+  }
+
+  /* ----- оверлеи: выбор игрока, финиш, таблица ----- */
+  function overlay(cls, html) {
+    host.querySelectorAll('.race-overlay').forEach(el => el.remove());
+    const d = document.createElement('div'); d.className = 'race-overlay ' + cls; d.innerHTML = html; host.appendChild(d); return d;
+  }
+  function renderPick() {
+    st.phase = 'pick'; tilt.classList.add('hidden'); hud.classList.add('hidden');
+    const r = raceEnsure();
+    const cards = r.players.map(p => {
+      const sel = p.id === r.current ? ' sel' : '';
+      const best = p.best ? t('arcade.race.bestShort', { n: p.best }) : '';
+      return '<button type="button" class="race-ava' + sel + '" data-id="' + p.id + '"><span class="race-emo">' + (p.emoji || '⭐') + '</span><span class="race-nm">' + racePName(p) + '</span><span class="race-pb">' + best + '</span><span class="race-edit" data-edit="' + p.id + '" aria-label="' + t('arcade.race.rename') + '">✏️</span></button>';
+    }).join('') + '<button type="button" class="race-ava add" data-add="1"><span class="race-emo">➕</span><span class="race-nm">' + t('arcade.race.add') + '</span></button>';
+    const d = overlay('race-pick', '<h3>' + t('arcade.race.who') + '</h3><div class="race-players">' + cards + '</div><button type="button" class="btn big primary race-go">' + t('arcade.race.play') + '</button><button type="button" class="race-link" data-board="1">' + t('arcade.race.records') + '</button>');
+    d.onclick = e => {
+      const ed = e.target.closest('[data-edit]'); if (ed) { e.preventDefault(); e.stopPropagation(); renderEdit(ed.getAttribute('data-edit')); return; }
+      const add = e.target.closest('[data-add]'); if (add) { renderEdit(null); return; }
+      const av = e.target.closest('.race-ava[data-id]'); if (av) { S.race.current = av.getAttribute('data-id'); save(true); renderPick(); SFX.pop(); return; }
+      if (e.target.closest('.race-go')) { SFX.boing(); startRun(); return; }
+      if (e.target.closest('[data-board]')) { renderBoard('pick'); }
+    };
+  }
+  function renderEdit(id) {
+    const pl = id ? S.race.players.find(p => p.id === id) : { name: '', emoji: '⭐' };
+    const emos = RACE_EMOJIS.map(em => '<button type="button" class="race-emo-pick' + (em === (pl.emoji || '') ? ' sel' : '') + '" data-em="' + em + '">' + em + '</button>').join('');
+    const canDel = id && S.race.players.length > 1;
+    const d = overlay('race-form', '<h3>' + (id ? t('arcade.race.rename') : t('arcade.race.add')) + '</h3><input class="race-name" type="text" maxlength="16" value="' + (pl.name || '').replace(/"/g, '&quot;') + '" placeholder="' + t('arcade.race.noName') + '"><div class="race-emos">' + emos + '</div><div class="race-edit-row"><button type="button" class="btn primary" data-save="1">' + t('arcade.race.savePlayer') + '</button><button type="button" class="btn" data-cancel="1">' + t('arcade.race.cancel') + '</button>' + (canDel ? '<button type="button" class="btn ghost" data-del="1">' + t('arcade.race.delete') + '</button>' : '') + '</div>');
+    let emoji = pl.emoji || '⭐';
+    d.querySelector('.race-emos').onclick = e => { const b = e.target.closest('[data-em]'); if (!b) return; emoji = b.getAttribute('data-em'); $$('.race-emo-pick', d).forEach(x => x.classList.toggle('sel', x === b)); };
+    const inp = d.querySelector('.race-name'); setTimeout(() => inp.focus(), 50);
+    d.querySelector('[data-cancel]').onclick = () => renderPick();
+    d.querySelector('[data-save]').onclick = () => {
+      const name = inp.value.trim(); if (!name) { inp.focus(); return; }
+      if (id) { const p = S.race.players.find(x => x.id === id); p.name = name; p.emoji = emoji; p.custom = true; }
+      else { const nid = uid(); S.race.players.push({ id: nid, name, emoji, best: 0, bestAt: 0, custom: true }); S.race.current = nid; }
+      save(true); SFX.chime(); renderPick();
+    };
+    if (canDel) d.querySelector('[data-del]').onclick = () => {
+      S.race.players = S.race.players.filter(p => p.id !== id);
+      if (S.race.current === id) S.race.current = S.race.players[0].id;
+      save(true); renderPick();
+    };
+  }
+  function renderEnd(info) {
+    const rec = (info.isPB || info.isChamp) ? '<div class="race-newrec">' + t('arcade.race.newBest') + '</div>' : '<div class="race-vs">' + t('arcade.race.vsBest', { n: info.prevBest }) + '</div>';
+    overlay('race-end', '<div class="race-end-title">' + t('arcade.race.finish') + '</div><div class="race-end-score">' + info.score + '</div><div class="race-end-sub">' + t('arcade.race.yourScore', { n: info.score }) + '</div><div class="race-end-break"><span>🥕 ' + st.carrots + '</span><span>⭐ ' + st.stars + '</span><span>🏁 ' + Math.round(st.dist) + '</span></div>' + rec + '<button type="button" class="btn big primary race-again">' + t('arcade.race.again') + '</button><button type="button" class="race-link" data-board="1">' + t('arcade.race.records') + '</button><button type="button" class="race-link" data-switch="1">' + t('arcade.race.who') + '</button>');
+    host.querySelector('.race-again').onclick = () => { SFX.boing(); startRun(); };
+    host.querySelector('[data-board]').onclick = () => renderBoard('end');
+    host.querySelector('[data-switch]').onclick = () => renderPick();
+  }
+  function renderBoard(back) {
+    const r = raceEnsure();
+    const top = r.runs.slice().sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 10);
+    const rows = top.length ? top.map((x, i) => '<li><b>' + (i + 1) + '</b><span class="rb-emo">' + (x.emoji || '') + '</span><span class="rb-nm">' + x.name + '</span><span class="rb-sc">' + x.score + '</span><span class="rb-dt">' + raceDate(x.at) + '</span></li>').join('') : '<li class="empty">' + t('arcade.race.emptyBoard') + '</li>';
+    const pbs = r.players.map(p => '<div class="rb-pb"><span>' + (p.emoji || '') + ' ' + racePName(p) + '</span><b>' + (p.best || '—') + '</b></div>').join('');
+    overlay('race-board', '<h3>' + t('arcade.race.board') + '</h3><ol class="race-top">' + rows + '</ol><h4>' + t('arcade.race.pbs') + '</h4><div class="race-pbs">' + pbs + '</div><button type="button" class="btn" data-close="1">' + t('arcade.race.close') + '</button>');
+    host.querySelector('[data-close]').onclick = () => { if (back === 'end') renderEnd(st.endInfo || { score: raceScore(st), prevBest: raceCur().best || 0, isPB: false, isChamp: false }); else renderPick(); };
+  }
+
+  api.start = startRun;
+  api.crash = crash;
+  api.finish = finish;
+  api.setLevel = n => setLevel(n, true);
+  api.pick = id => { if (S.race.players.some(p => p.id === id)) { S.race.current = id; save(true); } };
+  api.renderPick = renderPick;
+  api.renderBoard = renderBoard;
+
+  function frame(dt) {
+    st.t += dt;
+    if (st.phase === 'run' && !st.ended) {
+      const every = api.levelSecs || RACE_LEVEL_SECS;
+      st.driveT += dt;
+      while (st.level < RACE_SPEEDS.length && st.driveT >= st.level * every) setLevel(st.level + 1, true);
+      st.speed = RACE_SPEEDS[st.level - 1];
+      if (st.bump > 0) st.bump -= dt;
+      const sp = st.speed * (st.bump > 0 ? .55 : 1);
+      st.dist += dt * sp * 6; st.lane = lerp(st.lane, st.target, Math.min(1, dt * 9));
+      st.spawn -= dt * sp; if (st.spawn <= 0) { spawn(); st.spawn = rnd(.75, 1.15); }
+      for (const o of st.objs) {
+        o.z -= dt * sp * .42;
+        if (!o.deco && !o.done && o.z < .05 && o.z > -.03 && Math.abs(o.lane - st.lane) < .5) {
+          o.done = true;
+          if (o.k === 'carrot') { st.carrots++; SFX.nom(); if (st.carrots % 10 === 0) arcSay(host, t('arcade.race.cheer', { n: st.carrots })); }
+          else if (o.k === 'star') { st.stars++; SFX.chime(); }
+          else { crash(); }
+        }
+      }
+      st.objs = st.objs.filter(o => o.z > -.08 && !(o.done && !o.deco));
+    } else if (st.bump > 0) st.bump -= dt;
+    paintRoad(st.phase === 'run');
   }
   const stopLoop = arcLoop(frame);
+  renderPick();
   return { stop() { stopLoop(); C.cv.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey); window.removeEventListener('deviceorientation', onTilt); window.removeEventListener('resize', C.fit); } };
 }
 
