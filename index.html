@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.11';
+window.APP_VERSION = 'v0.9.12';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -499,15 +499,15 @@ window.APP_VERSION = 'v0.9.11';
 
   <!-- ===== Копилка звёзд и награды ===== -->
   <section class="screen" id="scr-jar">
-    <header class="topbar"><button class="icon-btn" id="btn-jar-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="jar.title"></h2><button class="icon-btn" id="btn-edit-rewards" data-i18n-aria="jar.edit"><i class="ic" data-icon="pencil"></i></button></header>
+    <header class="topbar"><button class="icon-btn" id="btn-jar-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="jar.title"></h2><span class="sp"></span></header>
     <div class="pad col gap">
       <div class="jar-wrap"><div class="jar" id="jar"><div class="jar-lid"></div><div class="jar-stars" id="jar-stars"></div></div><div class="jar-count"><i class="ic star" data-icon="star"></i><span id="jar-count">0</span></div></div>
-      <div id="rewards-list" class="col gap"></div>
-      <div id="rewards-edit" class="col gap hidden">
-        <div id="rewards-edit-list" class="col gap"></div>
-        <button class="btn" id="btn-add-reward"><i class="ic" data-icon="plus"></i><span data-i18n="jar.add"></span></button>
-        <button class="btn big primary" id="btn-rewards-done" data-i18n="common.done"></button>
+      <div id="rewards-empty" class="rewards-empty hidden">
+        <button type="button" class="reward-add-btn big" id="btn-add-reward-empty" data-i18n-aria="jar.addFirst"><i class="ic" data-icon="plus"></i></button>
+        <p class="small-text center-text" data-i18n="jar.addFirst"></p>
       </div>
+      <div id="rewards-list" class="col gap"></div>
+      <button type="button" class="reward-add-btn" id="btn-add-reward" data-i18n-aria="jar.add"><i class="ic" data-icon="plus"></i></button>
       <p class="small-text center-text" data-i18n="jar.note"></p>
     </div>
   </section>
@@ -618,6 +618,27 @@ window.APP_VERSION = 'v0.9.11';
     </div>
   </div>
 
+
+  <!-- ===== Форма награды ===== -->
+  <div class="modal hidden" id="reward-form">
+    <div class="modal-card col gap">
+      <h3 id="reward-form-title"></h3>
+      <div class="reward-form-row">
+        <input class="text-input emoji-input" id="reward-form-icon" maxlength="4" inputmode="text" autocomplete="off" aria-label="">
+        <div class="reward-form-chips" id="reward-form-chips"></div>
+      </div>
+      <input class="text-input" id="reward-form-name" maxlength="48" autocomplete="off">
+      <div class="reward-form-cost">
+        <button type="button" class="reward-step" id="reward-form-minus" aria-label="−">−</button>
+        <input class="text-input cost" id="reward-form-cost" type="number" min="1" max="99" inputmode="numeric">
+        <span class="reward-form-star" aria-hidden="true">★</span>
+        <button type="button" class="reward-step" id="reward-form-plus" aria-label="+">+</button>
+      </div>
+      <button type="button" class="btn big primary" id="reward-form-save" data-i18n="common.save"></button>
+      <button type="button" class="btn link" id="reward-form-cancel" data-i18n="common.cancel"></button>
+      <button type="button" class="btn link danger" id="reward-form-del" data-i18n="jar.del"></button>
+    </div>
+  </div>
   <!-- ===== Замок для взрослых ===== -->
   <div class="modal hidden" id="gate">
     <div class="modal-card col gap center">

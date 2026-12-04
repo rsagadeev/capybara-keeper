@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.11';
+const APP_VER = window.APP_VERSION || 'v0.9.12';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -1310,38 +1310,83 @@ function renderQuick() {
 }
 
 /* ================= Копилка и награды ================= */
-let editingRewards = false, jarBack = 'scr-home';
+let jarBack = 'scr-home';
+const REWARD_ICONS = ['🎁', '🎲', '📖', '🛝', '🌳', '🍪', '🧸', '🚗', '🍦', '🎨', '🎈', '🧩'];
+let rewardFormTarget = null;
+function clampCost(n) { return Math.max(1, Math.min(99, Number(n) || 1)); }
 function renderJar() {
   $('#jar-count').textContent = S.stars;
   const js = $('#jar-stars'); js.innerHTML = '';
   const n = Math.min(S.stars, 40);
   for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.innerHTML = ICON.star; const row = Math.floor(i / 5), col = i % 5; s.style.left = (col * 19 + (row % 2) * 9) + '%'; s.style.bottom = row * 24 + 'px'; s.style.animationDelay = i * .04 + 's'; s.style.transform = `rotate(${(i * 37) % 40 - 20}deg)`; js.appendChild(s); }
-  const list = $('#rewards-list'); list.innerHTML = '';
+  const empty = !S.rewards.length;
+  $('#rewards-empty').classList.toggle('hidden', !empty);
+  $('#btn-add-reward').classList.toggle('hidden', empty);
+  const list = $('#rewards-list'); list.innerHTML = ''; list.classList.toggle('hidden', empty);
   [...S.rewards].sort((a, b) => a.cost - b.cost).forEach(r => {
     const el = document.createElement('div'); el.className = 'reward';
     let stars = ''; for (let i = 0; i < Math.min(r.cost, 15); i++) stars += `<i class="ic ${i < S.stars ? '' : 'off'}">${ICON.star}</i>`;
-    el.innerHTML = `<div class="reward-ico"></div><div class="reward-main"><div class="reward-title"></div><div class="reward-stars">${stars}<span class="reward-cost">${r.cost}</span></div></div>`;
-    $('.reward-ico', el).textContent = r.icon; $('.reward-title', el).textContent = rTitle(r);
-    if (S.stars >= r.cost) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = t('jar.get'); b.onclick = () => gate(t('jar.redeemGate', { title: rTitle(r), cost: r.cost }), () => redeem(r)); el.appendChild(b); }
+    el.innerHTML = `<div class="reward-ico"></div><div class="reward-main"><div class="reward-title"></div><div class="reward-stars">${stars}<span class="reward-cost">${r.cost}</span></div></div><div class="reward-side"><button type="button" class="reward-pencil"></button></div>`;
+    $('.reward-ico', el).textContent = r.icon || '🎁';
+    $('.reward-title', el).textContent = rTitle(r);
+    const pen = $('.reward-pencil', el);
+    pen.innerHTML = `<i class="ic">${ICON.pencil}</i>`;
+    pen.setAttribute('aria-label', t('jar.edit'));
+    pen.onclick = ev => { ev.stopPropagation(); gate(t('jar.edit'), () => openRewardForm(r)); };
+    if (S.stars >= r.cost) {
+      const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = t('jar.get');
+      b.onclick = () => gate(t('jar.redeemGate', { title: rTitle(r), cost: r.cost }), () => redeem(r));
+      $('.reward-side', el).appendChild(b);
+    }
     list.appendChild(el);
   });
-  $('#rewards-list').classList.toggle('hidden', editingRewards); $('#rewards-edit').classList.toggle('hidden', !editingRewards);
-  if (editingRewards) renderRewardEdit();
 }
 function redeem(r) {
   if (S.stars < r.cost) return; S.stars -= r.cost; S.redemptions.push({ id: r.id, title: rTitle(r), cost: r.cost, at: new Date().toISOString() }); save();
   confetti(80); SFX.chime(); speak(t('jar.redeemVoice', { title: rTitle(r) })); toast(`🎁 ${rTitle(r)}!`); renderJar();
 }
-function renderRewardEdit() {
-  const box = $('#rewards-edit-list'); box.innerHTML = '';
-  S.rewards.forEach(r => {
-    const el = document.createElement('div'); el.className = 'reward-edit';
-    el.innerHTML = `<input class="text-input emoji-input" maxlength="4"><input class="text-input"><input class="text-input cost" type="number" min="1" max="99"><button class="del-btn">✕</button>`;
-    const [ic, ti, co] = $$('input', el); ic.value = r.icon; ti.value = rTitle(r); ti.placeholder = t('jar.placeholder'); $('.del-btn', el).setAttribute('aria-label', t('jar.del')); co.value = r.cost;
-    ic.oninput = () => { r.icon = ic.value || '🎁'; save(); }; ti.oninput = () => { r.title = ti.value; delete r.tkey; save(); }; co.oninput = () => { r.cost = Math.max(1, Math.min(99, Number(co.value) || 1)); save(); };
-    $('.del-btn', el).onclick = () => { S.rewards = S.rewards.filter(x => x !== r); save(); renderRewardEdit(); };
-    box.appendChild(el);
+function syncRewardChips(icon) {
+  $$('#reward-form-chips button').forEach(b => b.classList.toggle('sel', b.textContent === icon));
+}
+function openRewardForm(r) {
+  rewardFormTarget = r || null;
+  const isNew = !r;
+  $('#reward-form-title').textContent = t(isNew ? 'jar.add' : 'jar.edit');
+  $('#reward-form-icon').value = r ? (r.icon || '🎁') : '🎁';
+  $('#reward-form-icon').setAttribute('aria-label', t('jar.icon'));
+  const name = $('#reward-form-name');
+  name.value = r ? rTitle(r) : '';
+  name.placeholder = t('jar.placeholder');
+  const cost = $('#reward-form-cost');
+  cost.value = r ? r.cost : 5;
+  cost.setAttribute('aria-label', t('jar.cost'));
+  $('#reward-form-del').classList.toggle('hidden', isNew);
+  const chips = $('#reward-form-chips'); chips.innerHTML = '';
+  REWARD_ICONS.forEach(em => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = em;
+    b.onclick = () => { $('#reward-form-icon').value = em; syncRewardChips(em); };
+    chips.appendChild(b);
   });
+  syncRewardChips($('#reward-form-icon').value);
+  $('#reward-form').classList.remove('hidden');
+  setTimeout(() => name.focus(), 50);
+}
+function closeRewardForm() { $('#reward-form').classList.add('hidden'); rewardFormTarget = null; }
+function readRewardForm() {
+  const title = $('#reward-form-name').value.trim();
+  const icon = ($('#reward-form-icon').value || '🎁').trim() || '🎁';
+  const cost = clampCost($('#reward-form-cost').value);
+  return { title, icon, cost };
+}
+function saveRewardForm() {
+  const v = readRewardForm();
+  if (!v.title) { $('#reward-form-name').focus(); return; }
+  if (rewardFormTarget) {
+    rewardFormTarget.title = v.title; rewardFormTarget.icon = v.icon; rewardFormTarget.cost = v.cost; delete rewardFormTarget.tkey;
+  } else {
+    S.rewards.push({ id: uid(), icon: v.icon, title: v.title, cost: v.cost });
+  }
+  save(); closeRewardForm(); renderJar(); SFX.pop();
 }
 
 /* ================= История и аналитика ================= */
@@ -1435,7 +1480,7 @@ function renderSettings() {
 
 /* ================= Связываем всё ================= */
 const onShow = {
-  'scr-home': () => renderHome(), 'scr-jar': () => { editingRewards = false; renderJar(); },
+  'scr-home': () => renderHome(), 'scr-jar': () => renderJar(),
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(), 'scr-parent': () => renderParent(),
   'scr-setup': () => renderSetup(), 'scr-notify': () => renderNotify(),
   'scr-wardrobe': () => renderWardrobe(),
@@ -1847,9 +1892,20 @@ function init() {
   $('#btn-p-diary').onclick = () => show('scr-diary');
   $('#btn-p-settings').onclick = () => show('scr-settings');
   // копилка
-  $('#btn-edit-rewards').onclick = () => { if (editingRewards) { editingRewards = false; renderJar(); return; } gate(t('jar.edit'), () => { editingRewards = true; renderJar(); }); };
-  $('#btn-add-reward').onclick = () => { S.rewards.push({ id: uid(), icon: '🎁', title: t('jar.newReward'), cost: 5 }); save(); renderRewardEdit(); };
-  $('#btn-rewards-done').onclick = () => { S.rewards = S.rewards.filter(r => r.tkey || r.title.trim()); save(); editingRewards = false; renderJar(); };
+  const askAddReward = () => gate(t('jar.add'), () => openRewardForm(null));
+  $('#btn-add-reward').onclick = askAddReward;
+  $('#btn-add-reward-empty').onclick = askAddReward;
+  $('#reward-form-icon').oninput = () => syncRewardChips($('#reward-form-icon').value.trim());
+  $('#reward-form-minus').onclick = () => { const i = $('#reward-form-cost'); i.value = clampCost((Number(i.value) || 5) - 1); };
+  $('#reward-form-plus').onclick = () => { const i = $('#reward-form-cost'); i.value = clampCost((Number(i.value) || 5) + 1); };
+  $('#reward-form-save').onclick = () => saveRewardForm();
+  $('#reward-form-cancel').onclick = () => closeRewardForm();
+  $('#reward-form-del').onclick = () => {
+    if (!rewardFormTarget) return;
+    S.rewards = S.rewards.filter(x => x !== rewardFormTarget);
+    save(); closeRewardForm(); renderJar(); SFX.pop();
+  };
+  $('#reward-form').addEventListener('click', e => { if (e.target.id === 'reward-form') closeRewardForm(); });
   // дневник
   $('#day-date').onchange = e => { diaryDate = e.target.value || todayKey(); renderDiary(); };
   $('#day-notes').oninput = e => { day(diaryDate).notes = e.target.value; save(); };

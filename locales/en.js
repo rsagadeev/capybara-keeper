@@ -241,9 +241,9 @@ window.LOCALES.en = {
     baseReq: 'requests per day · baseline', testReq: 'requests per day · with Capybara',
   },
   jar: {
-    title: 'Stars and rewards', edit: 'Edit rewards', get: 'Get', redeemGate: 'Give “{title}” for {cost} ★?', redeemVoice: 'Hooray! Reward: {title}!',
-    add: 'Add a reward', note: 'Stars never expire and are never taken away as a penalty. A child can spend them on “Transform me!”. A grown-up chooses the rewards — screen-free is best.',
-    placeholder: 'Reward', del: 'Delete', newReward: 'New reward',
+    title: 'Stars and rewards', edit: 'Edit reward', get: 'Get', redeemGate: 'Give “{title}” for {cost} ★?', redeemVoice: 'Hooray! Reward: {title}!',
+    add: 'Add a reward', addFirst: 'Add the first reward', note: 'Stars never expire and are never taken away as a penalty. A child can spend them on “Transform me!”. A grown-up chooses the rewards — screen-free is best.',
+    placeholder: 'Reward', del: 'Delete', newReward: 'New reward', icon: 'Icon', cost: 'How many stars',
   },
   rewards: { game: 'Choose a family game', story: 'An extra bedtime story', playground: 'A trip to the playground', gift: 'A small gift', park: 'Go to the park', cookies: 'Bake cookies together', car: 'A new toy car' },
   diary: {

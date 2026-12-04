@@ -210,25 +210,45 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 
 /* ---- Копилка ---- */
 .jar-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
-.jar{position:relative;width:180px;height:210px;border-radius:44px 44px 56px 56px;background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(226,236,244,.6));border:3px solid #fff;box-shadow:var(--shadow),inset 0 0 0 2px #E3EAF0;overflow:hidden}
+.jar{position:relative;width:160px;height:168px;border-radius:38px 38px 50px 50px;background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(226,236,244,.6));border:3px solid #fff;box-shadow:var(--shadow),inset 0 0 0 2px #E3EAF0;overflow:hidden}
 .jar-lid{position:absolute;top:-6px;left:24px;right:24px;height:24px;border-radius:12px;background:var(--slate2)}
 .jar-stars{position:absolute;inset:34px 12px 12px}
 .jar-stars span{position:absolute;width:30px;height:30px;color:var(--star);animation:pop .4s backwards}
 .jar-stars svg{width:100%;height:100%}
 .jar-count{display:flex;align-items:center;gap:8px;font-size:30px;font-weight:800;color:var(--ink)}
 .jar-count .ic{width:28px;height:28px}
-.reward{display:flex;align-items:center;gap:14px;background:#fff;border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow-s)}
-.reward-ico{width:48px;height:48px;border-radius:50%;background:var(--pill);display:flex;align-items:center;justify-content:center;font-size:25px;flex:none}
-.reward-main{flex:1;display:flex;flex-direction:column;gap:6px}
-.reward-title{font-weight:800;font-size:16px}
+.reward{display:flex;align-items:flex-start;gap:12px;background:#fff;border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow-s)}
+.reward-ico{width:48px;height:48px;border-radius:50%;background:var(--pill);display:flex;align-items:center;justify-content:center;font-size:25px;flex:none;margin-top:2px}
+.reward-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:2px}
+.reward-title{font-weight:800;font-size:16px;padding-right:4px}
 .reward-stars{display:flex;flex-wrap:wrap;gap:2px}
 .reward-stars .ic{width:17px;height:17px;color:var(--star)}
 .reward-stars .off{color:#D9DFE5}
-.reward .btn{padding:10px 16px;font-size:14.5px}
-.reward-edit{display:flex;gap:8px;align-items:center;background:#fff;border-radius:20px;padding:10px;box-shadow:var(--shadow-s)}
-.reward-edit .text-input{font-size:15px;padding:9px 10px}
-.reward-edit .cost{width:64px;flex:none}
-.reward-edit .emoji-input{width:52px}
+.reward-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.reward-pencil{border:0;background:#F4F8FB;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;cursor:pointer;color:var(--slate2);padding:0;flex:none;box-shadow:none}
+.reward-pencil .ic{width:18px;height:18px}
+.reward-pencil:active{transform:scale(.94);background:#E8EEF3}
+.reward .btn{padding:8px 14px;font-size:14.5px;margin:0}
+#scr-jar .pad{padding:8px 18px 16px;gap:8px}
+.rewards-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 8px}
+.rewards-empty.hidden,.reward-add-btn.hidden{display:none}
+.reward-add-btn{align-self:center;border:2px dashed #C9D4DE;background:#F4F8FB;border-radius:26px;width:64px;height:64px;display:grid;place-items:center;cursor:pointer;color:var(--slate2);padding:0;box-shadow:none}
+.reward-add-btn .ic{width:28px;height:28px}
+.reward-add-btn.big{width:88px;height:88px;border-radius:32px;border-width:3px}
+.reward-add-btn.big .ic{width:40px;height:40px}
+.reward-add-btn:active{transform:scale(.96);background:#E8EEF3}
+.reward-form-row{display:flex;align-items:center;gap:10px}
+.reward-form-row .emoji-input{width:64px;flex:none;text-align:center;font-size:26px;padding:10px 6px}
+.reward-form-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.reward-form-chips button{border:0;background:var(--pill);border-radius:14px;width:40px;height:40px;font-size:22px;cursor:pointer;padding:0;line-height:1}
+.reward-form-chips button.sel{background:#FFF0C2;box-shadow:0 0 0 2px #F2B84B}
+.reward-form-cost{display:flex;align-items:center;gap:8px;justify-content:center}
+.reward-form-cost .cost{width:72px;flex:none;text-align:center;font-weight:800;font-size:20px;padding:10px 8px;-moz-appearance:textfield;appearance:textfield}
+.reward-form-cost .cost::-webkit-outer-spin-button,.reward-form-cost .cost::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.reward-form-star{font-size:22px;color:var(--star);font-weight:800}
+.reward-step{border:0;background:var(--pill);border-radius:50%;width:44px;height:44px;font-size:24px;font-weight:800;color:var(--slate);cursor:pointer;line-height:1;padding:0}
+.reward-step:active{transform:scale(.94)}
+.btn.link.danger{color:#C45B5B}
 .del-btn{border:0;background:var(--pill);color:var(--mute);border-radius:50%;width:36px;height:36px;font-size:16px;flex:none;cursor:pointer}
 
 /* ---- Дневник ---- */
