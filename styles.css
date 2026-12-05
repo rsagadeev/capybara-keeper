@@ -218,7 +218,9 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .jar-count{display:flex;align-items:center;gap:8px;font-size:30px;font-weight:800;color:var(--ink)}
 .jar-count .ic{width:28px;height:28px}
 .reward{display:flex;align-items:flex-start;gap:12px;background:#fff;border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow-s)}
-.reward-ico{width:48px;height:48px;border-radius:50%;background:var(--pill);display:flex;align-items:center;justify-content:center;font-size:25px;flex:none;margin-top:2px}
+.reward-ico{width:48px;height:48px;border-radius:50%;background:var(--pill);display:flex;align-items:center;justify-content:center;font-size:25px;flex:none;margin-top:2px;overflow:hidden}
+.reward-ico.has-photo{padding:0;background:#E8EEF3}
+.reward-ico img{width:100%;height:100%;object-fit:cover;display:block}
 .reward-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:2px}
 .reward-title{font-weight:800;font-size:16px;padding-right:4px}
 .reward-stars{display:flex;flex-wrap:wrap;gap:2px}
@@ -237,9 +239,15 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .reward-add-btn.big{width:88px;height:88px;border-radius:32px;border-width:3px}
 .reward-add-btn.big .ic{width:40px;height:40px}
 .reward-add-btn:active{transform:scale(.96);background:#E8EEF3}
-.reward-form-row{display:flex;align-items:center;gap:10px}
-.reward-form-row .emoji-input{width:64px;flex:none;text-align:center;font-size:26px;padding:10px 6px}
-.reward-form-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.reward-form-row{display:flex;align-items:flex-start;gap:10px}
+.reward-form-preview-col{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:88px}
+.reward-form-preview{width:80px;height:80px;border-radius:22px;background:var(--pill);display:grid;place-items:center;font-size:40px;overflow:hidden}
+.reward-form-preview.has-photo{padding:0;background:#E8EEF3}
+.reward-form-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.reward-form-photo-btn{border:0;background:var(--pill);border-radius:14px;padding:6px 8px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;color:var(--ink);line-height:1.2;white-space:nowrap}
+.reward-form-photo-btn.sel{background:#FFF0C2;box-shadow:0 0 0 2px #F2B84B}
+.reward-form-clear-photo{font-size:14px;font-weight:800;padding:0;min-height:0;line-height:1.2;align-self:flex-start;white-space:nowrap}
+.reward-form-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1;align-content:flex-start}
 .reward-form-chips button{border:0;background:var(--pill);border-radius:14px;width:40px;height:40px;font-size:22px;cursor:pointer;padding:0;line-height:1}
 .reward-form-chips button.sel{background:#FFF0C2;box-shadow:0 0 0 2px #F2B84B}
 .reward-form-cost{display:flex;align-items:center;gap:8px;justify-content:center}

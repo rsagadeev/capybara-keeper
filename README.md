@@ -1,4 +1,4 @@
-# Capybara — From Screen Time to Play Time (v0.9.14)
+# Capybara — From Screen Time to Play Time (v0.9.15)
 
 Капибара помогает ребёнку спокойно заканчивать время с телефоном и переходить к настоящей игре.
 Less screen time. Less arguing. More real-world play.

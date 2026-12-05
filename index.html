@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.14';
+window.APP_VERSION = 'v0.9.15';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -635,9 +635,15 @@ window.APP_VERSION = 'v0.9.14';
     <div class="modal-card col gap">
       <h3 id="reward-form-title"></h3>
       <div class="reward-form-row">
-        <input class="text-input emoji-input" id="reward-form-icon" maxlength="4" inputmode="text" autocomplete="off" aria-label="">
+        <div class="reward-form-preview-col">
+          <div class="reward-form-preview" id="reward-form-preview" aria-hidden="true"></div>
+          <button type="button" class="reward-form-photo-btn" id="reward-form-photo-btn">📷 <span data-i18n="jar.photo"></span></button>
+          <input type="file" accept="image/*" class="hidden-input" id="reward-form-file">
+          <input class="hidden-input" id="reward-form-icon" maxlength="4" inputmode="text" autocomplete="off" aria-label="" tabindex="-1">
+        </div>
         <div class="reward-form-chips" id="reward-form-chips"></div>
       </div>
+      <button type="button" class="btn link reward-form-clear-photo hidden" id="reward-form-clear-photo" data-i18n="jar.clearPhoto"></button>
       <input class="text-input" id="reward-form-name" maxlength="48" autocomplete="off">
       <div class="reward-form-cost">
         <button type="button" class="reward-step" id="reward-form-minus" aria-label="−">−</button>

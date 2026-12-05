@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.14';
+const APP_VER = window.APP_VERSION || 'v0.9.15';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -1397,7 +1397,70 @@ function renderQuick() {
 let jarBack = 'scr-home';
 const REWARD_ICONS = ['🎁', '🎲', '📖', '🛝', '🌳', '🍪', '🧸', '🚗', '🍦', '🎨', '🎈', '🧩'];
 let rewardFormTarget = null;
+let rewardFormPhoto = null;
 function clampCost(n) { return Math.max(1, Math.min(99, Number(n) || 1)); }
+function fillRewardIco(el, r) {
+  if (!el) return;
+  el.innerHTML = '';
+  const photo = r && r.photo;
+  el.classList.toggle('has-photo', !!photo);
+  if (photo) {
+    const img = document.createElement('img');
+    img.src = photo; img.alt = '';
+    el.appendChild(img);
+  } else {
+    el.textContent = (r && r.icon) || '🎁';
+  }
+}
+function paintRewardPreview() {
+  fillRewardIco($('#reward-form-preview'), { icon: ($('#reward-form-icon').value || '🎁'), photo: rewardFormPhoto });
+  const clear = $('#reward-form-clear-photo'); if (clear) clear.classList.toggle('hidden', !rewardFormPhoto);
+  const btn = $('#reward-form-photo-btn'); if (btn) btn.classList.toggle('sel', !!rewardFormPhoto);
+  syncRewardChips(rewardFormPhoto ? '' : ($('#reward-form-icon').value || '').trim());
+}
+function compressRewardPhoto(file) {
+  return new Promise((ok, no) => {
+    if (!file || !/^image\//.test(file.type || '') && !/\.(jpe?g|png|webp|heic|heif|gif)$/i.test(file.name || '')) return no(new Error('type'));
+    const done = (src, w, h) => {
+      const size = 256;
+      const cv = document.createElement('canvas'); cv.width = cv.height = size;
+      const g = cv.getContext('2d');
+      const side = Math.min(w, h) || 1;
+      const sx = (w - side) / 2, sy = (h - side) / 2;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
+      g.drawImage(src, sx, sy, side, side, 0, 0, size, size);
+      if (src.close) try { src.close(); } catch (e) {}
+      let q = 0.8, data = cv.toDataURL('image/jpeg', q);
+      while (data.length > 140000 && q > 0.45) { q -= 0.1; data = cv.toDataURL('image/jpeg', q); }
+      if (!data.startsWith('data:image/jpeg')) return no(new Error('encode'));
+      ok(data);
+    };
+    const fallback = () => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => { URL.revokeObjectURL(url); done(im, im.naturalWidth || im.width, im.naturalHeight || im.height); };
+      im.onerror = () => { URL.revokeObjectURL(url); no(new Error('img')); };
+      im.src = url;
+    };
+    if (typeof createImageBitmap === 'function') {
+      const opts = { imageOrientation: 'from-image' };
+      Promise.resolve().then(() => createImageBitmap(file, opts)).catch(() => createImageBitmap(file)).then(bmp => {
+        done(bmp, bmp.width, bmp.height);
+      }).catch(fallback);
+    } else fallback();
+  });
+}
+async function onRewardPhotoFile(ev) {
+  const input = ev.target;
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    rewardFormPhoto = await compressRewardPhoto(file);
+    paintRewardPreview();
+    SFX.pop();
+  } catch (e) { toast(t('jar.photoFail')); }
+}
 function renderJar() {
   $('#jar-count').textContent = S.stars;
   const js = $('#jar-stars'); js.innerHTML = '';
@@ -1411,7 +1474,7 @@ function renderJar() {
     const el = document.createElement('div'); el.className = 'reward';
     let stars = ''; for (let i = 0; i < Math.min(r.cost, 15); i++) stars += `<i class="ic ${i < S.stars ? '' : 'off'}">${ICON.star}</i>`;
     el.innerHTML = `<div class="reward-ico"></div><div class="reward-main"><div class="reward-title"></div><div class="reward-stars">${stars}<span class="reward-cost">${r.cost}</span></div></div><div class="reward-side"><button type="button" class="reward-pencil"></button></div>`;
-    $('.reward-ico', el).textContent = r.icon || '🎁';
+    fillRewardIco($('.reward-ico', el), r);
     $('.reward-title', el).textContent = rTitle(r);
     const pen = $('.reward-pencil', el);
     pen.innerHTML = `<i class="ic">${ICON.pencil}</i>`;
@@ -1430,10 +1493,11 @@ function redeem(r) {
   confetti(80); SFX.chime(); speak(t('jar.redeemVoice', { title: rTitle(r) })); toast(`🎁 ${rTitle(r)}!`); renderJar();
 }
 function syncRewardChips(icon) {
-  $$('#reward-form-chips button').forEach(b => b.classList.toggle('sel', b.textContent === icon));
+  $$('#reward-form-chips button').forEach(b => b.classList.toggle('sel', !!icon && b.textContent === icon));
 }
 function openRewardForm(r) {
   rewardFormTarget = r || null;
+  rewardFormPhoto = (r && r.photo) || null;
   const isNew = !r;
   $('#reward-form-title').textContent = t(isNew ? 'jar.add' : 'jar.edit');
   $('#reward-form-icon').value = r ? (r.icon || '🎁') : '🎁';
@@ -1448,29 +1512,48 @@ function openRewardForm(r) {
   const chips = $('#reward-form-chips'); chips.innerHTML = '';
   REWARD_ICONS.forEach(em => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = em;
-    b.onclick = () => { $('#reward-form-icon').value = em; syncRewardChips(em); };
+    b.onclick = () => { rewardFormPhoto = null; $('#reward-form-icon').value = em; paintRewardPreview(); };
     chips.appendChild(b);
   });
-  syncRewardChips($('#reward-form-icon').value);
+  paintRewardPreview();
+  const file = $('#reward-form-file'); if (file) file.value = '';
   $('#reward-form').classList.remove('hidden');
   setTimeout(() => name.focus(), 50);
 }
-function closeRewardForm() { $('#reward-form').classList.add('hidden'); rewardFormTarget = null; }
+function closeRewardForm() {
+  $('#reward-form').classList.add('hidden');
+  rewardFormTarget = null;
+  rewardFormPhoto = null;
+  const file = $('#reward-form-file'); if (file) file.value = '';
+}
 function readRewardForm() {
   const title = $('#reward-form-name').value.trim();
   const icon = ($('#reward-form-icon').value || '🎁').trim() || '🎁';
   const cost = clampCost($('#reward-form-cost').value);
-  return { title, icon, cost };
+  return { title, icon, cost, photo: rewardFormPhoto || null };
 }
 function saveRewardForm() {
   const v = readRewardForm();
   if (!v.title) { $('#reward-form-name').focus(); return; }
+  let added = null, prev = null;
   if (rewardFormTarget) {
+    prev = { title: rewardFormTarget.title, icon: rewardFormTarget.icon, cost: rewardFormTarget.cost, photo: rewardFormTarget.photo, tkey: rewardFormTarget.tkey };
     rewardFormTarget.title = v.title; rewardFormTarget.icon = v.icon; rewardFormTarget.cost = v.cost; delete rewardFormTarget.tkey;
+    if (v.photo) rewardFormTarget.photo = v.photo; else delete rewardFormTarget.photo;
   } else {
-    S.rewards.push({ id: uid(), icon: v.icon, title: v.title, cost: v.cost });
+    added = { id: uid(), icon: v.icon, title: v.title, cost: v.cost };
+    if (v.photo) added.photo = v.photo;
+    S.rewards.push(added);
   }
-  save(); closeRewardForm(); renderJar(); SFX.pop();
+  if (!save()) {
+    if (prev && rewardFormTarget) {
+      rewardFormTarget.title = prev.title; rewardFormTarget.icon = prev.icon; rewardFormTarget.cost = prev.cost;
+      if (prev.tkey) rewardFormTarget.tkey = prev.tkey; else delete rewardFormTarget.tkey;
+      if (prev.photo) rewardFormTarget.photo = prev.photo; else delete rewardFormTarget.photo;
+    } else if (added) S.rewards = S.rewards.filter(r => r !== added);
+    return;
+  }
+  closeRewardForm(); renderJar(); SFX.pop();
 }
 
 /* ================= История и аналитика ================= */
@@ -1982,7 +2065,10 @@ function init() {
   const askAddReward = () => gate(t('jar.add'), () => openRewardForm(null));
   $('#btn-add-reward').onclick = askAddReward;
   $('#btn-add-reward-empty').onclick = askAddReward;
-  $('#reward-form-icon').oninput = () => syncRewardChips($('#reward-form-icon').value.trim());
+  $('#reward-form-icon').oninput = () => { rewardFormPhoto = null; paintRewardPreview(); };
+  $('#reward-form-photo-btn').onclick = () => { SFX.click(); $('#reward-form-file').click(); };
+  $('#reward-form-file').addEventListener('change', onRewardPhotoFile);
+  $('#reward-form-clear-photo').onclick = () => { SFX.click(); rewardFormPhoto = null; paintRewardPreview(); };
   $('#reward-form-minus').onclick = () => { const i = $('#reward-form-cost'); i.value = clampCost((Number(i.value) || 5) - 1); };
   $('#reward-form-plus').onclick = () => { const i = $('#reward-form-cost'); i.value = clampCost((Number(i.value) || 5) + 1); };
   $('#reward-form-save').onclick = () => saveRewardForm();
