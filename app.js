@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.15';
+const APP_VER = window.APP_VERSION || 'v0.9.16';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -1482,15 +1482,37 @@ function renderJar() {
     pen.onclick = ev => { ev.stopPropagation(); gate(t('jar.edit'), () => openRewardForm(r)); };
     if (S.stars >= r.cost) {
       const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = t('jar.get');
-      b.onclick = () => gate(t('jar.redeemGate', { title: rTitle(r), cost: r.cost }), () => redeem(r));
+      b.onclick = () => gate(t('jar.redeemGate', { title: rTitle(r), cost: r.cost }), () => redeem(r, el));
       $('.reward-side', el).appendChild(b);
     }
     list.appendChild(el);
   });
 }
-function redeem(r) {
-  if (S.stars < r.cost) return; S.stars -= r.cost; S.redemptions.push({ id: r.id, title: rTitle(r), cost: r.cost, at: new Date().toISOString() }); save();
-  confetti(80); SFX.chime(); speak(t('jar.redeemVoice', { title: rTitle(r) })); toast(`🎁 ${rTitle(r)}!`); renderJar();
+let redeemLock = false;
+function redeem(r, cardEl) {
+  if (redeemLock || !r) return;
+  if (S.stars < r.cost) return;
+  if (!S.rewards.some(x => x.id === r.id)) return;
+  redeemLock = true;
+  const prevStars = S.stars, prevRewards = S.rewards, prevRed = S.redemptions;
+  const title = rTitle(r);
+  S.stars -= r.cost;
+  S.redemptions = prevRed.concat([{ id: r.id, title, icon: r.icon || '🎁', photo: r.photo || null, cost: r.cost, at: new Date().toISOString() }]);
+  S.rewards = S.rewards.filter(x => x.id !== r.id);
+  if (!save()) {
+    S.stars = prevStars; S.rewards = prevRewards; S.redemptions = prevRed;
+    redeemLock = false;
+    return;
+  }
+  if (cardEl) {
+    cardEl.style.height = cardEl.offsetHeight + 'px';
+    cardEl.classList.add('leaving');
+    cardEl.style.pointerEvents = 'none';
+    $$('button', cardEl).forEach(b => { b.disabled = true; });
+  }
+  const count = $('#jar-count'); if (count) count.textContent = S.stars;
+  confetti(80); SFX.chime(); speak(t('jar.redeemVoice', { title })); toast(`🎁 ${title}!`);
+  setTimeout(() => { renderJar(); redeemLock = false; }, 520);
 }
 function syncRewardChips(icon) {
   $$('#reward-form-chips button').forEach(b => b.classList.toggle('sel', !!icon && b.textContent === icon));
