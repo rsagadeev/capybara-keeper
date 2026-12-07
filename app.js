@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.21';
+const APP_VER = window.APP_VERSION || 'v0.9.22';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -389,23 +389,14 @@ function placeToast(el, from) {
   const topish = !!(bar || (fromR.top - appR.top + fromR.height / 2) < 110);
   if (topish) {
     el.classList.add('toast-top');
-    let left = 16, right = 16;
-    const mid = appR.left + appR.width / 2;
-    const bump = r => {
-      if (r.right < mid + 8) left = Math.max(left, r.right - appR.left + 8);
-      else if (r.left > mid - 8) right = Math.max(right, appR.right - r.left + 8);
-    };
-    bump(fromR);
-    if (bar) {
-      for (const k of bar.children) {
-        if (k === from || k.classList.contains('sp') || k.classList.contains('hidden')) continue;
-        const cs = getComputedStyle(k);
-        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-        bump(k.getBoundingClientRect());
-      }
-    }
-    el.style.left = left + 'px';
-    el.style.right = right + 'px';
+    let bottom = fromR.bottom;
+    if (bar) bottom = Math.max(bottom, bar.getBoundingClientRect().bottom);
+    const gap = 8;
+    el.style.top = Math.round(bottom - appR.top + gap) + 'px';
+    el.style.left = '50%';
+    el.style.right = 'auto';
+    el.style.width = '';
+    el.style.transform = 'translateX(-50%)';
     return;
   }
   el.classList.add('toast-above');
