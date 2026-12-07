@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.24';
+window.APP_VERSION = 'v0.9.25';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -174,7 +174,9 @@ window.APP_VERSION = 'v0.9.24';
   <section class="screen" id="scr-makeover" data-state="ask">
     <header class="topbar"><button class="icon-btn" id="btn-mk-back" aria-label="Back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="makeover.title"></h2><span class="sp"></span><div class="time-pill hidden" id="mk-session-pill"><i class="ic" data-icon="clock"></i><b id="mk-session-left">10:00</b></div><div class="lvl-chip" id="mk-star-pill"><i class="ic star" data-icon="star"></i><span id="mk-star-n">0</span></div></header>
     <div class="pad col gap center mk-body">
+      <div class="mk-only mk-modes" data-s="ask" role="tablist"><button type="button" role="tab" class="mk-mode on" data-mode="outfit" id="btn-mk-mode-outfit" data-i18n="makeover.mode.outfit"></button><button type="button" role="tab" class="mk-mode" data-mode="house" id="btn-mk-mode-house" data-i18n="makeover.mode.house"></button></div>
       <div class="mk-only mk-stage" data-s="ask listening thinking transcript"><div class="pet-host small" id="pet-mk-host"></div></div>
+      <div class="mk-hs" id="mk-house-stage" hidden><div class="house" id="mk-house"></div></div>
       <div class="mk-only col gap center" data-s="ask listening">
         <p class="mk-lead" id="mk-lead" data-i18n="makeover.lead"></p>
         <button class="mk-mic" id="btn-mk-mic" type="button" data-i18n-aria="makeover.micAria"><span class="mk-ring"></span><span class="mk-ring r2"></span><i class="ic" data-icon="mic"></i></button>
@@ -182,6 +184,7 @@ window.APP_VERSION = 'v0.9.24';
       </div>
       <div class="mk-only col gap center" data-s="ask">
         <div class="mk-chips" id="mk-chips"></div>
+        <div class="mk-houses-box" id="mk-houses-box" hidden><h4 class="mk-houses-h" data-i18n="makeover.house.mine"></h4><div class="mk-houses" id="mk-houses"></div><button class="btn link" id="btn-mk-house-reset" type="button" hidden data-i18n="makeover.house.reset"></button></div>
         <button class="btn link" id="btn-mk-type" type="button" data-i18n="makeover.type"></button>
         <form class="mk-type hidden" id="mk-type-form" autocomplete="off"><input class="text-input" id="mk-input" maxlength="200" enterkeyhint="done" data-i18n-ph="makeover.typePh"><button class="btn primary" type="submit" data-i18n="makeover.typeGo"></button></form>
       </div>
@@ -196,7 +199,7 @@ window.APP_VERSION = 'v0.9.24';
       </div>
       <div class="mk-only col gap center" data-s="loading">
         <div class="magic-hero"><img src="capybara-plush.png?v=v0.9.1" alt="" class="magic-pet" id="mk-load-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
-        <h3 class="magic-h" data-i18n="makeover.loadingTitle"></h3>
+        <h3 class="magic-h" id="mk-load-title" data-i18n="makeover.loadingTitle"></h3>
         <p class="hint" id="mk-step" aria-live="polite"></p>
         <div class="magic-bar"><i></i></div>
         <p class="hint small" data-i18n="makeover.wait"></p>
@@ -205,7 +208,7 @@ window.APP_VERSION = 'v0.9.24';
       <div class="mk-only col gap center" data-s="result">
         <h3 class="magic-h" id="mk-res-title" data-i18n="makeover.resultTitle"></h3>
         <div class="eyes-stage checker mk-res-stage" id="mk-res-stage"><img id="mk-res-img" alt=""></div>
-        <p class="hint" data-i18n="makeover.resultHint"></p>
+        <p class="hint" id="mk-res-hint" data-i18n="makeover.resultHint"></p>
         <button class="hold-btn" id="btn-mk-apply" type="button"><span class="hold-fill"></span><span class="hold-text" data-i18n="makeover.applyHold"></span></button>
         <div class="row gap wrap center">
           <button class="btn" id="btn-mk-again" type="button"><i class="ic" data-icon="wand"></i><span data-i18n="makeover.again"></span></button>
@@ -756,6 +759,7 @@ window.APP_VERSION = 'v0.9.24';
 <script src="games.js?v=v0.9.1"></script>
 <script src="arcade.js?v=v0.9.1"></script>
 <script src="lb.js?v=v0.9.1"></script>
+<script src="house.js?v=v0.9.1"></script>
 <script src="alive.js?v=v0.9.1"></script>
 </body>
 </html>

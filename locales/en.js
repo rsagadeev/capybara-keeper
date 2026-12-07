@@ -58,6 +58,16 @@ window.LOCALES.en = {
     refused: "Let's think of something else!",
     err: { failed: "That didn't work. Let's try again!", limit: "There are too many makeovers right now. Try again in a little while.", busy: 'The wizard is busy right now. Try again in a minute.', timeout: 'The magic took too long. Try again?', offline: 'No internet — the makeover has to wait.', off: 'Makeovers are not available yet.', empty: "I didn't hear anything. Let's try again!", tooShort: 'That was too short — hold the button while you talk.' },
     mic: { denied: 'The microphone is not allowed. You can type it instead — ask a grown-up to help.', unsupported: "The microphone doesn't work here. You can type it instead — ask a grown-up to help.", fail: "Couldn't start the microphone. You can type it instead." },
+    mode: { outfit: 'Outfit', house: 'House' },
+    house: {
+      lead: 'What house do you want? Pick one or tell me!', say: 'Tell me where I should live!', typePh: 'For example: a castle with little flags', go: 'Build it!',
+      chips: ['Castle', 'Rocket', 'Treehouse', 'Ice igloo', 'Candy house', 'Underwater house'],
+      loadingTitle: 'Building the house…', steps: ['Listening to your wish 👂', 'Drawing the walls 🧱', 'Painting the roof 🎨', 'Adding the door 🚪', 'Almost ready, just a moment ✨'],
+      resultTitle: 'Here is my new house!', resultHint: 'The house is saved in “My houses”. A grown-up has to move me in.',
+      applyHold: 'For a grown-up: hold 2 seconds — move into the new house',
+      mine: 'My houses', default: 'Regular', untitled: 'House', pending: 'Waiting for a grown-up', gate: 'Move into the new house',
+      applied: 'New house is ready!', restored: 'Back to the regular house', reset: 'Back to the regular house',
+    },
     wardrobe: {
       menu: "Pet's wardrobe", title: 'Wardrobe', hint: 'New looks show up here. Only a grown-up can switch a look on — and you can go back to the original at any time.',
       original: 'Original', active: 'On the pet now', pending: 'Waiting for a grown-up', wear: 'Put on', approve: 'Hold 2 seconds to switch on', remove: 'Delete', removeConfirm: 'Delete this look?', empty: 'No new looks yet. A child can tap “Transform me!” in the games menu.', untitled: 'New look',

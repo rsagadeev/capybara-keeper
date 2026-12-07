@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.24';
+const APP_VER = window.APP_VERSION || 'v0.9.25';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -1348,6 +1348,7 @@ function dismissHow() {
 function renderHome() {
   $('#home-stars').textContent = S.stars; $('#home-name').textContent = N();
   $('#house').classList.toggle('scene-look', !!(S.pet && S.pet.scene));
+  if (typeof houseApplyAll === 'function') houseApplyAll();
   const how = $('#how-modal'); if (how) how.classList.toggle('hidden', !!S.seenHow);
   refreshPushUi();
   if (homePet && homePet.moodName !== 'rest') homePet.mood('sleep');
@@ -1944,19 +1945,21 @@ function onSwMessage(e) {
 /* ================= v0.7: «Преврати меня!» — голос → картинка → гардероб → подтверждение взрослого ================= */
 const LOOK_FIELDS = ['img', 'headTop', 'eyes', 'eyeR', 'hatX', 'lidColor', 'mouth', 'kind', 'asset', 'restyled', 'scene', '_faceSource', 'over', 'eyesGuess', 'eyesTried'];
 const LOOK_MAX = 6, MK_MAX_MS = 12000, MK_MIN_MS = 700;
-const MK = { token: 0, text: '', draft: null, mic: null };
+const MK = { token: 0, text: '', draft: null, mic: null, mode: 'outfit', theme: null, draftHouse: null };
 let mkPet = null, mkStepT = 0;
 function mkState(st) {
   const scr = $('#scr-makeover'); scr.dataset.state = st;
   $$('.mk-only', scr).forEach(el => { el.hidden = !el.dataset.s.split(' ').includes(st); });
   clearInterval(mkStepT);
   if (st === 'loading') {
-    const steps = tv('makeover.steps') || []; let i = 0; const el = $('#mk-step');
+    const steps = tv(MK.mode === 'house' ? 'makeover.house.steps' : 'makeover.steps') || []; let i = 0; const el = $('#mk-step');
     const put = () => { el.textContent = steps[i % steps.length] || ''; i++; }; put(); mkStepT = setInterval(put, 6000);
     const bar = $('#scr-makeover .magic-bar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
   }
+  if (typeof mkHouseSync === 'function') mkHouseSync(st); // v0.9.25: режим «Домик»
 }
 function mkChips() {
+  if (MK.mode === 'house' && typeof houseChips === 'function') return houseChips();
   const chips = $('#mk-chips'), labels = tv('makeover.chips') || [], texts = tv('makeover.chipTexts') || [];
   chips.innerHTML = '';
   labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = l; b.onclick = () => { SFX.click(); mkSetText(texts[i] || l); }; chips.appendChild(b); });
@@ -1977,9 +1980,9 @@ function mkSyncUi() {
   if (S.active) renderSessionBits();
 }
 function mkAbort() { MK.token++; mkStopMic(true); clearInterval(mkStepT); }
-function openMakeover() {
+function openMakeover(mode) {
   if (!S.pet) return;
-  MK.token++; MK.text = ''; MK.draft = null;
+  MK.token++; MK.text = ''; MK.draft = null; MK.theme = null; MK.draftHouse = null; MK.mode = mode === 'house' ? 'house' : 'outfit';
   mkStopMic(true);
   $('#mk-type-form').classList.add('hidden'); $('#btn-mk-type').classList.remove('hidden'); $('#mk-input').value = '';
   mkState('ask'); mkHint(t('makeover.micHold')); mkChips();
@@ -1987,7 +1990,9 @@ function openMakeover() {
   show('scr-makeover');
   mkSyncUi();
   if (S.active) startTick();
-  mkPet.say(t('makeover.say'), t('makeover.say'), 3600, ['makeover-say']);
+  if (typeof mkModeSet === 'function') mkModeSet(MK.mode); // v0.9.25: переключатель «Костюм / Домик»
+  const sayK = MK.mode === 'house' ? 'makeover.house.say' : 'makeover.say';
+  (MK.mode === 'house' && mkHousePet ? mkHousePet : mkPet).say(t(sayK), t(sayK), 3600, ['makeover-say']);
 }
 function mkLeave() {
   mkAbort(); mkState('ask');
@@ -2081,8 +2086,8 @@ async function mkTranscribe(blob, mime) {
     mkSetText(r.text);
   } catch (e) { if (tok === MK.token) mkFail(navigator.onLine === false ? 'offline' : (e.message === 'The user aborted a request.' || e.name === 'AbortError') ? 'timeout' : e.message); }
 }
-function mkSetText(txt) {
-  MK.text = String(txt || '').trim().slice(0, 200);
+function mkSetText(txt, theme) {
+  MK.text = String(txt || '').trim().slice(0, 200); MK.theme = theme || null;
   if (!MK.text) return mkFail('empty');
   $('#mk-text').textContent = MK.text; mkState('transcript');
   if (mkPet) mkPet.play('boing');
@@ -2090,6 +2095,7 @@ function mkSetText(txt) {
 /* --- Картинка: тот же асинхронный job, что и у перерисовки фото --- */
 function mkBaseImage() { const o = (S.looks || []).find(l => l.orig); return (o ? o.pet.img : S.pet.img); }
 async function mkGo() {
+  if (MK.mode === 'house' && typeof houseGo === 'function') return houseGo();
   if (navigator.onLine === false) return mkFail('offline', 'transcript');
   const tok = ++MK.token; mkState('loading'); $('#mk-load-pet').src = S.pet.img;
   try {
@@ -2241,8 +2247,12 @@ function initMakeover() {
   $('#mk-type-form').onsubmit = ev => { ev.preventDefault(); const v = $('#mk-input').value.trim(); if (v.length < 2) return; $('#mk-input').blur(); mkSetText(v); };
   $('#btn-mk-redo').onclick = () => { SFX.click(); mkState('ask'); mkHint(t('makeover.micHold')); };
   $('#btn-mk-go').onclick = () => { SFX.click(); mkGo(); };
-  holdable($('#btn-mk-apply'), () => { if (MK.draft && applyLook(MK.draft)) { toast(t('makeover.wardrobe.applied')); mkLeave(); if (homePet) { homePet.play('boing'); homePet.hearts(); } } });
-  $('#btn-mk-again').onclick = () => { SFX.click(); openMakeover(); };
+  holdable($('#btn-mk-apply'), () => {
+    if (MK.mode === 'house') { if (MK.draftHouse && houseSet(MK.draftHouse)) { toast(t('makeover.house.applied')); mkLeave(); if (homePet) { homePet.play('boing'); homePet.hearts(); } } return; }
+    if (MK.draft && applyLook(MK.draft)) { toast(t('makeover.wardrobe.applied')); mkLeave(); if (homePet) { homePet.play('boing'); homePet.hearts(); } } });
+  $('#btn-mk-again').onclick = () => { SFX.click(); openMakeover(MK.mode); };
+  $$('.mk-mode').forEach(b => b.onclick = () => { if ($('#scr-makeover').dataset.state !== 'ask') return; SFX.click(); mkModeSet(b.dataset.mode); mkHint(t('makeover.micHold')); });
+  $('#btn-mk-house-reset').onclick = () => { SFX.click(); houseSet(null); toast(t('makeover.house.restored')); mkHouseStage(null); };
   $('#btn-mk-later').onclick = () => mkLeave();
   $('#btn-p-wardrobe').onclick = () => { SFX.click(); show('scr-wardrobe'); };
 }
@@ -2256,6 +2266,7 @@ function init() {
   homePet = new Pet($('#pet-home-host')); playPet = new Pet($('#pet-play-host')); waitPet = new Pet($('#pet-wait-host')); remindPet = new Pet($('#pet-remind-host'));
   missionPet = new Pet($('#pet-mission-host')); handPet = new Pet($('#pet-hand-host')); resPet = new Pet($('#pet-res-host'));
   [homePet, playPet, waitPet, handPet, resPet].forEach(x => x.enableTouch()); rigStart(); // v0.9: живой питомец
+  if (typeof houseApplyAll === 'function') houseApplyAll(); // v0.9.25: свой домик на главном экране
   // онбординг
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
   $('#file-camera').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-toy'; });
