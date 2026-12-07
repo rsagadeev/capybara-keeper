@@ -1049,3 +1049,7 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .mk-tile-emo{font-size:27px}
 .mk-tile-nm{font-size:13px}
 .mk-chips.mk-tiles{gap:8px}
+/* v0.9.26: микрофон — «включаю» (пульсация) и «записываю» (красный + таймер в подсказке) */
+.mk-mic.starting{animation:mkMicWait 1s ease-in-out infinite}
+@keyframes mkMicWait{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.94);opacity:.8}}
+#scr-makeover[data-state="listening"] .mk-mic-hint{color:#D9564A;font-weight:800;font-variant-numeric:tabular-nums}

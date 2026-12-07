@@ -46,7 +46,7 @@ window.LOCALES.en = {
   makeover: {
     pill: 'Make me over!', title: 'How should I look?', lead: 'Press the button and tell me!', say: 'Tell me how I should look!', micAria: 'Talk',
     micHold: 'Press, hold and talk', listening: 'Listening… let go when you are done', listeningTap: 'Listening… tap again when you are done',
-    permHint: 'Microphone is on. Now press and hold the button.',
+    permHint: 'Microphone is on. Now press and hold the button.', micStarting: 'Turning on the microphone…', recTap: 'Recording {s} — tap again when you are done', recHold: 'Recording {s} — let go when you are done',
     type: 'Type it instead', typePh: 'For example: Minecraft style, rocker clothes', typeGo: 'Done',
     thinking: 'Listening to what you said…', heard: 'I heard:', redo: 'Again', go: 'Transform!', need: 'You need {n} more ⭐ — earn them by bringing the phone back on time!', spent: 'Spent {n} ⭐', stars: '{n} ⭐',
     chips: ['Minecraft', 'Rocker', 'Astronaut', 'Princess', 'Big house'],
@@ -57,7 +57,7 @@ window.LOCALES.en = {
     applyHold: 'Grown-up: hold for 2 seconds to switch it on', again: 'Try something else', later: 'Maybe later', left: 'Makeovers left today: {n}',
     refused: "Let's think of something else!",
     err: { failed: "That didn't work. Let's try again!", limit: "There are too many makeovers right now. Try again in a little while.", busy: 'The wizard is busy right now. Try again in a minute.', timeout: 'The magic took too long. Try again?', offline: 'No internet — the makeover has to wait.', off: 'Makeovers are not available yet.', empty: "I didn't hear anything. Let's try again!", tooShort: 'That was too short — hold the button while you talk.' },
-    mic: { denied: 'The microphone is not allowed. You can type it instead — ask a grown-up to help.', unsupported: "The microphone doesn't work here. You can type it instead — ask a grown-up to help.", fail: "Couldn't start the microphone. You can type it instead." },
+    mic: { denied: 'The microphone is not allowed. You can type it instead — ask a grown-up to help.', unsupported: "The microphone doesn't work here. You can type it instead — ask a grown-up to help.", fail: "Couldn't start the microphone. You can type it instead.", slow: "The microphone is taking too long. You can type it instead — or try the button again." },
     mode: { outfit: 'Outfit', house: 'House' },
     house: {
       lead: 'What house do you want? Pick one or tell me!', say: 'Tell me where I should live!', typePh: 'For example: a castle with little flags', go: 'Build it!',

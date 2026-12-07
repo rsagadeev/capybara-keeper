@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.25';
+const APP_VER = window.APP_VERSION || 'v0.9.26';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -1944,7 +1944,7 @@ function onSwMessage(e) {
 }
 /* ================= v0.7: «Преврати меня!» — голос → картинка → гардероб → подтверждение взрослого ================= */
 const LOOK_FIELDS = ['img', 'headTop', 'eyes', 'eyeR', 'hatX', 'lidColor', 'mouth', 'kind', 'asset', 'restyled', 'scene', '_faceSource', 'over', 'eyesGuess', 'eyesTried'];
-const LOOK_MAX = 6, MK_MAX_MS = 12000, MK_MIN_MS = 700;
+const LOOK_MAX = 6, MK_MAX_MS = 10000, MK_MIN_MS = 700, MK_START_MS = 20000;
 const MK = { token: 0, text: '', draft: null, mic: null, mode: 'outfit', theme: null, draftHouse: null };
 let mkPet = null, mkStepT = 0;
 function mkState(st) {
@@ -2008,17 +2008,23 @@ function mkFail(code, back) {
   mkState(back || 'ask'); if ((back || 'ask') === 'ask') mkHint(t('makeover.micHold'));
   toast(t('makeover.err.' + k));
 }
-/* --- Микрофон: «нажми и держи» (короткий тап — запись до второго тапа). iOS PWA: getUserMedia только по жесту, Safari пишет audio/mp4 --- */
+/* --- Микрофон (v0.9.26): «нажми и держи» ИЛИ «нажми — говори — нажми ещё раз».
+   iOS (особенно PWA с экрана «Домой») спрашивает разрешение на микрофон при каждом запуске, а системное окно отменяет касание
+   (pointercancel) и само занимает больше 900 мс. Раньше после разрешения поток выбрасывался с подсказкой «нажми и держи ещё раз»,
+   а если getUserMedia зависал, MK.mic оставался занятым и кнопка больше не реагировала. Теперь: поток получен → запись начинается всегда;
+   если палец уже отпущен — режим «нажми ещё раз, чтобы закончить». Сторожевой таймер и запасной ввод текстом. */
 function mkPickMime() {
   if (!window.MediaRecorder) return null;
   const c = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
   return c.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
 }
+function mkStopTracks(stream) { try { stream && stream.getTracks().forEach(tr => tr.stop()); } catch (e) {} }
 function mkStopMic(discard) {
   const m = MK.mic; if (!m) return;
-  MK.mic = null; clearTimeout(m.timer); m.discard = !!discard;
+  MK.mic = null; clearTimeout(m.timer); clearTimeout(m.watch); clearInterval(m.tick); m.discard = !!discard;
   try { if (m.rec && m.rec.state !== 'inactive') m.rec.stop(); } catch (e) {}
-  if (!m.rec || m.rec.state === 'inactive') try { m.stream && m.stream.getTracks().forEach(tr => tr.stop()); } catch (e) {}
+  if (!m.rec || m.rec.state === 'inactive') mkStopTracks(m.stream);
+  mkMicUi(false);
 }
 function mkTypeMode(reasonKey) {
   mkState('ask');
@@ -2026,52 +2032,82 @@ function mkTypeMode(reasonKey) {
   mkHint(reasonKey ? t('makeover.mic.' + reasonKey) : t('makeover.micHold'));
   setTimeout(() => { try { $('#mk-input').focus(); } catch (e) {} }, 50);
 }
+function mkMicUi(on) {
+  const btn = $('#btn-mk-mic'); if (!btn) return;
+  btn.classList.toggle('starting', !!on && !(MK.mic && MK.mic.rec));
+  btn.classList.toggle('rec', !!on && !!(MK.mic && MK.mic.rec));
+}
+function mkRecTime() {
+  const m = MK.mic; if (!m || !m.rec) return;
+  const s = Math.min(MK_MAX_MS / 1000, Math.floor((performance.now() - m.t0) / 1000));
+  mkHint(t(m.tap ? 'makeover.recTap' : 'makeover.recHold', { s: '0:' + String(s).padStart(2, '0') }));
+}
 async function mkMicDown(e) {
-  e.preventDefault();
-  if (MK.mic || $('#scr-makeover').dataset.state !== 'ask') return;
-  try { ac(); } catch (er) {}
-  const btn = $('#btn-mk-mic'); try { btn.setPointerCapture(e.pointerId); } catch (er) {}
-  const m = MK.mic = { pressed: true, down: performance.now(), tap: false, chunks: [], token: MK.token };
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { MK.mic = null; return mkTypeMode('unsupported'); }
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch (err) { MK.mic = null; return mkTypeMode(err && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'fail'); }
-  if (MK.mic !== m || m.token !== MK.token) { stream.getTracks().forEach(tr => tr.stop()); return; } // экран закрыли, пока ждали разрешение
-  m.stream = stream;
-  if (!m.pressed && performance.now() - m.down > 900) { // пока шло системное окно «Разрешить микрофон», палец уже отпустили
-    stream.getTracks().forEach(tr => tr.stop()); MK.mic = null; mkHint(t('makeover.permHint')); return;
+  if (e && e.cancelable) e.preventDefault();
+  const st = $('#scr-makeover').dataset.state;
+  if (MK.mic && !MK.mic.rec && performance.now() - MK.mic.down > 2500) { // микрофон «задумался» дольше 2,5 с — новое нажатие начинает заново
+    clearTimeout(MK.mic.watch); MK.mic.abandoned = true; MK.mic = null; mkMicUi(false);
   }
+  if (MK.mic) {                                   // идёт запись или ждём микрофон
+    if (MK.mic.rec && MK.mic.tap && !MK.mic.pressed) mkMicStop();   // второй тап — закончить
+    return;
+  }
+  if (st !== 'ask') return;
+  const m = MK.mic = { pressed: true, down: performance.now(), tap: false, chunks: [], token: MK.token, starting: true };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { MK.mic = null; return mkTypeMode('unsupported'); }
+  mkMicUi(true); mkHint(t('makeover.micStarting'));
+  // сторож: если микрофон не включился за MK_START_MS (зависание iOS PWA) — не держим кнопку занятой, предлагаем написать словами
+  m.watch = setTimeout(() => {
+    if (MK.mic !== m || m.rec) return;
+    MK.mic = null; m.abandoned = true; mkMicUi(false);
+    if (m.token === MK.token) mkTypeMode('slow');
+  }, MK_START_MS);
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }   // без ограничений: меньше причин для отказа на iOS
+  catch (err) {
+    clearTimeout(m.watch);
+    if (MK.mic === m) { MK.mic = null; mkMicUi(false); return mkTypeMode(err && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'fail'); }
+    return;
+  }
+  clearTimeout(m.watch);
+  if (MK.mic !== m || m.token !== MK.token) { mkStopTracks(stream); return; } // экран закрыли или сработал сторож
+  m.stream = stream;
   let rec;
   try { const mime = mkPickMime(); rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
-  catch (err) { stream.getTracks().forEach(tr => tr.stop()); MK.mic = null; return mkTypeMode('fail'); }
-  m.rec = rec; m.t0 = performance.now(); m.tap = !m.pressed;
+  catch (err) { try { rec = new MediaRecorder(stream); } catch (e2) { mkStopTracks(stream); MK.mic = null; mkMicUi(false); return mkTypeMode('fail'); } }
+  m.rec = rec; m.t0 = performance.now(); m.starting = false;
+  // палец уже отпущен (короткий тап или системное окно разрешения) → пишем до следующего нажатия
+  m.tap = !m.pressed;
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) m.chunks.push(ev.data); };
   rec.onstop = () => {
-    stream.getTracks().forEach(tr => tr.stop()); clearTimeout(m.timer);
+    mkStopTracks(stream); clearTimeout(m.timer); clearInterval(m.tick);
     if (m.discard || m.token !== MK.token) return;
-    const ms = performance.now() - m.t0, type = (rec.mimeType || (m.chunks[0] && m.chunks[0].type) || 'audio/webm').split(';')[0];
+    const ms = performance.now() - m.t0, type = (rec.mimeType || (m.chunks[0] && m.chunks[0].type) || 'audio/mp4').split(';')[0];
     const blob = new Blob(m.chunks, { type });
-    if (ms < MK_MIN_MS || blob.size < 1000) { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.err.tooShort')); return; }
+    if (ms < MK_MIN_MS || blob.size < 600) { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.err.tooShort')); return; }
     mkTranscribe(blob, rec.mimeType || type);
   };
-  rec.start(); SFX.pop();
+  try { rec.start(); } catch (e2) { mkStopTracks(stream); MK.mic = null; mkMicUi(false); return mkTypeMode('fail'); }
+  try { SFX.pop(); } catch (e) {}
   m.timer = setTimeout(() => mkMicStop(), MK_MAX_MS);
-  mkState('listening'); mkHint(t(m.tap ? 'makeover.listeningTap' : 'makeover.listening'));
+  m.tick = setInterval(mkRecTime, 250);
+  mkState('listening'); mkMicUi(true); mkRecTime();
 }
 function mkMicStop() {
   const m = MK.mic; if (!m || !m.rec) return;
-  MK.mic = null; clearTimeout(m.timer);
-  try { if (m.rec.state !== 'inactive') m.rec.stop(); } catch (e) {}
+  MK.mic = null; clearTimeout(m.timer); clearInterval(m.tick);
+  try { if (m.rec.state !== 'inactive') m.rec.stop(); } catch (e) { mkStopTracks(m.stream); }
+  mkMicUi(false);
   mkState('thinking');
 }
 function mkMicUp() {
   const m = MK.mic; if (!m) return;
   m.pressed = false;
-  if (!m.rec) return;                       // ещё ждём разрешение/поток
-  if (performance.now() - m.t0 < 450 && !m.tap) { m.tap = true; mkHint(t('makeover.listeningTap')); return; } // короткий тап: пишем до следующего нажатия
-  if (!m.tap) mkMicStop();
+  if (!m.rec) return;                       // ещё ждём разрешение/поток — запись начнётся в режиме «нажми ещё раз»
+  if (m.tap) return;                        // уже в режиме «нажми ещё раз»
+  if (performance.now() - m.t0 < 450) { m.tap = true; mkRecTime(); return; } // короткий тап: пишем до следующего нажатия
+  mkMicStop();
 }
-function mkMicTapStop() { const m = MK.mic; if (m && m.rec && m.tap && !m.pressed) mkMicStop(); }
 function blobToDataUrl(b) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); }); }
 async function mkTranscribe(blob, mime) {
   const tok = MK.token; mkState('thinking');
@@ -2235,8 +2271,10 @@ function renderWardrobe() {
 }
 function initMakeover() {
   const mic = $('#btn-mk-mic');
-  mic.addEventListener('pointerdown', ev => { if (MK.mic && MK.mic.tap) { ev.preventDefault(); return mkMicTapStop(); } mkMicDown(ev); });
-  mic.addEventListener('pointerup', mkMicUp); mic.addEventListener('pointercancel', mkMicUp);
+  mic.addEventListener('pointerdown', mkMicDown);
+  // отпускание ловим на всём окне: на iOS pointerup иногда приходит не на кнопку, а pointercancel — при системном окне разрешения
+  window.addEventListener('pointerup', mkMicUp); window.addEventListener('pointercancel', mkMicUp);
+  mic.addEventListener('touchstart', ev => { if (ev.cancelable) ev.preventDefault(); }, { passive: false }); // без долгого нажатия с меню iOS
   mic.addEventListener('contextmenu', ev => ev.preventDefault());
   $('#btn-mk-back').onclick = () => {
     const st = $('#scr-makeover').dataset.state;
