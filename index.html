@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.16';
+window.APP_VERSION = 'v0.9.17';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -35,21 +35,70 @@ window.APP_VERSION = 'v0.9.16';
 <body>
 <div id="app">
 
-  <!-- ===== Онбординг: приветствие ===== -->
+  <!-- ===== Онбординг, экран 1: приветствие (язык определяется по телефону) ===== -->
   <section class="screen" id="scr-welcome">
-    <div class="pad center col gap">
-      <div class="lang-pick" id="lang-pick-welcome"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
+    <div class="pad center col gap onb-body">
       <div class="hero"><img src="capybara-plush.png?v=v0.9.1" alt="" class="hero-img float"><div class="hero-shadow"></div></div>
       <h1 data-i18n="app.name"></h1>
       <p class="slogan" data-i18n="app.slogan"></p>
       <p class="lead" data-i18n="welcome.lead"></p>
-      <ul class="tips">
-        <li><i class="ic" data-icon="clock"></i><span data-i18n="welcome.tip1"></span></li>
-        <li><i class="ic" data-icon="bell"></i><span data-i18n="welcome.tip2"></span></li>
-        <li><i class="ic" data-icon="star"></i><span data-i18n="welcome.tip3"></span></li>
-      </ul>
-      <button class="btn big primary" id="btn-demo"><i class="ic" data-icon="heart"></i><span data-i18n="welcome.demo"></span></button>
-      <label class="btn"><i class="ic" data-icon="camera"></i><span data-i18n="welcome.camera"></span>
+      <p class="lead lead2" data-i18n="welcome.lead2"></p>
+    </div>
+    <div class="onb-foot"><button class="btn big primary" id="btn-welcome-next" data-i18n="onb.next"></button></div>
+  </section>
+
+  <!-- ===== Онбординг, экран 2: как это работает (зацикленная анимация) ===== -->
+  <section class="screen" id="scr-how">
+    <header class="topbar"><button class="icon-btn" data-back="scr-welcome"><i class="ic" data-icon="back"></i></button><h2 data-i18n="how.title"></h2><span class="sp"></span></header>
+    <div class="pad col gap onb-body">
+      <div class="how-stage" id="how-stage" data-step="0" aria-hidden="true">
+        <div class="how-slide s1">
+          <div class="hs-phone adult"><div class="hs-ring"><b>15</b></div><div class="hs-btn"></div></div>
+          <div class="hs-tap">👆</div>
+          <div class="hs-arrow">➜</div>
+          <div class="hs-capy"><img src="capybara-plush.png?v=v0.9.1" alt=""><span class="hs-zz">z z</span></div>
+          <div class="hs-who">🧑</div>
+        </div>
+        <div class="how-slide s2">
+          <div class="hs-phone kid"><div class="hs-game">🎮</div></div>
+          <div class="hs-push"><img src="icons/icon-192.png?v=v0.9.1" alt=""><div><b data-i18n="how.pushTitle"></b><span data-i18n="how.pushBody"></span></div></div>
+          <div class="hs-bell">🔔</div>
+          <div class="hs-clock">⏰ <b data-i18n="how.pushIn"></b></div>
+        </div>
+        <div class="how-slide s3">
+          <div class="hs-kid">🧒</div>
+          <div class="hs-phone fly"><div class="hs-game">📱</div></div>
+          <div class="hs-who right">🧑</div>
+          <div class="hs-star">⭐</div>
+          <div class="hs-spark a">✨</div><div class="hs-spark b">✨</div>
+        </div>
+        <div class="how-slide s4">
+          <div class="hs-cards">
+            <div class="hs-card c1"><i>🎲</i><b>3 ⭐</b></div>
+            <div class="hs-card c2"><i>🍦</i><b>5 ⭐</b></div>
+            <div class="hs-card c3"><i>🎁</i><b>10 ⭐</b></div>
+          </div>
+          <div class="hs-pencil">✏️</div>
+          <div class="hs-who">🧑</div>
+        </div>
+      </div>
+      <ol class="how-list" id="how-list">
+        <li><span class="how-n">1</span><span data-i18n="how.s1"></span></li>
+        <li><span class="how-n">2</span><span data-i18n="how.s2"></span></li>
+        <li><span class="how-n">3</span><span data-i18n="how.s3"></span></li>
+        <li><span class="how-n">4</span><span data-i18n="how.s4"></span></li>
+      </ol>
+    </div>
+    <div class="onb-foot"><button class="btn big primary" id="btn-how-start" data-i18n="onb.start"></button></div>
+  </section>
+
+  <!-- ===== Онбординг, экран 3: выбор игрушки ===== -->
+  <section class="screen" id="scr-toy">
+    <header class="topbar"><button class="icon-btn" data-back="scr-how"><i class="ic" data-icon="back"></i></button><h2 data-i18n="toy.title"></h2><span class="sp"></span></header>
+    <div class="pad col gap onb-body">
+      <p class="lead" data-i18n="toy.lead"></p>
+      <button class="toy-card" id="btn-demo" type="button"><img src="capybara-plush.png?v=v0.9.1" alt=""><span class="tc-t" data-i18n="welcome.demo"></span><span class="tc-s" data-i18n="toy.demoSub"></span></button>
+      <label class="toy-card"><span class="tc-ic"><i class="ic" data-icon="camera"></i></span><span class="tc-t" data-i18n="welcome.camera"></span><span class="tc-s" data-i18n="toy.cameraSub"></span>
         <input type="file" accept="image/*" capture="environment" class="hidden-input" id="file-camera">
       </label>
       <label class="btn link"><span data-i18n="welcome.gallery"></span>
@@ -78,7 +127,6 @@ window.APP_VERSION = 'v0.9.16';
   <!-- ===== Установка на экран «Домой» (iPhone, Safari) ===== -->
   <section class="screen" id="scr-install">
     <div class="pad col gap">
-      <div class="lang-pick center-self" id="lang-pick-install"><button data-lang="ru">Русский</button><button data-lang="en">English</button></div>
       <div class="install-hero"><img src="icons/icon-192.png?v=v0.9.1" alt="" class="app-icon"><div><b data-i18n="install.title"></b><p class="small-text" data-i18n="install.why"></p></div></div>
       <ol class="steps">
         <li><span class="step-n">1</span><span><span data-i18n="install.s1"></span> <i class="ic inline" data-icon="share"></i></span></li>
@@ -94,7 +142,8 @@ window.APP_VERSION = 'v0.9.16';
 
   <!-- ===== Онбординг: кадрирование ===== -->
   <section class="screen" id="scr-crop">
-    <header class="topbar"><button class="icon-btn" data-back="scr-welcome"><i class="ic" data-icon="back"></i></button><h2 data-i18n="crop.title"></h2><span class="sp"></span></header>
+    <header class="topbar"><button class="icon-btn" data-back="scr-toy"><i class="ic" data-icon="back"></i></button><h2 data-i18n="crop.title"></h2><span class="sp"></span></header>
+    <div class="onb-steps" data-step="1"></div>
     <div class="pad col gap center">
       <p class="hint" data-i18n="crop.hint"></p>
       <div class="crop-stage" id="crop-stage"><canvas id="crop-canvas" width="640" height="640"></canvas><div class="crop-frame"></div></div>
@@ -107,6 +156,7 @@ window.APP_VERSION = 'v0.9.16';
   <!-- ===== Онбординг: отметки лица до перерисовки ===== -->
   <section class="screen" id="scr-marks">
     <header class="topbar"><button class="icon-btn" data-back="scr-crop"><i class="ic" data-icon="back"></i></button><h2 data-i18n="marks.title"></h2><span class="sp"></span></header>
+    <div class="onb-steps" data-step="2"></div>
     <div class="pad col gap center">
       <p class="hint" id="marks-hint" data-i18n="marks.intro"></p>
       <div class="eyes-stage" id="marks-stage"><img id="marks-img" alt=""><div id="marks-dots"></div></div>
@@ -174,6 +224,7 @@ window.APP_VERSION = 'v0.9.16';
   </section>
   <section class="screen" id="scr-magic" data-state="loading">
     <header class="topbar"><button class="icon-btn" id="btn-magic-back" data-back="scr-marks"><i class="ic" data-icon="back"></i></button><h2 data-i18n="magic.title"></h2><span class="sp"></span></header>
+    <div class="onb-steps" data-step="3"></div>
     <div class="pad col gap center">
       <div class="magic-only-loading col gap center">
         <div class="magic-hero"><img src="capybara-plush.png?v=v0.9.1" alt="" class="magic-pet"><span class="magic-spark s1">✨</span><span class="magic-spark s2">⭐</span><span class="magic-spark s3">✨</span></div>
@@ -199,6 +250,7 @@ window.APP_VERSION = 'v0.9.16';
   <!-- ===== Онбординг: удаление фона ===== -->
   <section class="screen" id="scr-bg">
     <header class="topbar"><button class="icon-btn" data-back="scr-crop"><i class="ic" data-icon="back"></i></button><h2 data-i18n="bg.title"></h2><span class="sp"></span></header>
+    <div class="onb-steps" data-step="3"></div>
     <div class="pad col gap center">
       <p class="hint" data-i18n="bg.hint"></p>
       <div class="bg-stage checker"><canvas id="bg-canvas" width="512" height="512"></canvas></div>
@@ -218,6 +270,7 @@ window.APP_VERSION = 'v0.9.16';
   <!-- ===== Онбординг: глаза ===== -->
   <section class="screen" id="scr-eyes">
     <header class="topbar"><button class="icon-btn" data-back="scr-bg"><i class="ic" data-icon="back"></i></button><h2 data-i18n="eyes.title"></h2><span class="sp"></span></header>
+    <div class="onb-steps" data-step="3"></div>
     <div class="pad col gap center">
       <p class="hint" data-i18n="eyes.hint"></p>
       <div class="eyes-stage checker" id="eyes-stage"><img id="eyes-img" alt=""><div id="eyes-marks"></div></div>
@@ -232,6 +285,7 @@ window.APP_VERSION = 'v0.9.16';
   <!-- ===== Онбординг: имя ===== -->
   <section class="screen" id="scr-name">
     <header class="topbar"><button class="icon-btn" data-back="scr-eyes"><i class="ic" data-icon="back"></i></button><h2 data-i18n="name.title"></h2><span class="sp"></span></header>
+    <div class="onb-dots" data-dot="1"></div>
     <div class="pad col gap center">
       <div class="pet-host small" id="pet-name-host"></div>
       <p class="hint" data-i18n="name.hint"></p>
@@ -244,6 +298,7 @@ window.APP_VERSION = 'v0.9.16';
   <!-- ===== Онбординг: ребёнок ===== -->
   <section class="screen" id="scr-setup">
     <header class="topbar"><button class="icon-btn" data-back="scr-name"><i class="ic" data-icon="back"></i></button><h2 data-i18n="setup.title"></h2><span class="sp"></span></header>
+    <div class="onb-dots" data-dot="2"></div>
     <div class="pad col gap">
       <div class="card col gap">
         <h3 data-i18n="setup.age"></h3>
@@ -251,17 +306,32 @@ window.APP_VERSION = 'v0.9.16';
         <p class="small-text" data-i18n="setup.ageHint"></p>
       </div>
       <div class="card col gap">
+        <h3 data-i18n="setup.gender"></h3>
+        <div class="seg wide gender-seg" id="setup-gender"><button data-v="boy">👦 <span data-i18n="setup.boy"></span></button><button data-v="girl">👧 <span data-i18n="setup.girl"></span></button></div>
+        <p class="small-text" data-i18n="setup.genderHint"></p>
+      </div>
+      <button class="btn big primary" id="btn-setup-next" data-i18n="onb.next"></button>
+    </div>
+  </section>
+
+  <!-- ===== Онбординг: кому ребёнок возвращает телефон ===== -->
+  <section class="screen" id="scr-whom">
+    <header class="topbar"><button class="icon-btn" data-back="scr-setup"><i class="ic" data-icon="back"></i></button><h2 data-i18n="setup.whomTitle"></h2><span class="sp"></span></header>
+    <div class="onb-dots" data-dot="3"></div>
+    <div class="pad col gap">
+      <div class="card col gap">
         <h3 data-i18n="setup.whom"></h3>
-        <div class="row gap wrap" id="setup-parents"></div>
+        <div class="col gap whom-list" id="setup-parents"></div>
         <p class="small-text" data-i18n="setup.whomHint"></p>
       </div>
-      <button class="btn big primary" id="btn-setup-next" data-i18n="common.next"></button>
+      <button class="btn big primary" id="btn-whom-next" data-i18n="onb.next"></button>
     </div>
   </section>
 
   <!-- ===== Онбординг: уведомления ===== -->
   <section class="screen" id="scr-notify">
     <header class="topbar"><button class="icon-btn" id="btn-notify-back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="notify.title"></h2><span class="sp"></span></header>
+    <div class="onb-dots" data-dot="4"></div>
     <div class="pad col gap center">
       <div class="notify-pic"><div class="fake-push"><img src="icons/icon-192.png?v=v0.9.1" alt=""><div><b id="notify-demo-title"></b><span id="notify-demo-body"></span></div></div></div>
       <p class="lead" data-i18n="notify.lead"></p>
@@ -557,6 +627,7 @@ window.APP_VERSION = 'v0.9.16';
         <p class="small-text" data-i18n="settings.photoTips"></p>
       </div>
       <div class="card col gap">
+        <div class="field"><span data-i18n="setup.gender"></span><div class="seg wide gender-seg" id="set-gender"><button data-v="boy">👦 <span data-i18n="setup.boy"></span></button><button data-v="girl">👧 <span data-i18n="setup.girl"></span></button></div></div>
         <div class="field"><span data-i18n="setup.age"></span><div class="seg wide" id="set-age"><button data-v="3">3–4</button><button data-v="5">5–6</button><button data-v="7">7–9</button><button data-v="10">10+</button></div></div>
         <div class="field"><span data-i18n="settings.duration"></span>
           <div class="rings" id="dur-rings"></div>
@@ -581,8 +652,10 @@ window.APP_VERSION = 'v0.9.16';
       </div>
       <div class="card col gap">
         <h3 data-i18n="settings.whom"></h3>
+        <div class="seg wide whom-seg" id="set-whom"><button data-v="0"></button><button data-v="1"></button><button data-v="2"></button></div>
         <div class="row gap"><input class="text-input emoji-input" id="p0-emoji" maxlength="4"><input class="text-input" id="p0-dat"></div>
         <div class="row gap"><input class="text-input emoji-input" id="p1-emoji" maxlength="4"><input class="text-input" id="p1-dat"></div>
+        <div class="row gap"><input class="text-input emoji-input" id="p2-emoji" maxlength="4"><input class="text-input" id="p2-dat"></div>
         <p class="small-text" data-i18n="settings.whomHint"></p>
       </div>
       <div class="card col gap">

@@ -36,8 +36,8 @@ const MAKE_PLUSH = () => {
 
   async function boot(page) {
     await page.goto(ROOT + '?hold=300'); await page.waitForSelector('#scr-welcome.active', { timeout: 20000 });
-    await page.click('#btn-demo'); await page.waitForSelector('#scr-name.active'); await page.fill('#pet-name', LANG === 'ru' ? 'Мандаринка' : 'Mandarin'); await page.click('#btn-name-next');
-    await page.waitForSelector('#scr-setup.active'); await page.click('#btn-setup-next'); await page.waitForSelector('#scr-notify.active'); await page.click('#btn-notify-next'); await page.waitForSelector('#scr-home.active');
+    await page.click('#btn-welcome-next'); await page.click('#btn-how-start'); await page.click('#btn-demo'); await page.waitForSelector('#scr-name.active'); await page.fill('#pet-name', LANG === 'ru' ? 'Мандаринка' : 'Mandarin'); await page.click('#btn-name-next');
+    await page.waitForSelector('#scr-setup.active'); await page.click('#btn-setup-next'); await page.click('#btn-whom-next'); await page.waitForSelector('#scr-notify.active'); await page.click('#btn-notify-next'); await page.waitForSelector('#scr-home.active');
     await sleep(400); if (await page.locator('#how-modal').isVisible()) { await page.click('#btn-how-ok'); await sleep(150); }
   }
 

@@ -6,11 +6,27 @@ window.LOCALES.en = {
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
+    lead2: 'Your child plays or watches YouTube — and the Capybara gently calls them back on time and gives a star for it.',
     tip1: 'A grown-up starts a session — the capybara wakes up and lets them play', tip2: '1–2 minutes before the end — a notification and an important mission', tip3: 'A star when the phone comes back. You choose the rewards',
     demo: 'Start with plush Capy', camera: 'Take a photo of your own toy', gallery: 'or choose a toy photo from the gallery',
     privacy: 'No sign-up. The diary stays on this phone; a toy photo is only sent once to be redrawn as a plush and is not stored.',
     photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background',
     photoError: "Couldn't open the photo",
+  },
+  onb: {
+    next: 'Next', start: 'Start',
+    steps: ['Frame', 'Face', 'Magic'],
+    dots: ['Name', 'Child', 'Phone', 'Alerts'],
+  },
+  how: {
+    title: 'How it works',
+    s1: 'A grown-up starts a session on their own phone', s2: '1–2 minutes before the end — a notification from Capybara',
+    s3: 'A star when the phone is back with the parent', s4: 'The parent chooses the rewards',
+    pushTitle: 'Capy: almost time 🐾', pushBody: 'I have an important mission!', pushIn: '2 min left',
+  },
+  toy: {
+    title: 'Pick a toy', lead: 'Which toy will live in the phone?',
+    demoSub: 'Ready-made plush Capy — start playing right away', cameraSub: "We'll draw a plush version of your toy",
   },
   install: {
     title: 'Add Capybara to your Home Screen', why: 'On iPhone, notifications only work for apps opened from the Home Screen. It takes 20 seconds.',
@@ -18,9 +34,9 @@ window.LOCALES.en = {
     note: 'Requires iOS 16.4 or later. If there is no “Add to Home Screen”, open this link in Safari.',
     skip: 'Continue in the browser without notifications',
   },
-  crop: { title: 'Step 1 of 4 · Frame', hint: 'Drag the photo so the toy is inside the frame. Zoom with the slider or two fingers.', zoom: 'Zoom' },
+  crop: { title: 'Frame', hint: 'Drag the photo so the toy is inside the frame. Zoom with the slider or two fingers.', zoom: 'Zoom' },
   marks: {
-    title: 'Step 2 of 4 · Face',
+    title: 'Face',
     intro: 'Mark the toy’s face so we draw this toy, not a capybara.',
     step: { leftEye: 'Tap the left eye (the one on your left)', rightEye: 'Now tap the right eye', nose: 'Now tap the nose', mouth: 'And now the mouth' },
     done: 'All set. You can undo a mark, or go on.',
@@ -49,18 +65,18 @@ window.LOCALES.en = {
     },
   },
   magic: {
-    title: 'Step 3 of 4 · Magic', loadingTitle: 'Drawing your plush friend…',
+    title: 'Magic', loadingTitle: 'Drawing your plush friend…',
     steps: ['The capybara is studying the toy photo 🔍', 'Picking colours and markings 🎨', 'Fluffing up the soft fur ☁️', 'Drawing big kind eyes 👀', 'Almost there, just a moment ✨'],
     wait: 'This takes about a minute. Please keep the app open.',
     doneTitle: 'Done! Meet your plush friend', doneHint: 'Like it? Keep it, or draw it again.',
     keep: 'Keep it!', retry: 'Try again', original: 'Use my photo instead', left: 'Tries left today: {n}',
     err: { failed: "Couldn't draw it — let's continue with the regular photo.", limit: "There's too much magic right now — let's continue with the regular photo.", busy: "The magic helper is busy right now — let's continue with the regular photo.", timeout: "Drawing took too long — let's continue with the regular photo.", offline: "No internet — let's continue with the regular photo.", blocked: "This photo couldn't be drawn — let's continue with the regular photo.", 'too-large': "The photo is too large — let's continue with the regular photo.", off: "Magic isn't available yet — let's continue with the regular photo." },
   },
-  bg: { title: 'Step 2 of 4 · Background', hint: 'Tap the background around the toy to erase it. Or tap “Auto”.', auto: 'Auto', undo: 'Undo', reset: 'Start over', strength: 'Erase strength', keep: 'Keep background', allErased: 'Everything got erased — tap “Start over”' },
-  eyes: { title: 'Step 4 of 4 · Eyes', hint: "Tap the toy's left eye, then the right one — it will learn to blink and fall asleep.", confirm: "We've marked the eyes for you. If they look right, tap Next. If not, tap Redo and mark them yourself.", reset: 'Redo' },
-  name: { title: 'Pet name', hint: "What's the capybara's name? Let your child pick it.", placeholder: 'For example, Capy', chips: ['Capy', 'Coco', 'Bara', 'Fluffy', 'Biscuit'], need: 'Pick a name', done: 'Next →' },
+  bg: { title: 'Toy background', hint: 'Tap the background around the toy to erase it. Or tap “Auto”.', auto: 'Auto', undo: 'Undo', reset: 'Start over', strength: 'Erase strength', keep: 'Keep background', allErased: 'Everything got erased — tap “Start over”' },
+  eyes: { title: 'Eyes', hint: "Tap the toy's left eye, then the right one — it will learn to blink and fall asleep.", confirm: "We've marked the eyes for you. If they look right, tap Next. If not, tap Redo and mark them yourself.", reset: 'Redo' },
+  name: { title: 'Pet name', hint: "What's the capybara's name? Let your child pick it.", placeholder: 'For example, Capy', chips: ['Capy', 'Coco', 'Bara', 'Fluffy', 'Biscuit'], need: 'Pick a name', done: 'Next' },
   setup: {
-    title: 'About your child', age: 'How old is your child?', ageHint: 'Missions are picked by age. You can change it in settings.',
+    title: 'About your child', gender: 'Boy or girl?', boy: 'Boy', girl: 'Girl', genderHint: 'This sets the app background colour. You can change it in settings.', whomTitle: 'Returning the phone', age: 'How old is your child?', ageHint: 'Missions are picked by age. You can change it in settings.',
     whom: 'Who does the child return the phone to?', whomHint: 'The capybara will say: “Give the phone to Mom”. Names can be changed in settings.',
   },
   notify: {
@@ -301,6 +317,6 @@ window.LOCALES.en = {
     },
   },
   alive: { boop: 'Boop! 👃', belly: 'Haha, my tummy!', tickle: 'Hee-hee! That tickles!', purr: 'Purrr… 💛' },
-  parents: ['Mom', 'Dad'],
+  parents: ['Mom', 'Dad', 'Mom & Dad'],
   toast: { storage: 'Not enough browser storage', holdLonger: 'Hold the button longer — 2 seconds', cancelled: 'Session cancelled', offline: 'No connection to the server' },
 };

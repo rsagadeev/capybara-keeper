@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.16';
+const APP_VER = window.APP_VERSION || 'v0.9.17';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -51,7 +51,7 @@ function defaults() {
     version: 4, onboarded: false, deviceId: null,
     pet: null, // {name, img, eyes:[{x,y},{x,y}]|null, eyeR, lidColor:[c,c], headTop, hatX, hat}
     settings: {
-      voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, interimPush: true, ctx: 'home', age: 5, parentIdx: 0, mode: 'test',
+      voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, interimPush: true, ctx: 'home', age: 5, parentIdx: 0, gender: 'girl', mode: 'test',
       parents: null, lang: null, baselineStart: null, games: { feed: true, ball: true, bath: true, brush: true },
     },
     push: { ok: false }, vapid: null,
@@ -94,6 +94,10 @@ function load() {
   if (!LANGS.includes(S.settings.lang)) S.settings.lang = detectLang();
   I18N.lang = S.settings.lang;
   if (!S.settings.parents) S.settings.parents = defaultParents(S.settings.lang);
+  // v0.9.17: третий вариант «обоим родителям» и пол ребёнка у старых сохранений
+  if (S.settings.parents.length < 3) { const d = defaultParents(S.settings.lang); while (S.settings.parents.length < 3) S.settings.parents.push(d[S.settings.parents.length]); }
+  if (S.settings.gender !== 'boy' && S.settings.gender !== 'girl') S.settings.gender = 'girl';
+  if (!(S.settings.parentIdx >= 0 && S.settings.parentIdx < S.settings.parents.length)) S.settings.parentIdx = 0;
   if (!S.deviceId || !/^[A-Za-z0-9_-]{8,64}$/.test(S.deviceId)) S.deviceId = 'd' + uid() + uid() + uid();
   // v0.4: новая концепция — старые мини-игры и сеансы без сервера больше не используются
   if ((S.version || 1) < 4) {
@@ -110,11 +114,18 @@ function load() {
   if (!S.seenHow) S.seenHow = false;
   if (!S.seenPushPrompt) S.seenPushPrompt = false;
   S.settings.minutes = clampMinutes(S.settings.minutes || 15);
+  applyTheme();
   if (S.settings.customMinutes != null) S.settings.customMinutes = clampMinutes(S.settings.customMinutes);
   else if (isCustomMinutes(S.settings.minutes)) S.settings.customMinutes = S.settings.minutes;
   save();
 }
-function defaultParents(lang) { const p = tv('parents', lang); return [{ emoji: '👩', dat: p[0] }, { emoji: '👨', dat: p[1] }]; }
+/* Пол ребёнка → цвет фона всего приложения: девочки — прежний, мальчики — голубо-бирюзовый */
+function applyTheme() {
+  const boy = S.settings.gender === 'boy';
+  document.documentElement.dataset.theme = boy ? 'boy' : 'girl';
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = boy ? '#EAF6F8' : '#FAFBFC';
+}
+function defaultParents(lang) { const p = tv('parents', lang); return [{ emoji: '👩', dat: p[0] }, { emoji: '👨', dat: p[1] }, { emoji: '👨‍👩‍👧', dat: p[2] }]; }
 const rTitle = r => (r.tkey ? t(r.tkey) : r.title);
 /* Смена языка: интерфейс, голос, и стандартные «маме/папе», если родитель их не менял */
 function setLang(lang) {
@@ -178,6 +189,7 @@ function speak(text) {
 function show(id) {
   if (id !== 'scr-game' && typeof stopArcadeGame === 'function' && typeof ARC !== 'undefined' && ARC.id) stopArcadeGame(); // ушли из игры — останавливаем её
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  if (id !== 'scr-how') howStop();
   const fn = onShow[id]; if (fn) fn();
 }
 let toastT;
@@ -346,7 +358,7 @@ let srcImg = null, crop = { x: 0, y: 0, z: 1 }, bgHistory = [], bgOrig = null;
 function onFile(e) {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const url = URL.createObjectURL(f); const im = new Image();
-  im.onload = () => { srcImg = im; crop = { x: 0, y: 0, z: 1 }; $('#crop-zoom').value = 1; $('#scr-crop [data-back]').dataset.back = (photoFrom === 'scr-welcome' || !S.onboarded) ? 'scr-welcome' : 'scr-photo'; show('scr-crop'); drawCrop(); };
+  im.onload = () => { srcImg = im; crop = { x: 0, y: 0, z: 1 }; $('#crop-zoom').value = 1; $('#scr-crop [data-back]').dataset.back = (photoFrom === 'scr-toy' || !S.onboarded) ? 'scr-toy' : 'scr-photo'; show('scr-crop'); drawCrop(); };
   im.onerror = () => toast(t('welcome.photoError'));
   im.src = url; e.target.value = '';
 }
@@ -814,7 +826,7 @@ function openName() {
   delete S.pet.scene; delete S.pet.lookId; S.looks = []; // новый питомец — гардероб начинается заново
   if (!namePet) { namePet = new Pet($('#pet-name-host')); namePet.enableTouch(); } namePet.refresh();
   $('#pet-name').value = S.pet.name || '';
-  $('#scr-name [data-back]').dataset.back = draftPet && draftPet.kind === 'demo' ? 'scr-welcome' : 'scr-eyes';
+  $('#scr-name [data-back]').dataset.back = draftPet && draftPet.kind === 'demo' ? 'scr-toy' : 'scr-eyes';
   const chips = $('#name-chips'); chips.innerHTML = '';
   tv('name.chips').forEach(n => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = n; b.onclick = () => { $('#pet-name').value = n; namePet.play('boing'); SFX.boing(); }; chips.appendChild(b); });
   show('scr-name');
@@ -836,7 +848,7 @@ function useDemo(opts = {}) {
   };
   im.src = assetUrl('capybara-plush.png');
 }
-let photoFrom = 'scr-welcome';
+let photoFrom = 'scr-toy';
 function openPhoto(from) {
   photoFrom = from || 'scr-home';
   $('#scr-crop [data-back]').dataset.back = 'scr-photo';
@@ -1341,9 +1353,41 @@ function saveResult() {
 /* ================= Онбординг: ребёнок и уведомления ================= */
 function renderSetup() {
   seg($('#setup-age'), S.settings.age, v => { S.settings.age = Number(v); save(); });
-  const box = $('#setup-parents'); box.innerHTML = '';
-  S.settings.parents.forEach((p, i) => { const b = document.createElement('button'); b.className = 'chip' + (S.settings.parentIdx === i ? ' sel' : ''); b.textContent = `${p.emoji} ${p.dat}`; b.onclick = () => { S.settings.parentIdx = i; save(); SFX.click(); renderSetup(); }; box.appendChild(b); });
+  seg($('#setup-gender'), S.settings.gender, v => { S.settings.gender = v; applyTheme(); save(); });
+  renderOnbDots();
 }
+function renderWhom() {
+  const box = $('#setup-parents'); box.innerHTML = '';
+  S.settings.parents.forEach((p, i) => { const b = document.createElement('button'); b.className = 'whom-btn' + (S.settings.parentIdx === i ? ' sel' : ''); b.innerHTML = '<i></i><span></span>'; $('i', b).textContent = p.emoji; $('span', b).textContent = p.dat; b.onclick = () => { S.settings.parentIdx = i; save(); SFX.click(); renderWhom(); }; box.appendChild(b); });
+  renderOnbDots();
+}
+/* Индикаторы онбординга: 3 подписанных шага для своей игрушки (Кадр · Лицо · Волшебство) и 4 точки «Имя · Ребёнок · Телефон · Уведомления» */
+let onbNotify = false;
+function renderOnbSteps() {
+  const names = tv('onb.steps') || [];
+  $$('.onb-steps').forEach(el => {
+    const cur = Number(el.dataset.step); el.hidden = eyesRemake && el.closest('#scr-eyes');
+    el.innerHTML = names.map((n, i) => `<span class="os ${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><i>${i + 1 < cur ? '✓' : i + 1}</i><b>${n}</b></span>`).join('<u></u>');
+  });
+}
+function renderOnbDots() {
+  const names = tv('onb.dots') || [];
+  $$('.onb-dots').forEach(el => {
+    el.hidden = S.onboarded && !onbNotify; if (el.hidden) return;
+    const cur = Number(el.dataset.dot);
+    el.innerHTML = names.map((n, i) => `<span class="od ${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><i></i><b>${n}</b></span>`).join('');
+  });
+}
+/* Анимация «как это работает»: 4 шага по кругу */
+let howT = 0, howI = -1;
+function howStep(i, pause) {
+  const st = $('#how-stage'); if (!st) return; howI = ((i % 4) + 4) % 4; st.dataset.step = howI;
+  $$('.how-slide', st).forEach((el, k) => el.classList.toggle('on', k === howI));
+  $$('#how-list li').forEach((el, k) => { el.classList.toggle('on', k === howI); el.classList.toggle('past', k < howI); });
+  if (pause) clearInterval(howT);
+}
+function howStart() { howStop(); howStep(0); howT = setInterval(() => { if (!$('#scr-how').classList.contains('active')) return howStop(); howStep(howI + 1); }, 3800); }
+function howStop() { clearInterval(howT); howT = 0; }
 let notifyNext = 'scr-home', notifyBack = 'scr-home';
 function openNotify(next = 'scr-home', back = next) { notifyNext = next; notifyBack = back; show('scr-notify'); }
 function renderNotify(state) {
@@ -1656,7 +1700,10 @@ function exportDays() {
 function renderSettings() {
   const st = S.settings;
   $('#set-name').value = N(); $('#set-voice').checked = st.voice; $('#set-sound').checked = st.sound;
-  [0, 1].forEach(i => { $(`#p${i}-emoji`).value = st.parents[i].emoji; $(`#p${i}-dat`).value = st.parents[i].dat; });
+  [0, 1, 2].forEach(i => { $(`#p${i}-emoji`).value = st.parents[i].emoji; $(`#p${i}-dat`).value = st.parents[i].dat; });
+  $$('#set-whom button').forEach((b, i) => { b.textContent = `${st.parents[i].emoji} ${st.parents[i].dat}`; });
+  seg($('#set-whom'), st.parentIdx, v => { st.parentIdx = Number(v); save(); });
+  seg($('#set-gender'), st.gender, v => { st.gender = v; applyTheme(); save(); });
   seg($('#set-grace'), st.graceSec, v => { st.graceSec = Number(v); save(); });
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
@@ -1671,7 +1718,8 @@ function renderSettings() {
 const onShow = {
   'scr-home': () => renderHome(), 'scr-jar': () => renderJar(),
   'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(), 'scr-parent': () => renderParent(),
-  'scr-setup': () => renderSetup(), 'scr-notify': () => renderNotify(),
+  'scr-setup': () => renderSetup(), 'scr-whom': () => renderWhom(), 'scr-notify': () => { renderNotify(); renderOnbDots(); },
+  'scr-how': () => howStart(), 'scr-crop': () => renderOnbSteps(), 'scr-marks': () => renderOnbSteps(), 'scr-magic': () => renderOnbSteps(), 'scr-bg': () => renderOnbSteps(), 'scr-eyes': () => renderOnbSteps(), 'scr-name': () => renderOnbDots(),
   'scr-wardrobe': () => renderWardrobe(),
   'scr-makeover': () => { if (typeof mkSyncUi === 'function') mkSyncUi(); if (S.active) startTick(); },
 };
@@ -1997,9 +2045,9 @@ function init() {
   [homePet, playPet, waitPet, handPet, resPet].forEach(x => x.enableTouch()); rigStart(); // v0.9: живой питомец
   // онбординг
   $('#file-camera').addEventListener('change', onFile); $('#file-gallery').addEventListener('change', onFile);
-  $('#file-camera').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-welcome'; });
-  $('#file-gallery').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-welcome'; });
-  $('#btn-demo').onclick = () => { SFX.click(); photoFrom = 'scr-welcome'; useDemo(); };
+  $('#file-camera').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-toy'; });
+  $('#file-gallery').addEventListener('click', () => { if (!S.onboarded) photoFrom = 'scr-toy'; });
+  $('#btn-demo').onclick = () => { SFX.click(); photoFrom = 'scr-toy'; useDemo(); };
   const pickCamera = from => { SFX.click(); photoFrom = from; $('#file-camera').click(); };
   const pickGallery = from => { SFX.click(); photoFrom = from; $('#file-gallery').click(); };
   $('#btn-parent-photo').onclick = () => { SFX.click(); openPhoto('scr-parent'); };
@@ -2020,8 +2068,12 @@ function init() {
     if (S.onboarded) { show('scr-home'); return; }
     show('scr-setup');
   };
-  $('#btn-setup-next').onclick = () => { finishOnboarding(); openNotify('scr-home', 'scr-setup'); };
-  $('#btn-notify-back').onclick = () => show(notifyBack);
+  $('#btn-setup-next').onclick = () => { SFX.click(); show('scr-whom'); };
+  $('#btn-whom-next').onclick = () => { SFX.click(); finishOnboarding(); onbNotify = true; openNotify('scr-home', 'scr-whom'); };
+  $('#btn-welcome-next').onclick = () => { SFX.click(); show('scr-how'); };
+  $('#btn-how-start').onclick = () => { SFX.click(); show('scr-toy'); };
+  $$('#how-list li').forEach((li, k) => li.onclick = () => { howStop(); howStep(k); });
+  $('#btn-notify-back').onclick = () => { if (notifyBack !== 'scr-whom') onbNotify = false; show(notifyBack); };
   $('#btn-notify-enable').onclick = async () => {
     renderNotify('working');
     try { const r = await enablePush(); renderNotify(r); if (r === 'on') { SFX.chime(); sendTestPush(); } }
@@ -2029,7 +2081,7 @@ function init() {
   };
   $('#btn-notify-test').onclick = () => sendTestPush();
   $('#btn-notify-install').onclick = () => show('scr-install');
-  $('#btn-notify-next').onclick = () => show(notifyNext);
+  $('#btn-notify-next').onclick = () => { onbNotify = false; show(notifyNext); };
   // главный экран
   $('#pet-home-host').addEventListener('pointerdown', () => { ac(); homeTap(); });
   $('#btn-give').onclick = () => openGiveSheet();
@@ -2111,7 +2163,7 @@ function init() {
   $('#set-sound').onchange = e => { S.settings.sound = e.target.checked; save(); };
   const ip = $('#set-interim-push'); if (ip) ip.onchange = e => { S.settings.interimPush = e.target.checked; save(); };
   $('#btn-test-voice').onclick = () => { const was = S.settings.voice; S.settings.voice = true; speak(t('pet.testVoice', { name: N() })); S.settings.voice = was; if (!('speechSynthesis' in window)) toast(t('settings.noVoice')); };
-  [0, 1].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || tv('parents')[i]; save(); }; });
+  [0, 1, 2].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || tv('parents')[i]; save(); }; });
   $('#btn-export-json').onclick = () => download(`capybara-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
   $('#btn-reset').onclick = () => { if (confirm(t('settings.resetConfirm'))) { if (S.active) cancelServer(S.active.id, 'reset'); api('/unsubscribe', { deviceId: S.deviceId }).catch(() => {}); localStorage.removeItem(KEY); location.reload(); } };
   // замок

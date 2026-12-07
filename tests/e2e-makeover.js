@@ -35,9 +35,9 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
     });
   }
   await p.goto(BASE); await p.waitForSelector('h1', { timeout: 20000 }); await sleep(400);
-  await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active');
+  await p.click('#btn-welcome-next'); await p.click('#btn-how-start'); await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active');
   await p.fill('#pet-name', LANG === 'ru' ? 'Капа' : 'Capy'); await p.click('#btn-name-next');
-  await p.waitForSelector('#scr-setup.active'); await p.click('#setup-age button[data-v="7"]'); await p.click('#btn-setup-next');
+  await p.waitForSelector('#scr-setup.active'); await p.click('#setup-age button[data-v="7"]'); await p.click('#btn-setup-next'); await p.click('#btn-whom-next');
   await p.waitForSelector('#scr-notify.active'); await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active'); await sleep(1200);
   // ---------- 1. вход: кнопки нет на главной, вход из меню игр ----------
   await p.evaluate(() => { document.querySelector('#how-modal') && (S.seenHow = true, save(), renderHome()); }); await sleep(300);

@@ -10,9 +10,9 @@ fs.mkdirSync(OUT, { recursive: true });
 let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fails++; process.exitCode = 1; } };
 
 async function onboard(p, lang) {
-  await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active');
+  await p.click('#btn-welcome-next'); await p.click('#btn-how-start'); await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active');
   await p.fill('#pet-name', lang === 'ru' ? 'Мандаринка' : 'Capy'); await p.click('#btn-name-next');
-  await p.waitForSelector('#scr-setup.active'); await p.click('#btn-setup-next');
+  await p.waitForSelector('#scr-setup.active'); await p.click('#btn-setup-next'); await p.click('#btn-whom-next');
   await p.waitForSelector('#scr-notify.active'); await p.click('#btn-notify-next');
   await p.waitForSelector('#scr-home.active'); await sleep(200);
   if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(100); }

@@ -10,7 +10,7 @@ const get = async u => (await fetch(BASE + u)).json();
   await ctx.grantPermissions(['notifications'], { origin: BASE });
   const p = ctx.pages()[0] || await ctx.newPage(); const errs = []; p.on('pageerror', x => errs.push(x.message));
   await p.goto(BASE + '/?speed=30&hold=300'); await p.waitForSelector('#scr-welcome.active');
-  await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active'); await p.click('#name-chips .chip'); await p.click('#btn-name-next'); await p.click('#btn-setup-next');
+  await p.click('#btn-welcome-next'); await p.click('#btn-how-start'); await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active'); await p.click('#name-chips .chip'); await p.click('#btn-name-next'); await p.click('#btn-setup-next'); await p.click('#btn-whom-next');
   await p.waitForSelector('#scr-notify.active');
   const [tr] = await Promise.all([p.waitForResponse(r => r.url().includes('/api/push-test'), { timeout: 30000 }), p.click('#btn-notify-enable')]);
   let trb = await tr.json().catch(() => ({}));

@@ -59,11 +59,11 @@ const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) { fa
   check(!(await p.locator('#scr-session, #home-rings, .act-btn, #ball, #tray').count()), 'мини-игр и колец ухода больше нет');
   await shot('01-welcome');
   // ---------- онбординг ----------
-  await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active');
+  await p.click('#btn-welcome-next'); await p.click('#btn-how-start'); await p.click('#btn-demo'); await p.waitForSelector('#scr-name.active');
   await p.fill('#pet-name', LANG === 'ru' ? 'Капа' : 'Capy'); await p.click('#btn-name-next');
   await p.waitForSelector('#scr-setup.active'); await p.click('#setup-age button[data-v="7"]'); await sleep(200);
   await shot('02-setup');
-  await p.click('#btn-setup-next'); await p.waitForSelector('#scr-notify.active'); await sleep(400);
+  await p.click('#btn-setup-next'); await p.click('#btn-whom-next'); await p.waitForSelector('#scr-notify.active'); await sleep(400);
   check((await p.textContent('#notify-status')) === (await T('notify.off')), 'уведомления ещё не включены');
   await shot('03-notify');
   await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active'); await sleep(1400);

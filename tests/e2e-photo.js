@@ -74,7 +74,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.click('#btn-eyes-next'); await sleep(400);
   await p.click('#name-chips .chip:nth-child(1)'); await sleep(700);
   await p.screenshot({ path: OUTM + PFX + '18-onboarding-name.png' });
-  await p.click('#btn-name-next'); await sleep(300); await p.click('#btn-setup-next'); await sleep(300); await p.click('#btn-notify-next'); await sleep(1500);
+  await p.click('#btn-name-next'); await sleep(300); await p.click('#btn-setup-next'); await p.click('#btn-whom-next'); await sleep(300); await p.click('#btn-notify-next'); await sleep(1500);
   if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(200); }
   console.log('home visible', await p.locator('#scr-home').isVisible());
   await p.screenshot({ path: OUTM + PFX + '19-home-from-photo.png' });
