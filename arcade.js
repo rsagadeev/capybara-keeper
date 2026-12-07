@@ -104,12 +104,29 @@ const RACE_LEVEL_SECS = 28;
 const RACE_CARROT = 15, RACE_STAR = 40;
 const RACE_EMOJIS = ['👨', '👩', '🧒', '👧', '👦', '👴', '👵', '🐶', '🐱', '🦄', '⭐', '🎮', '🚗', '👑', '🦊', '🐻'];
 function raceScore(st) { return Math.round(st.dist) + st.carrots * RACE_CARROT + st.stars * RACE_STAR; }
+function racePlayerHasScores(p, r) {
+  if (!p) return false;
+  if ((p.best || 0) > 0) return true;
+  if (p.bests && Object.values(p.bests).some(v => Number(v) > 0)) return true;
+  if ((r.runs || []).some(x => x.playerId === p.id)) return true;
+  const boards = r.boards || {};
+  for (const g of Object.keys(boards)) {
+    if ((boards[g] || []).some(x => x.playerId === p.id)) return true;
+  }
+  return false;
+}
 function raceEnsure() {
   if (!S.race || !Array.isArray(S.race.players) || !S.race.players.length) S.race = { players: [], current: 'kid', runs: [] };
   if (!Array.isArray(S.race.runs)) S.race.runs = [];
   const have = id => S.race.players.some(p => p.id === id);
-  if (!have('dad')) S.race.players.unshift({ id: 'dad', name: t('arcade.race.dad'), emoji: '👨', best: 0, bestAt: 0 });
-  if (!have('kid')) S.race.players.splice(1, 0, { id: 'kid', name: t('arcade.race.kid'), emoji: '🧒', best: 0, bestAt: 0 });
+  if (!have('kid')) S.race.players.unshift({ id: 'kid', name: t('arcade.race.kid'), emoji: '🧒', best: 0, bestAt: 0 });
+  // v0.9.18: по умолчанию только ребёнок; неиспользуемого «Папу» убираем, рекорды оставляем
+  const dad = S.race.players.find(p => p.id === 'dad');
+  if (dad && !dad.custom && !racePlayerHasScores(dad, S.race)) {
+    S.race.players = S.race.players.filter(p => p.id !== 'dad');
+    if (S.race.current === 'dad') S.race.current = 'kid';
+    if (typeof save === 'function') save(true);
+  }
   if (!S.race.players.some(p => p.id === S.race.current)) S.race.current = (S.race.players.find(p => p.id === 'kid') || S.race.players[0]).id;
   return S.race;
 }

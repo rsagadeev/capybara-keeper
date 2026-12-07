@@ -37,11 +37,11 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   await p.waitForSelector('.race-pick', { timeout: 5000 });
   const dad = await T('arcade.race.dad'), kid = await T('arcade.race.kid');
   const names = await p.locator('.race-ava[data-id] .race-nm').allTextContents();
-  check(names.includes(dad) && names.includes(kid), 'в выборе есть «' + dad + '» и «' + kid + '»: ' + names.join(', '));
-  const ava = await p.locator('.race-ava[data-id="dad"]').boundingBox();
+  check(names.includes(kid) && !names.includes(dad) && names.length === 1, 'в выборе только «' + kid + '», без «' + dad + '»: ' + names.join(', '));
+  check(await p.locator('.race-ava.add').isVisible(), 'есть «+», чтобы добавить игрока');
+  const ava = await p.locator('.race-ava[data-id="kid"]').boundingBox();
   check(ava && ava.width >= 130 && ava.height >= 110, 'кнопки игроков большие: ' + Math.round(ava.width) + '×' + Math.round(ava.height));
-  await p.click('.race-ava[data-id="dad"]'); await sleep(200);
-  check(await p.locator('.race-ava[data-id="dad"]').evaluate(el => el.classList.contains('sel')), 'выбран папа');
+  check(await p.locator('.race-ava[data-id="kid"]').evaluate(el => el.classList.contains('sel')), 'выбран ребёнок');
   await shot('01-picker');
 
   // добавить и переименовать игрока
@@ -49,7 +49,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   await p.fill('.race-name', LANG === 'ru' ? 'Мама' : 'Mom');
   await p.click('.race-emo-pick[data-em="👩"]'); await p.click('[data-save]');
   await p.waitForSelector('.race-ava[data-id]:has-text("' + (LANG === 'ru' ? 'Мама' : 'Mom') + '")');
-  check((await p.locator('.race-ava[data-id]').count()) === 3, 'третьего игрока добавили');
+  check((await p.locator('.race-ava[data-id]').count()) === 2, 'второго игрока добавили');
   const momId = await arc(() => S.race.players.find(x => x.custom).id);
 
   await p.click('.race-ava[data-id="kid"]'); await p.click('.race-go');
@@ -126,25 +126,26 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   await p.reload(); await p.waitForSelector('#scr-arcade.active', { timeout: 8000 });
   const saved = await arc(() => ({ runs: (S.race.runs || []).length, kid: (S.race.players.find(x => x.id === 'kid') || {}).best, mom: (S.race.players.find(x => x.custom) || {}).name, n: (S.race.players || []).length }));
   check(saved.runs >= 2 && saved.kid === end.score, 'после перезагрузки рекорд малыша сохранён: ' + saved.kid);
-  check(saved.n === 3 && saved.mom === (LANG === 'ru' ? 'Мама' : 'Mom'), 'добавленный игрок сохранился: ' + saved.mom);
+  check(saved.n === 2 && saved.mom === (LANG === 'ru' ? 'Мама' : 'Mom'), 'добавленный игрок сохранился: ' + saved.mom);
 
   await p.click('.arc-tile[data-game="race"]'); await p.waitForSelector('.race-pick');
   const kidBest = await p.locator('.race-ava[data-id="kid"] .race-pb').textContent();
   check(kidBest.includes(String(end.score)), 'на кнопке малыша виден рекорд: ' + kidBest);
 
-  // папа выбивает общий рекорд
-  await p.click('.race-ava[data-id="dad"]'); await p.click('.race-go'); await sleep(400);
+  // добавленная мама выбивает общий рекорд
+  await p.click('.race-ava[data-id="' + momId + '"]'); await p.click('.race-go'); await sleep(400);
   await arc(() => { const s = window.__arc.st; s.dist = 400; s.carrots = 12; s.stars = 3; s.hearts = 1; s.bump = 0; });
-  const dadScore = await arc(() => Math.round(window.__arc.st.dist) + window.__arc.st.carrots * 15 + window.__arc.st.stars * 40);
+  const momScore = await arc(() => Math.round(window.__arc.st.dist) + window.__arc.st.carrots * 15 + window.__arc.st.stars * 40);
   await arc(() => window.__arc.crash());
   await p.waitForSelector('.race-end', { timeout: 5000 });
   const end3 = await arc(() => window.__arc.st.endInfo);
-  check(end3.isChamp && end3.isPB && end3.score === dadScore && dadScore > end.score, 'папа бьёт общий рекорд: ' + end3.score);
+  const momName = LANG === 'ru' ? 'Мама' : 'Mom';
+  check(end3.isChamp && end3.isPB && end3.score === momScore && momScore > end.score, 'мама бьёт общий рекорд: ' + end3.score);
   check((await p.textContent('.race-newrec')) === (await T('arcade.race.newBest')), 'снова «Новый рекорд!»');
   await p.click('[data-board]'); await p.waitForSelector('.race-board');
   const top1 = await p.locator('.race-top li').first().innerText();
-  check(top1.includes(dad) && top1.includes(String(dadScore)), 'в топе первый — папа: ' + top1.replace(/\s+/g, ' '));
-  await shot('05-dad-record');
+  check(top1.includes(momName) && top1.includes(String(momScore)), 'в топе первая — мама: ' + top1.replace(/\s+/g, ' '));
+  await shot('05-mom-record');
 
   check(errs.length === 0, 'нет ошибок JS' + (errs.length ? ': ' + errs.slice(0, 4).join(' || ') : ''));
   await b.close();
