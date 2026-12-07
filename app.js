@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.23';
+const APP_VER = window.APP_VERSION || 'v0.9.24';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -1104,6 +1104,7 @@ async function getConfig() {
   const t0 = Date.now(); const c = await api('/config', null, 60000); const rtt = Date.now() - t0;
   serverOffset = Math.abs(c.now - (t0 + rtt / 2)) > 5000 ? Math.round(c.now - (t0 + rtt / 2)) : 0;
   if (c.publicKey && c.publicKey !== S.vapid) { S.vapid = c.publicKey; save(); }
+  if (c.ipcc && typeof lbSetIpCc === 'function' && lbSetIpCc(c.ipcc) && typeof lbRefreshKidFaces === 'function') lbRefreshKidFaces(); // v0.9.24: страна по IP
   return c;
 }
 function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); }

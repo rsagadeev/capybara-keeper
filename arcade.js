@@ -384,7 +384,7 @@ function gameRace(host) {
     const cards = r.players.map(p => {
       const sel = p.id === r.current ? ' sel' : '';
       const best = p.best ? t('arcade.race.bestShort', { n: p.best }) : '';
-      return '<button type="button" class="race-ava' + sel + '" data-id="' + p.id + '"><span class="race-emo">' + (p.emoji || '⭐') + '</span><span class="race-nm">' + racePName(p) + '</span><span class="race-pb">' + best + '</span><span class="race-edit" data-edit="' + p.id + '" aria-label="' + t('arcade.race.rename') + '">✏️</span></button>';
+      return '<button type="button" class="race-ava' + sel + '" data-id="' + p.id + '">' + (typeof lbFaceHtml === 'function' && p.id === 'kid' ? lbFaceHtml('kid', p.emoji, 'race-emo-img') : '<span class="race-emo">' + (p.emoji || '⭐') + '</span>') + '<span class="race-nm">' + (typeof lbKidFlagHtml === 'function' ? lbKidFlagHtml(p.id) : '') + racePName(p) + '</span><span class="race-pb">' + best + '</span><span class="race-edit" data-edit="' + p.id + '" aria-label="' + t('arcade.race.rename') + '">✏️</span></button>';
     }).join('') + '<button type="button" class="race-ava add" data-add="1"><span class="race-emo">➕</span><span class="race-nm">' + t('arcade.race.add') + '</span></button>';
     const d = overlay('race-pick', '<h3>' + t('arcade.race.who') + '</h3><div class="race-players">' + cards + '</div><button type="button" class="btn big primary race-go">' + t('arcade.race.play') + '</button><button type="button" class="race-link" data-board="1">' + t('arcade.race.records') + '</button>');
     d.onclick = e => {
@@ -426,8 +426,9 @@ function gameRace(host) {
   function renderBoard(back) {
     const r = raceEnsure();
     const top = r.runs.slice().sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 10);
-    const rows = top.length ? top.map((x, i) => '<li><b>' + (i + 1) + '</b><span class="rb-emo">' + (x.emoji || '') + '</span><span class="rb-nm">' + x.name + '</span><span class="rb-sc">' + x.score + '</span><span class="rb-dt">' + raceDate(x.at) + '</span></li>').join('') : '<li class="empty">' + t('arcade.race.emptyBoard') + '</li>';
-    const pbs = r.players.map(p => '<div class="rb-pb"><span>' + (p.emoji || '') + ' ' + racePName(p) + '</span><b>' + (p.best || '—') + '</b></div>').join('');
+    const rows = top.length ? top.map((x, i) => '<li><b>' + (i + 1) + '</b>' + lbFaceHtml(x.playerId, x.emoji) + '<span class="rb-nm">' + lbKidFlagHtml(x.playerId) + lbEsc(x.name) + '</span><span class="rb-sc">' + x.score + '</span><span class="rb-dt">' + raceDate(x.at) + '</span></li>').join('') : '<li class="empty">' + t('arcade.race.emptyBoard') + '</li>';
+    const pbs = r.players.map(p => '<div class="rb-pb"><span class="rb-pb-who">' + lbFaceHtml(p.id, p.emoji) + lbKidFlagHtml(p.id) + '<span>' + lbEsc(racePName(p)) + '</span></span><b>' + (p.best || '—') + '</b></div>').join('');
+    if (typeof lbGeoSync === 'function') lbGeoSync();
     overlay('race-board', '<h3>' + t('arcade.race.board') + '</h3>' + lbTabsHtml() + '<div class="lb-pane' + (lbTab === 'world' ? ' hidden' : '') + '" data-pane="mine"><ol class="race-top">' + rows + '</ol><h4>' + t('arcade.race.pbs') + '</h4><div class="race-pbs">' + pbs + '</div></div><div class="lb-pane' + (lbTab === 'world' ? '' : ' hidden') + '" data-pane="world"></div><button type="button" class="btn" data-close="1">' + t('arcade.race.close') + '</button>');
     lbBindTabs(host, 'race');
     host.querySelector('[data-close]').onclick = () => { if (back === 'end') renderEnd(st.endInfo || { score: raceScore(st), prevBest: raceCur().best || 0, isPB: false, isChamp: false }); else renderPick(); };
@@ -874,7 +875,7 @@ function gameCatch(host) {
     const cards = r.players.map(p => {
       const sel = p.id === r.current ? ' sel' : '';
       const best = arcadeBest(p, 'catch') ? t('arcade.race.bestShort', { n: arcadeBest(p, 'catch') }) : '';
-      return '<button type="button" class="race-ava' + sel + '" data-id="' + p.id + '"><span class="race-emo">' + (p.emoji || '⭐') + '</span><span class="race-nm">' + racePName(p) + '</span><span class="race-pb">' + best + '</span><span class="race-edit" data-edit="' + p.id + '" aria-label="' + t('arcade.race.rename') + '">✏️</span></button>';
+      return '<button type="button" class="race-ava' + sel + '" data-id="' + p.id + '">' + (typeof lbFaceHtml === 'function' && p.id === 'kid' ? lbFaceHtml('kid', p.emoji, 'race-emo-img') : '<span class="race-emo">' + (p.emoji || '⭐') + '</span>') + '<span class="race-nm">' + (typeof lbKidFlagHtml === 'function' ? lbKidFlagHtml(p.id) : '') + racePName(p) + '</span><span class="race-pb">' + best + '</span><span class="race-edit" data-edit="' + p.id + '" aria-label="' + t('arcade.race.rename') + '">✏️</span></button>';
     }).join('') + '<button type="button" class="race-ava add" data-add="1"><span class="race-emo">➕</span><span class="race-nm">' + t('arcade.race.add') + '</span></button>';
     const d = overlay('race-pick', '<h3>' + t('arcade.race.who') + '</h3><div class="race-players">' + cards + '</div><button type="button" class="btn big primary race-go">' + t('arcade.catch.play') + '</button><button type="button" class="race-link" data-board="1">' + t('arcade.race.records') + '</button>');
     d.onclick = e => {
@@ -916,8 +917,9 @@ function gameCatch(host) {
   function renderBoard(back) {
     const r = raceEnsure();
     const top = arcadeRuns('catch').slice().sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 10);
-    const rows = top.length ? top.map((x, i) => '<li><b>' + (i + 1) + '</b><span class="rb-emo">' + (x.emoji || '') + '</span><span class="rb-nm">' + x.name + '</span><span class="rb-sc">' + x.score + '</span><span class="rb-dt">' + raceDate(x.at) + '</span></li>').join('') : '<li class="empty">' + t('arcade.catch.emptyBoard') + '</li>';
-    const pbs = r.players.map(p => '<div class="rb-pb"><span>' + (p.emoji || '') + ' ' + racePName(p) + '</span><b>' + (arcadeBest(p, 'catch') || '—') + '</b></div>').join('');
+    const rows = top.length ? top.map((x, i) => '<li><b>' + (i + 1) + '</b>' + lbFaceHtml(x.playerId, x.emoji) + '<span class="rb-nm">' + lbKidFlagHtml(x.playerId) + lbEsc(x.name) + '</span><span class="rb-sc">' + x.score + '</span><span class="rb-dt">' + raceDate(x.at) + '</span></li>').join('') : '<li class="empty">' + t('arcade.catch.emptyBoard') + '</li>';
+    const pbs = r.players.map(p => '<div class="rb-pb"><span class="rb-pb-who">' + lbFaceHtml(p.id, p.emoji) + lbKidFlagHtml(p.id) + '<span>' + lbEsc(racePName(p)) + '</span></span><b>' + (arcadeBest(p, 'catch') || '—') + '</b></div>').join('');
+    if (typeof lbGeoSync === 'function') lbGeoSync();
     overlay('race-board', '<h3>' + t('arcade.catch.board') + '</h3>' + lbTabsHtml() + '<div class="lb-pane' + (lbTab === 'world' ? ' hidden' : '') + '" data-pane="mine"><ol class="race-top">' + rows + '</ol><h4>' + t('arcade.race.pbs') + '</h4><div class="race-pbs">' + pbs + '</div></div><div class="lb-pane' + (lbTab === 'world' ? '' : ' hidden') + '" data-pane="world"></div><button type="button" class="btn" data-close="1">' + t('arcade.race.close') + '</button>');
     lbBindTabs(host, 'catch');
     host.querySelector('[data-close]').onclick = () => { if (back === 'end') renderEnd(st.endInfo || { score: scoreOf(), prevBest: arcadeBest(raceCur(), 'catch'), isPB: false, isChamp: false }); else renderPick(); };

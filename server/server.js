@@ -599,16 +599,24 @@ async function lbTopRows(game) {
   const rows = top.map((x, i) => ({ r: i + 1, id: x.pid, n: (metas[i] && metas[i].n) || 'Капибарёнок', c: (metas[i] && metas[i].c) || '', s: x.score, av: lbAvUrl(x.pid, metas[i]) }));
   lbCache[game] = { at: Date.now(), rows }; return rows;
 }
-async function lbView(game, pid) {
-  const [rows, total] = await Promise.all([lbTopRows(game), store.lbCard(game)]);
+const lbIpCc = req => lbCleanCc(req.headers['cf-ipcountry']);
+const lbPickCc = (req, localeCc) => lbIpCc(req) || lbCleanCc(localeCc);
+async function lbView(game, pid, req) {
+  const ipcc = req ? lbIpCc(req) : '';
+  let [rows, total] = await Promise.all([lbTopRows(game), store.lbCard(game)]);
   let me = null;
-  if (pid) { const rk = await store.lbRank(game, pid); if (rk) { const m = await lbMeta(pid); me = { id: pid, rank: rk.rank, s: rk.score, n: (m && m.n) || '', c: (m && m.c) || '', av: lbAvUrl(pid, m) }; } }
-  return { game, top: rows, me, total };
+  if (pid) {
+    let m = await lbMeta(pid);
+    if (m && ipcc && m.c !== ipcc && (await store.lbHas(pid))) { m = Object.assign({}, m, { c: ipcc }); await store.set('lbmeta', pid, m); lbDrop(); rows = await lbTopRows(game); } // запись со старой страной из языка (например US при en-US) — исправляем на страну по IP
+    const rk = await store.lbRank(game, pid);
+    if (rk) me = { id: pid, rank: rk.rank, s: rk.score, n: (m && m.n) || '', c: (m && m.c) || '', av: lbAvUrl(pid, m) };
+  }
+  return { game, top: rows, me, total, ipcc };
 }
 async function lbSaveProfile(pid, b, req, prev) {
   const m = Object.assign({ n: '', c: '', av: '' }, prev || {});
   if (b.name !== undefined || !prev) m.n = lbCleanName(b.name, b.lang);
-  let cc = lbCleanCc(b.cc); if (!cc) cc = lbCleanCc(req.headers['cf-ipcountry']);
+  const cc = lbPickCc(req, b.cc); // v0.9.24: сначала страна по IP (Cloudflare), язык телефона — запасной вариант
   if (cc) m.c = cc; else if (!prev) m.c = '';
   if (b.avatar === '') { m.av = ''; await store.del('lbav', pid); }
   else if (b.avatar !== undefined) {
@@ -664,10 +672,10 @@ async function api(req, res, url) {
   if (req.method === 'GET' && p === '/api/lb') {
     const game = url.searchParams.get('game'); if (!LB_GAMES[game]) return sendJson(res, 400, { error: 'game' });
     const d = url.searchParams.get('deviceId');
-    return sendJson(res, 200, await lbView(game, okId(d) ? lbPid(d) : null));
+    return sendJson(res, 200, await lbView(game, okId(d) ? lbPid(d) : null, req));
   }
   if (req.method === 'GET' && p.startsWith('/api/lb/avatar/')) return await lbAvatar(req, res, p.slice('/api/lb/avatar/'.length));
-  if (req.method === 'GET' && p === '/api/config') return sendJson(res, 200, { publicKey: VAPID_PUBLIC, now: Date.now(), store: store.kind });
+  if (req.method === 'GET' && p === '/api/config') return sendJson(res, 200, { publicKey: VAPID_PUBLIC, now: Date.now(), store: store.kind, ipcc: lbIpCc(req) });
   if (req.method === 'GET' && p === '/api/session') {
     const d = url.searchParams.get('deviceId'); if (!okId(d)) return sendJson(res, 400, { error: 'deviceId' });
     let best = null; for (const j of jobs.values()) if (j.deviceId === d && !j.cancelled && (!best || j.createdAt > best.createdAt)) best = j;

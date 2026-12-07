@@ -988,3 +988,15 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .lb-note{margin-top:10px;text-align:center;color:var(--slate2);font-size:14px;font-weight:700;line-height:1.35}
 .lb-total{margin:10px 0 16px;color:var(--mute);font-size:13px;font-weight:700}
 .race-board .btn[data-close]{margin-top:14px;flex:none}
+
+/* v0.9.24: игрушка ребёнка и флаг страны в «Моих» рекордах, личных рекордах и выборе игрока */
+.race-top li .lb-kid-face{width:32px;height:32px}
+.rb-emo{text-align:center}
+.rb-nm .lb-kid-fl,.rb-pb-who .lb-kid-fl{font-size:18px;margin-right:5px;vertical-align:-1px}
+.rb-nm .lb-kid-fl:empty,.rb-pb-who .lb-kid-fl:empty{display:none}
+.rb-pb-who{display:flex;align-items:center;gap:6px;min-width:0}
+.rb-pb-who .lb-kid-fl{margin-right:0}
+.rb-pb-who .lb-av{width:30px;height:30px}
+.race-emo-img{width:64px;height:64px;border-radius:50%;object-fit:contain;background:#F6EEE4}
+.race-nm .lb-kid-fl{font-size:18px;margin-right:5px;vertical-align:-1px}
+.race-nm .lb-kid-fl:empty{display:none}

@@ -7,11 +7,21 @@ const lbOn = () => !S.settings || S.settings.lbShow !== false;
 function lbState() { if (!S.lb || typeof S.lb !== 'object') S.lb = {}; if (!S.lb.best) S.lb.best = {}; return S.lb; }
 let lbTab = 'mine';
 
-/* страна: регион из языка телефона (ru-CY → CY); если региона нет — сервер подставит страну по IP (Cloudflare) */
-function lbCountry() {
+/* страна (v0.9.24): сначала страна по IP, которую определяет сервер (Cloudflare CF-IPCountry) — она приходит в ответах
+   /api/config и /api/lb и запоминается на телефоне; если её нет — регион из языка телефона (ru-CY → CY) */
+function lbLocaleCc() {
   const parts = String(navigator.language || '').split(/[-_]/).slice(1);
-  const c = (parts.find(p => /^[A-Za-z]{2}$/.test(p)) || '').toUpperCase();
-  return c;
+  return (parts.find(p => /^[A-Za-z]{2}$/.test(p)) || '').toUpperCase();
+}
+const lbOkCc = c => /^[A-Z]{2}$/.test(c || '') && !['XX', 'T1', 'ZZ'].includes(c);
+function lbSetIpCc(cc) {
+  cc = String(cc || '').toUpperCase(); if (!lbOkCc(cc)) return false;
+  const L = lbState(); if (L.ipcc === cc) return false;
+  L.ipcc = cc; try { save(true); } catch (e) {} return true;
+}
+function lbCountry() {
+  const ip = lbState().ipcc;
+  return lbOkCc(ip) ? ip : lbLocaleCc();
 }
 function lbFlag(cc) {
   if (!/^[A-Z]{2}$/.test(cc || '')) return '🌍';
@@ -100,6 +110,40 @@ function lbScheduleSync() {
   }, 1200);
 }
 
+/* ---------- v0.9.24: игрушка и флаг ребёнка в «Моих» рекордах и в выборе игрока ---------- */
+let lbKidAv = null, lbKidAvPending = null;
+function lbHasOwnToy() { const base = typeof arcBasePet === 'function' ? arcBasePet() : S.pet; return !!(base && base.kind === 'photo' && base.img); }
+function lbKidAvSrc() { return (lbHasOwnToy() && lbKidAv) ? lbKidAv : assetUrl('capa64.webp'); }
+async function lbKidAvLoad() {
+  if (!lbHasOwnToy()) return;
+  if (lbKidAvPending) return lbKidAvPending;
+  lbKidAvPending = lbAvatar().then(a => { lbKidAvPending = null; if (a && a.data && a.data !== lbKidAv) { lbKidAv = a.data; lbRefreshKidFaces(); } }).catch(() => { lbKidAvPending = null; });
+  return lbKidAvPending;
+}
+function lbRefreshKidFaces() {
+  const src = lbKidAvSrc();
+  document.querySelectorAll('img[data-kid-av]').forEach(im => { if (im.getAttribute('src') !== src) im.src = src; });
+  document.querySelectorAll('[data-kid-fl]').forEach(el => { el.textContent = lbFlagOrEmpty(); });
+}
+const lbFlagOrEmpty = () => { const c = lbCountry(); return lbOkCc(c) ? lbFlag(c) : ''; };
+/* круглая аватарка: игрушка ребёнка (или Капа по умолчанию) для игрока «Ребёнок»; эмодзи — для добавленных игроков */
+function lbFaceHtml(playerId, emoji, cls) {
+  if (playerId === 'kid') { lbKidAvLoad(); return '<img class="lb-av lb-kid-face ' + (cls || '') + '" data-kid-av="1" src="' + lbEsc(lbKidAvSrc()) + '" alt="">'; }
+  return '<span class="rb-emo ' + (cls || '') + '">' + (emoji || '') + '</span>';
+}
+function lbKidFlagHtml(playerId) {
+  if (playerId !== 'kid') return '';
+  const f = lbFlagOrEmpty();
+  return '<span class="lb-fl lb-kid-fl" data-kid-fl="1" aria-hidden="true">' + f + '</span>';
+}
+/* тихо узнаём страну по IP и заодно обновляем свою запись в мировой таблице (сервер сам исправит страну) */
+let lbGeoT = 0;
+function lbGeoSync() {
+  if (navigator.onLine === false || Date.now() - lbGeoT < 60000) return;
+  lbGeoT = Date.now();
+  api('/lb?game=race&deviceId=' + encodeURIComponent(S.deviceId), null, 20000).then(d => { if (d && lbSetIpCc(d.ipcc)) lbRefreshKidFaces(); }).catch(() => {});
+}
+
 /* ---------- Экран «Рекорды»: вкладки «Мои / Весь мир» ---------- */
 const lbTabsHtml = () => '<div class="lb-tabs" role="tablist"><button type="button" role="tab" class="lb-tab' + (lbTab === 'mine' ? ' on' : '') + '" data-tab="mine">' + t('lb.mine') + '</button><button type="button" role="tab" class="lb-tab' + (lbTab === 'world' ? ' on' : '') + '" data-tab="world">' + t('lb.world') + '</button></div>';
 function lbBindTabs(host, game) {
@@ -115,7 +159,7 @@ function lbBindTabs(host, game) {
   if (lbTab === 'world') { box.querySelectorAll('.lb-pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== 'world')); lbRenderWorld(box.querySelector('.lb-pane[data-pane="world"]'), game); }
 }
 function lbRowHtml(x, mine) {
-  const av = x.av || assetUrl('capa64.webp');
+  const av = x.av || (mine && lbHasOwnToy() ? lbKidAvSrc() : assetUrl('capa64.webp')); // своя строка без аватарки на сервере — берём игрушку с телефона
   return '<li class="lb-row' + (mine ? ' me' : '') + '" data-id="' + lbEsc(x.id) + '"><b class="lb-rk">' + x.r + '</b><img class="lb-av" src="' + lbEsc(av) + '" alt="" width="34" height="34"><span class="lb-fl" aria-hidden="true">' + lbFlag(x.c) + '</span><span class="lb-nm">' + lbEsc(x.n) + '</span><span class="lb-sc">' + x.s + '</span></li>';
 }
 function lbMsg(pane, html, retry) {
@@ -128,7 +172,7 @@ async function lbRenderWorld(pane, game) {
   lbMsg(pane, '<span class="lb-spin" aria-hidden="true">⏳</span> ' + t('lb.loading'));
   if (navigator.onLine === false) return lbMsg(pane, '📡 ' + t('lb.offline'), again);
   let d;
-  try { d = await api('/lb?game=' + encodeURIComponent(game) + '&deviceId=' + encodeURIComponent(S.deviceId), null, 20000); }
+  try { d = await api('/lb?game=' + encodeURIComponent(game) + '&deviceId=' + encodeURIComponent(S.deviceId), null, 20000); if (d && lbSetIpCc(d.ipcc)) lbRefreshKidFaces(); }
   catch (e) { if (pane.isConnected) lbMsg(pane, '📡 ' + t(navigator.onLine === false || !e.status ? 'lb.offline' : 'lb.err'), again); return; }
   if (!pane.isConnected) return;
   const L = lbState();
