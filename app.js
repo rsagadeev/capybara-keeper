@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.20';
+const APP_VER = window.APP_VERSION || 'v0.9.21';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -369,13 +369,54 @@ function show(id) {
   const fn = onShow[id]; if (fn) fn();
 }
 let toastT;
-function toast(msg, ms = 2400) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), ms); }
+function toast(msg, ms = 2400, opts) {
+  if (ms && typeof ms === 'object') { opts = ms; ms = opts.ms || 2400; }
+  const el = $('#toast');
+  el.textContent = msg;
+  placeToast(el, opts && opts.from);
+  el.classList.remove('hidden');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.add('hidden'), ms);
+}
+function placeToast(el, from) {
+  el.classList.remove('toast-top', 'toast-above');
+  el.style.top = el.style.left = el.style.right = el.style.bottom = el.style.transform = el.style.width = '';
+  if (!from || typeof from.getBoundingClientRect !== 'function') return;
+  const app = $('#app');
+  const appR = app.getBoundingClientRect();
+  const fromR = from.getBoundingClientRect();
+  const bar = from.closest('.topbar, .session-top, .game-top');
+  const topish = !!(bar || (fromR.top - appR.top + fromR.height / 2) < 110);
+  if (topish) {
+    el.classList.add('toast-top');
+    let left = 16, right = 16;
+    const mid = appR.left + appR.width / 2;
+    const bump = r => {
+      if (r.right < mid + 8) left = Math.max(left, r.right - appR.left + 8);
+      else if (r.left > mid - 8) right = Math.max(right, appR.right - r.left + 8);
+    };
+    bump(fromR);
+    if (bar) {
+      for (const k of bar.children) {
+        if (k === from || k.classList.contains('sp') || k.classList.contains('hidden')) continue;
+        const cs = getComputedStyle(k);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        bump(k.getBoundingClientRect());
+      }
+    }
+    el.style.left = left + 'px';
+    el.style.right = right + 'px';
+    return;
+  }
+  el.classList.add('toast-above');
+  el.style.top = Math.max(8, fromR.top - appR.top - 10) + 'px';
+}
 function holdable(el, onDone, ms = HOLD_MS) {
   let t0 = 0, raf = 0, done = false;
   const set = p => el.style.setProperty('--p', p);
   const tick = () => { const p = Math.min(1, (performance.now() - t0) / ms); set(p); if (p >= 1) { done = true; set(0); SFX.chime(); onDone(); return; } raf = requestAnimationFrame(tick); };
   el.addEventListener('pointerdown', e => { e.preventDefault(); ac(); done = false; t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); try { el.setPointerCapture(e.pointerId); } catch (_) {} });
-  const stop = () => { if (!t0) return; cancelAnimationFrame(raf); const held = performance.now() - t0; t0 = 0; set(0); if (!done && held > 60) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); toast(t('toast.holdLonger')); } };
+  const stop = () => { if (!t0) return; cancelAnimationFrame(raf); const held = performance.now() - t0; t0 = 0; set(0); if (!done && held > 60) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); toast(t('toast.holdLonger'), { from: el }); } };
   el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
