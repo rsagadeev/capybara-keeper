@@ -332,6 +332,7 @@ function gameRace(host) {
     S.race.runs.push({ id: uid(), playerId: pl.id, name: racePName(pl), emoji: pl.emoji, score, dist: Math.round(st.dist), carrots: st.carrots, stars: st.stars, level: st.level, at: Date.now() });
     S.race.runs = S.race.runs.sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 40);
     save(true);
+    if (typeof lbOnRun === 'function') lbOnRun('race', pl, { score, secs: Math.ceil(st.driveT || 0), d: Math.round(st.dist), c: st.carrots, s: st.stars }); // мировая таблица (v0.9.23)
     st.endInfo = { score, prevBest, isPB, isChamp };
     renderEnd(st.endInfo);
     if (isPB || isChamp) { SFX.chime(); confetti(80); }
@@ -427,7 +428,8 @@ function gameRace(host) {
     const top = r.runs.slice().sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 10);
     const rows = top.length ? top.map((x, i) => '<li><b>' + (i + 1) + '</b><span class="rb-emo">' + (x.emoji || '') + '</span><span class="rb-nm">' + x.name + '</span><span class="rb-sc">' + x.score + '</span><span class="rb-dt">' + raceDate(x.at) + '</span></li>').join('') : '<li class="empty">' + t('arcade.race.emptyBoard') + '</li>';
     const pbs = r.players.map(p => '<div class="rb-pb"><span>' + (p.emoji || '') + ' ' + racePName(p) + '</span><b>' + (p.best || '—') + '</b></div>').join('');
-    overlay('race-board', '<h3>' + t('arcade.race.board') + '</h3><ol class="race-top">' + rows + '</ol><h4>' + t('arcade.race.pbs') + '</h4><div class="race-pbs">' + pbs + '</div><button type="button" class="btn" data-close="1">' + t('arcade.race.close') + '</button>');
+    overlay('race-board', '<h3>' + t('arcade.race.board') + '</h3>' + lbTabsHtml() + '<div class="lb-pane' + (lbTab === 'world' ? ' hidden' : '') + '" data-pane="mine"><ol class="race-top">' + rows + '</ol><h4>' + t('arcade.race.pbs') + '</h4><div class="race-pbs">' + pbs + '</div></div><div class="lb-pane' + (lbTab === 'world' ? '' : ' hidden') + '" data-pane="world"></div><button type="button" class="btn" data-close="1">' + t('arcade.race.close') + '</button>');
+    lbBindTabs(host, 'race');
     host.querySelector('[data-close]').onclick = () => { if (back === 'end') renderEnd(st.endInfo || { score: raceScore(st), prevBest: raceCur().best || 0, isPB: false, isChamp: false }); else renderPick(); };
   }
 
@@ -810,6 +812,7 @@ function gameCatch(host) {
     if (isPB) arcadeSetBest(pl, 'catch', score);
     arcadePushRun('catch', { id: uid(), playerId: pl.id, name: racePName(pl), emoji: pl.emoji, score, fruits: st.fruits, stars: st.stars, level: st.level, at: Date.now() });
     save(true);
+    if (typeof lbOnRun === 'function') lbOnRun('catch', pl, { score, secs: Math.ceil(st.driveT || 0), d: 0, c: st.fruits, s: st.stars }); // мировая таблица (v0.9.23)
     st.endInfo = { score, prevBest, isPB, isChamp };
     renderEnd(st.endInfo);
     if (isPB || isChamp) { SFX.chime(); confetti(80); } else SFX.pop();
@@ -915,7 +918,8 @@ function gameCatch(host) {
     const top = arcadeRuns('catch').slice().sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 10);
     const rows = top.length ? top.map((x, i) => '<li><b>' + (i + 1) + '</b><span class="rb-emo">' + (x.emoji || '') + '</span><span class="rb-nm">' + x.name + '</span><span class="rb-sc">' + x.score + '</span><span class="rb-dt">' + raceDate(x.at) + '</span></li>').join('') : '<li class="empty">' + t('arcade.catch.emptyBoard') + '</li>';
     const pbs = r.players.map(p => '<div class="rb-pb"><span>' + (p.emoji || '') + ' ' + racePName(p) + '</span><b>' + (arcadeBest(p, 'catch') || '—') + '</b></div>').join('');
-    overlay('race-board', '<h3>' + t('arcade.catch.board') + '</h3><ol class="race-top">' + rows + '</ol><h4>' + t('arcade.race.pbs') + '</h4><div class="race-pbs">' + pbs + '</div><button type="button" class="btn" data-close="1">' + t('arcade.race.close') + '</button>');
+    overlay('race-board', '<h3>' + t('arcade.catch.board') + '</h3>' + lbTabsHtml() + '<div class="lb-pane' + (lbTab === 'world' ? ' hidden' : '') + '" data-pane="mine"><ol class="race-top">' + rows + '</ol><h4>' + t('arcade.race.pbs') + '</h4><div class="race-pbs">' + pbs + '</div></div><div class="lb-pane' + (lbTab === 'world' ? '' : ' hidden') + '" data-pane="world"></div><button type="button" class="btn" data-close="1">' + t('arcade.race.close') + '</button>');
+    lbBindTabs(host, 'catch');
     host.querySelector('[data-close]').onclick = () => { if (back === 'end') renderEnd(st.endInfo || { score: scoreOf(), prevBest: arcadeBest(raceCur(), 'catch'), isPB: false, isChamp: false }); else renderPick(); };
   }
 

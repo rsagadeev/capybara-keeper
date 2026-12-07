@@ -2,14 +2,14 @@
 window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
-  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server only knows session times for notifications. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.9.0" },
+  app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server knows session times for notifications and, if the world leaderboard is on (you can turn it off in settings), a first name, country flag, a tiny toy picture and the best score. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.9.0" },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',
     lead2: 'Your child plays or watches YouTube — and the Capybara gently calls them back on time and gives a star for it.',
     tip1: 'A grown-up starts a session — the capybara wakes up and lets them play', tip2: '1–2 minutes before the end — a notification and an important mission', tip3: 'A star when the phone comes back. You choose the rewards',
     demo: 'Start with plush Capy', camera: 'Take a photo of your own toy', gallery: 'or choose a toy photo from the gallery',
-    privacy: 'No sign-up. The diary stays on this phone; a toy photo is only sent once to be redrawn as a plush and is not stored.',
+    privacy: 'No sign-up. The diary stays on this phone; a toy photo is only sent once to be redrawn as a plush and is not stored. You can opt out of the world leaderboard in settings.',
     photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background',
     photoError: "Couldn't open the photo",
   },
@@ -274,6 +274,7 @@ window.LOCALES.en = {
   },
   settings: {
     title: 'Settings', language: 'Language', petName: 'Pet name', pet: 'Pet', photo: 'Photograph your own toy', photoChange: 'Change photo', photoGallery: 'Choose a photo from the gallery', photoRestore: 'Back to plush Capy', photoTitle: 'Your own toy', photoLead: 'The capybara on the screen will become your real toy: she will blink, yawn and play with your child.', photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background. On iPhone you can open the camera or pick a photo from the library. Stars and history are kept.', remakeEyes: 'Mark the eyes again', remakeEyesHint: 'If the eyelids or glasses sit on the forehead, tap here and place two dots right on the pet’s eyes.', eyesSaved: 'New eye marks saved', demoRestored: 'Plush Capy is back. Stars and history are still here.', newPhoto: 'Photograph your toy', voice: 'Pet voice', sound: 'Sounds', testVoice: 'Test the voice', noVoice: "This browser can't speak", voiceSilent: 'Capy is silent. Turn off Silent Mode (the switch on the left of the iPhone) and try again.', silentHint: 'On iPhone, turn off Silent Mode to hear Capy.',
+    lbShow: 'Show in world leaderboard', lbHint: "Racing and Capybara Catch records are shown to kids in other countries: first name, country flag and the plush toy. No chat, no messages. Turn it off and the entry is deleted from the server.", lbName: 'Name on the board', lbNamePh: 'First name only, no surname', lbNameHint: 'If empty, the board shows “Capy kid”.', lbOff: 'Entry removed from the world board', lbOn: 'Records will go to the world board again', 
     makeover: 'Transform me!', makeoverCost: 'Stars for a makeover', makeoverCostHint: 'Stars are taken only if the makeover works. If there aren’t enough, the child earns them first by bringing the phone back on time.', giftStars: 'Gift 3 ⭐', giftHint: 'For testing: hold for 2 seconds to add 3 stars. Settings are for grown-ups only.', gifted: 'Gifted 3 ⭐ — now {n}',
     warn: 'Remind before the end', duration: 'Usual duration', ctx: 'Where you usually are', interimPush: 'Mid-session reminders', interimPushHint: 'While the child is in another app, the capybara will briefly say “5 minutes left” and “2 minutes left”. The mission warning at the end stays the same.', whom: 'Who gets the phone', whomHint: 'Write it the way it ends the phrase “Give the phone to …”: Mom, Dad, Grandma.', grace: 'How long after the end still counts as “on time”',
     games: 'End-of-session games', gamesHint: 'Choose which games can appear. Capy picks one of them at random each time.', gamesMin: 'At least one game has to stay on',
@@ -318,5 +319,7 @@ window.LOCALES.en = {
   },
   alive: { boop: 'Boop! 👃', belly: 'Haha, my tummy!', tickle: 'Hee-hee! That tickles!', purr: 'Purrr… 💛' },
   parents: ['Mom', 'Dad', 'Mom & Dad'],
+  // v0.9.23: world leaderboard
+  lb: { mine: 'Mine', world: 'World', loading: 'Loading the board…', empty: 'Nobody here yet. Be the first!', offline: 'No connection. The world board will show up when you are back online.', err: 'Could not load the board. Try again?', retry: 'Try again', you: "You're #{n}", inTop: "You're in the top 10!", notIn: "You're not on the board yet. Play a round to get on it!", hidden: 'Showing in the world board is off — it is in the grown-ups settings.', nonKid: "Only the child's records go to the world board.", total: 'Players worldwide: {n}', anon: 'Capy kid', flagTip: 'Country' },
   toast: { storage: 'Not enough browser storage', holdLonger: 'Hold the button longer — 2 seconds', cancelled: 'Session cancelled', offline: 'No connection to the server' },
 };

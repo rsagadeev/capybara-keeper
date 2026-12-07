@@ -1,12 +1,12 @@
 // Офлайн-кэш / offline cache. Меняйте VERSION при каждом релизе — старые кэши удалятся.
-const VERSION = 'v0.9.22';
+const VERSION = 'v0.9.23';
 const CACHE = 'capybara-' + VERSION;
 const V = '?v=' + VERSION;
 const PRECACHE = [
   './', './index.html', './manifest.json',
-  './styles.css' + V, './i18n.js' + V, './icons.js' + V, './app.js' + V, './games.js' + V, './arcade.js' + V, './alive.js' + V, './walk3d.js' + V, './vendor/three-lite.min.js' + V,
+  './styles.css' + V, './i18n.js' + V, './icons.js' + V, './app.js' + V, './games.js' + V, './arcade.js' + V, './lb.js' + V, './alive.js' + V, './walk3d.js' + V, './vendor/three-lite.min.js' + V,
   './locales/ru.js' + V, './locales/en.js' + V,
-  './capybara.svg' + V, './capybara-plush.png' + V,
+  './capybara.svg' + V, './capybara-plush.png' + V, './capa64.webp' + V,
   './fonts/nunito-latin.woff2' + V, './fonts/nunito-cyrillic.woff2' + V,
   './icons/icon-192.png' + V, './icons/icon-512.png' + V,
   './voices/manifest.json' + V

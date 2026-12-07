@@ -964,3 +964,27 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 :root[data-theme="boy"] .house-svg [fill="#EADBCB"]{fill:#D3E6EC}
 :root[data-theme="boy"] .house-svg [fill="#E3D2C0"]{fill:#C3DCE5}
 :root[data-theme="boy"] .house-svg [fill="#E9EEF3"]{fill:#D9E9EF}
+
+/* ================= v0.9.23: мировая таблица рекордов ================= */
+.lb-tabs{display:flex;gap:4px;width:100%;max-width:360px;padding:4px;margin:0 0 12px;background:var(--pill);border-radius:999px;flex:none}
+.lb-tab{flex:1;border:0;background:transparent;font:inherit;font-size:16px;font-weight:800;color:var(--slate2);padding:10px 8px;border-radius:999px;cursor:pointer}
+.lb-tab.on{background:var(--slate);color:#fff;box-shadow:0 4px 12px rgba(62,73,88,.22)}
+.lb-pane{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center}
+.lb-pane.hidden{display:none}
+.lb-top{list-style:none;padding:0;margin:0;width:100%;background:#fff;border-radius:22px;box-shadow:var(--shadow-s);overflow:hidden}
+.lb-row{display:grid;grid-template-columns:26px 34px auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 12px;font-weight:800;border-bottom:1px solid #EEF2F6}
+.lb-row:last-child{border:0}
+.lb-row.me{background:#FFF3D6;box-shadow:inset 0 0 0 2px #F2B84B}
+.lb-rk{color:var(--slate2);text-align:center;font-size:15px}
+.lb-row:nth-child(1) .lb-rk{color:#E0A93A}
+.lb-av{width:34px;height:34px;border-radius:50%;object-fit:contain;background:#F6EEE4;display:block}
+.lb-fl{font-size:22px;line-height:1}
+.lb-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:16px}
+.lb-sc{font-size:18px;color:#E85D5D;font-variant-numeric:tabular-nums}
+.lb-msg{width:100%;text-align:center;color:var(--slate2);font-weight:700;padding:22px 12px;display:flex;flex-direction:column;align-items:center;gap:12px;background:#fff;border-radius:22px;box-shadow:var(--shadow-s)}
+.lb-you{margin:12px 0 8px;font-weight:800;font-size:17px;color:var(--slate)}
+.lb-you.ok{color:#4C9A78}
+.lb-top-me{margin-bottom:4px}
+.lb-note{margin-top:10px;text-align:center;color:var(--slate2);font-size:14px;font-weight:700;line-height:1.35}
+.lb-total{margin:10px 0 16px;color:var(--mute);font-size:13px;font-weight:700}
+.race-board .btn[data-close]{margin-top:14px;flex:none}

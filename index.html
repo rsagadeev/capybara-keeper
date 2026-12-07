@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.22';
+window.APP_VERSION = 'v0.9.23';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -651,6 +651,12 @@ window.APP_VERSION = 'v0.9.22';
         <button class="btn" id="btn-test-voice" data-i18n="settings.testVoice"></button>
         <p class="small-text hidden" id="voice-silent-hint" data-i18n="settings.silentHint"></p>
       </div>
+      <div class="card col gap" id="set-lb-card">
+        <div class="row between"><span class="lbl"><i class="ic" data-icon="star"></i><span data-i18n="settings.lbShow"></span></span><label class="switch"><input type="checkbox" id="set-lb"><span></span></label></div>
+        <label class="field grow"><span data-i18n="settings.lbName"></span><input type="text" id="set-lb-name" class="text-input" maxlength="16" autocomplete="off" data-i18n-ph="settings.lbNamePh"></label>
+        <p class="small-text" data-i18n="settings.lbNameHint"></p>
+        <p class="small-text" data-i18n="settings.lbHint"></p>
+      </div>
       <div class="card col gap">
         <h3 data-i18n="settings.whom"></h3>
         <div class="seg wide whom-seg" id="set-whom"><button data-v="0"></button><button data-v="1"></button><button data-v="2"></button></div>
@@ -749,6 +755,7 @@ window.APP_VERSION = 'v0.9.22';
 <script src="app.js?v=v0.9.1"></script>
 <script src="games.js?v=v0.9.1"></script>
 <script src="arcade.js?v=v0.9.1"></script>
+<script src="lb.js?v=v0.9.1"></script>
 <script src="alive.js?v=v0.9.1"></script>
 </body>
 </html>

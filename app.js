@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.22';
+const APP_VER = window.APP_VERSION || 'v0.9.23';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -53,6 +53,7 @@ function defaults() {
     settings: {
       voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, interimPush: true, ctx: 'home', age: 5, parentIdx: 0, gender: 'girl', mode: 'test',
       parents: null, lang: null, baselineStart: null, games: { feed: true, ball: true, bath: true, brush: true },
+      lbShow: true, lbName: '', // v0.9.23: мировая таблица рекордов — показ включён, имя ребёнка в таблице
     },
     push: { ok: false }, vapid: null,
     stars: 0, starsEarned: 0,
@@ -1915,6 +1916,8 @@ function renderSettings() {
   seg($('#set-age'), st.age, v => { st.age = Number(v); save(); });
   seg($('#set-warn'), st.warnMin, v => { st.warnMin = Number(v); save(); });
   const ip = $('#set-interim-push'); if (ip) ip.checked = st.interimPush !== false;
+  const lbc = $('#set-lb'); if (lbc) lbc.checked = st.lbShow !== false;
+  const lbn = $('#set-lb-name'); if (lbn) lbn.value = st.lbName || '';
   renderDurRings();
   renderCtxChips();
   renderGameToggles();
@@ -2371,10 +2374,16 @@ function init() {
   $('#set-voice').onchange = e => { S.settings.voice = e.target.checked; save(); };
   $('#set-sound').onchange = e => { S.settings.sound = e.target.checked; save(); };
   const ip = $('#set-interim-push'); if (ip) ip.onchange = e => { S.settings.interimPush = e.target.checked; save(); };
+  $('#set-lb').onchange = e => {
+    S.settings.lbShow = e.target.checked; save();
+    if (!S.settings.lbShow) { lbRemoveMe().then(ok => toast(t('settings.lbOff'))); }
+    else { toast(t('settings.lbOn')); ['race', 'catch'].forEach(g => lbSubmitBest(g)); }
+  };
+  $('#set-lb-name').oninput = e => { S.settings.lbName = e.target.value.slice(0, 16); save(); lbScheduleSync(); };
   $('#btn-test-voice').onclick = () => testPetVoice();
   [0, 1, 2].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || tv('parents')[i]; save(); }; });
   $('#btn-export-json').onclick = () => download(`capybara-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
-  $('#btn-reset').onclick = () => { if (confirm(t('settings.resetConfirm'))) { if (S.active) cancelServer(S.active.id, 'reset'); api('/unsubscribe', { deviceId: S.deviceId }).catch(() => {}); localStorage.removeItem(KEY); location.reload(); } };
+  $('#btn-reset').onclick = () => { if (confirm(t('settings.resetConfirm'))) { if (S.active) cancelServer(S.active.id, 'reset'); api('/unsubscribe', { deviceId: S.deviceId }).catch(() => {}); Promise.race([lbRemoveMe(), new Promise(r => setTimeout(r, 2500))]).then(() => { localStorage.removeItem(KEY); location.reload(); }); } };
   // замок
   holdable($('#gate-hold'), () => { $('#gate').classList.add('hidden'); const cb = gateCb; gateCb = null; cb && cb(); });
   $('#gate-cancel').onclick = () => { $('#gate').classList.add('hidden'); gateCb = null; };

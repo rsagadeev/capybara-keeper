@@ -42,15 +42,27 @@ webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
 function fileStore() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const f = path.join(DATA_DIR, 'store.json');
-  let db = { subs: {}, jobs: {}, rl: {} };
+  let db = { subs: {}, jobs: {}, rl: {}, lbmeta: {}, lbav: {}, lb: {} };
   try { db = Object.assign(db, JSON.parse(fs.readFileSync(f, 'utf8'))); } catch (e) {}
+  for (const h of ['subs', 'jobs', 'rl', 'lbmeta', 'lbav', 'lb']) if (!db[h]) db[h] = {};
   const flush = () => { try { fs.writeFileSync(f + '.tmp', JSON.stringify(db)); fs.renameSync(f + '.tmp', f); } catch (e) { log('store write failed', e.message); } };
+  const board = g => (db.lb[g] = db.lb[g] || {});
+  const ordered = g => Object.entries(board(g)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1));
   return {
     kind: 'file',
     async getAll(h) { return Object.assign({}, db[h]); },
     async get(h, k) { return db[h][k] || null; },
     async set(h, k, v) { db[h][k] = v; flush(); },
     async del(h, k) { delete db[h][k]; flush(); },
+    // таблица рекордов: значение = счёт + дробная часть (раньше набрал — выше при равном счёте)
+    async lbBest(g, pid, score) { const cur = board(g)[pid]; if (cur != null && Math.floor(cur) >= score) return { best: Math.floor(cur), improved: false }; board(g)[pid] = score + lbTie(); flush(); return { best: score, improved: true }; },
+    async lbTop(g, n) { return ordered(g).slice(0, n).map(([pid, v]) => ({ pid, score: Math.floor(v) })); },
+    async lbRank(g, pid) { const o = ordered(g), i = o.findIndex(x => x[0] === pid); return i < 0 ? null : { rank: i + 1, score: Math.floor(o[i][1]) }; },
+    async lbCard(g) { return Object.keys(board(g)).length; },
+    async lbHas(pid) { return Object.keys(db.lb).some(g => board(g)[pid] != null); },
+    async lbRem(pid) { for (const g of Object.keys(db.lb)) delete board(g)[pid]; flush(); },
+    async lbTrim(g, max) { const o = ordered(g); if (o.length <= max) return []; const low = o.slice(max).map(x => x[0]); for (const pid of low) delete board(g)[pid]; flush(); return low; },
+    async memUsed() { return 0; },
   };
 }
 async function redisStore(url) {
@@ -66,8 +78,19 @@ async function redisStore(url) {
     async get(h, k) { const v = await c.hGet(K(h), k); return v ? JSON.parse(v) : null; },
     async set(h, k, v) { await c.hSet(K(h), k, JSON.stringify(v)); },
     async del(h, k) { await c.hDel(K(h), k); },
+    // таблица рекордов: отсортированные множества capy:lb:race / capy:lb:catch (участник = публичный id устройства)
+    async lbBest(g, pid, score) { const cur = await c.zScore(LBK(g), pid); if (cur != null && Math.floor(cur) >= score) return { best: Math.floor(cur), improved: false }; await c.zAdd(LBK(g), { score: score + lbTie(), value: pid }); return { best: score, improved: true }; },
+    async lbTop(g, n) { const r = await c.zRangeWithScores(LBK(g), 0, n - 1, { REV: true }); return r.map(x => ({ pid: x.value, score: Math.floor(x.score) })); },
+    async lbRank(g, pid) { const [rk, sc] = await Promise.all([c.zRevRank(LBK(g), pid), c.zScore(LBK(g), pid)]); return rk == null || sc == null ? null : { rank: rk + 1, score: Math.floor(sc) }; },
+    async lbCard(g) { return await c.zCard(LBK(g)); },
+    async lbHas(pid) { for (const g of Object.keys(LB_GAMES)) if ((await c.zScore(LBK(g), pid)) != null) return true; return false; },
+    async lbRem(pid) { for (const g of Object.keys(LB_GAMES)) await c.zRem(LBK(g), pid); },
+    async lbTrim(g, max) { const n = await c.zCard(LBK(g)); if (n <= max) return []; const low = await c.zRange(LBK(g), 0, n - max - 1); if (low.length) await c.zRem(LBK(g), low); return low; },
+    async memUsed() { try { const m = String(await c.info('memory')).match(/used_memory:(\d+)/); return m ? Number(m[1]) : 0; } catch (e) { return 0; } },
   };
 }
+const LBK = g => 'capy:lb:' + g;
+const lbTie = () => 0.5 * (1 - (Date.now() / 1000 - 1767225600) / 1e9);
 let store;
 const jobs = new Map(); // sid -> job (копия в памяти; хранилище — на случай перезапуска)
 
@@ -481,8 +504,169 @@ async function startTranscribe(req, res, b) {
 }
 
 
+/* ---------- Мировая таблица рекордов (v0.9.23): гонки и «Капибара ловит» ----------
+   Хранение: Render Key Value — отсортированные множества capy:lb:race и capy:lb:catch (участник = публичный id, хеш deviceId),
+   карточка игрока capy:lbmeta (имя, страна), аватарка 64×64 capy:lbav (одна на устройство). Ни чата, ни сообщений, ни OpenAI. */
+const LB_GAMES = {
+  // скорость машины/корзины по уровням и длина уровня — как в arcade.js; perSpawn — минимальный интервал между «спавнами»,
+  // perSpawnItems — сколько предметов можно собрать за один «спавн» (в гонках в ряду бывает 2 предмета)
+  race: { speeds: [.40, .52, .66, .82, .98, 1.12], every: 28, add: 0, perSpawn: .75, perSpawnItems: 1.4, distK: 6, starShare: .5 },
+  catch: { speeds: [.28, .36, .46, .58, .70, .82], every: 24, add: .7, perSpawn: .85, perSpawnItems: 1.1, distK: 0, starShare: .4 },
+};
+const LB = {
+  top: 10, maxPerGame: 1000, cacheMs: 4000,
+  minSecs: 3, maxSecs: 900,        // одна партия: от 3 секунд до 15 минут
+  carrot: 15, star: 40,            // очки за морковку/фрукт и за звезду — как в игре
+  maxAvatar: 5 * 1024, memLimit: 20 * 1024 * 1024, // KV бесплатный (25 МБ, noeviction): аватарки не пишем, если памяти мало
+  gapMs: envNum('LB_GAP_MS', 4000), perHour: envNum('LB_PER_HOUR', 40), ipPerHour: envNum('LB_IP_PER_HOUR', 200), newPerIpDay: envNum('LB_NEW_PER_IP', 25), // ограничения частоты (env — только для тестов)
+  nameMax: 16,
+};
+/* потолок для партии длиной secs секунд: сколько максимум можно набрать в игре */
+function lbCaps(game, secs) {
+  const g = LB_GAMES[game]; let integ = 0, left = secs;
+  for (let i = 0; left > 0; i++) { const sp = g.speeds[Math.min(i, g.speeds.length - 1)] + g.add, d = Math.min(left, g.every); integ += sp * d; left -= d; }
+  const items = Math.ceil(g.perSpawnItems * (integ / g.perSpawn + 1)) + 4; // морковок+звёзд: не больше, чем появилось
+  const stars = Math.min(items, Math.ceil(g.starShare * items) + 3);  // звёзды редкие: не больше доли + запас
+  const dist = g.distK ? Math.ceil(g.distK * integ * 1.05) + 30 : 0;
+  return { items, stars, dist, max: dist + stars * LB.star + (items - stars) * LB.carrot };
+}
+const lbPid = deviceId => crypto.createHash('sha256').update('lb:' + deviceId).digest('hex').slice(0, 16);
+const lbInt = (v, max) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= max ? n : null; };
+/* ограничения частоты — в памяти процесса (перезапуск их обнуляет, это нормально) */
+const lbHits = new Map(), lbLast = new Map();
+function lbOver(key, windowMs, max) {
+  const now = Date.now(), a = (lbHits.get(key) || []).filter(x => x > now - windowMs);
+  if (a.length >= max) { lbHits.set(key, a); return true; }
+  a.push(now); lbHits.set(key, a); return false;
+}
+setInterval(() => { const now = Date.now(); for (const [k, a] of lbHits) { const f = a.filter(x => x > now - 86400000); if (f.length) lbHits.set(k, f); else lbHits.delete(k); } for (const [k, t] of lbLast) if (now - t > 3600000) lbLast.delete(k); }, 10 * 60 * 1000).unref();
+/* имя: только имя ребёнка, до 16 знаков, без ругани и контактов */
+const LB_STRONG = ['хуй', 'хуе', 'хуя', 'хуё', 'хуи', 'пизд', 'пезд', 'ебан', 'ебат', 'ебал', 'еблан', 'ебуч', 'бляд', 'блят', 'залуп', 'мудак', 'мудил', 'гандон', 'гондон', 'пидор', 'пидар', 'пидр', 'педик', 'шлюх', 'шалав', 'дроч', 'манда', 'сучар', 'нацист', 'гитлер', 'fuck', 'shit', 'cunt', 'nigg', 'bitch', 'whore', 'slut', 'porn', 'nazi', 'hitler', 'faggot', 'dick', 'pussy', 'penis', 'vagina', 'boob'];
+const LB_WORDS = ['сука', 'суки', 'суку', 'сучка', 'жопа', 'жопу', 'срака', 'говно', 'дерьмо', 'чмо', 'лох', 'урод', 'дебил', 'идиот', 'даун', 'тупой', 'тупая', 'секс', 'хер', 'хрен', 'член', 'анал', 'ass', 'sex', 'gay', 'rape', 'cock', 'die', 'kill', 'drug', 'drugs', 'idiot', 'stupid', 'dumb'];
+const LB_LAT2CYR = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у', '0': 'о', '3': 'з' };
+const LB_CYR2LAT = { 'а': 'a', 'в': 'b', 'с': 'c', 'е': 'e', 'н': 'h', 'к': 'k', 'м': 'm', 'о': 'o', 'р': 'p', 'т': 't', 'х': 'x', 'у': 'y' };
+function lbBadName(name) {
+  const n = normText(name); if (!n) return false;
+  if (blockedByList(n)) return true;
+  const letters = n.replace(/[^\p{L}\p{N}]/gu, '');
+  const variants = [letters, letters.replace(/[a-z03]/g, ch => LB_LAT2CYR[ch] || ch), letters.replace(/[а-я]/g, ch => LB_CYR2LAT[ch] || ch)];
+  for (const v of variants) { const sq = v.replace(/(.)\1+/gu, '$1'); for (const w of LB_STRONG) { const ws = w.replace(/(.)\1+/gu, '$1'); if (v.includes(w) || sq.includes(ws)) return true; } }
+  const words = n.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return words.some(w => LB_WORDS.includes(w));
+}
+function lbCleanName(raw, lang) {
+  const anon = lang === 'en' ? 'Capy kid' : 'Капибарёнок';
+  const whole = String(typeof raw === 'string' ? raw : '').normalize('NFKC').replace(/[^\p{L}\p{N} '.-]/gu, ' ').trim().slice(0, 60);
+  let n = whole.split(/\s+/)[0] || ''; // только первое слово: имя без фамилии
+  n = Array.from(n).slice(0, LB.nameMax).join('');
+  if (!n || /\d{4,}/.test(n) || lbBadName(n) || lbBadName(whole)) return anon; // ругань проверяем и по всей строке («х у й»)
+  return n;
+}
+let lbRegions = null;
+function lbCleanCc(raw) {
+  const c = String(typeof raw === 'string' ? raw : '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c) || ['XX', 'T1', 'ZZ', 'AA', 'QM', 'QZ', 'EU', 'UN'].includes(c)) return '';
+  try { lbRegions = lbRegions || new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' }); if (!lbRegions.of(c)) return ''; } catch (e) {}
+  return c;
+}
+function lbParseAvatar(s) {
+  const m = typeof s === 'string' && s.match(/^data:image\/(webp|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 100 || buf.length > LB.maxAvatar) return null;
+  const okMagic = m[1] === 'webp' ? (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') : (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF);
+  if (!okMagic) return null;
+  return { t: m[1], b: m[2], v: crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8) };
+}
+/* проверка правдоподобности: счёт = дистанция + 15·морковки + 40·звёзды, и не больше, чем можно набрать за это время */
+function lbValidate(game, b) {
+  const secs = lbInt(b.secs, LB.maxSecs), score = lbInt(b.score, 1e6), d = lbInt(b.d == null ? 0 : b.d, 1e6), c = lbInt(b.c, 1e5), s = lbInt(b.s, 1e5);
+  if (score == null || score < 1 || c == null || s == null || d == null) return 'bad-score';
+  if (secs == null || secs < LB.minSecs) return 'bad-time';
+  if (score !== d + c * LB.carrot + s * LB.star) return 'mismatch';
+  const caps = lbCaps(game, secs);
+  if (d > caps.dist || c + s > caps.items || s > caps.stars || score > caps.max) return 'implausible';
+  return null;
+}
+let lbCache = {};
+const lbDrop = () => { lbCache = {}; };
+async function lbMeta(pid) { return (await store.get('lbmeta', pid)) || null; }
+const lbAvUrl = (pid, m) => (m && m.av ? '/api/lb/avatar/' + pid + '?v=' + m.av : null);
+async function lbTopRows(game) {
+  const hit = lbCache[game]; if (hit && Date.now() - hit.at < LB.cacheMs) return hit.rows;
+  const top = await store.lbTop(game, LB.top);
+  const metas = await Promise.all(top.map(x => lbMeta(x.pid)));
+  const rows = top.map((x, i) => ({ r: i + 1, id: x.pid, n: (metas[i] && metas[i].n) || 'Капибарёнок', c: (metas[i] && metas[i].c) || '', s: x.score, av: lbAvUrl(x.pid, metas[i]) }));
+  lbCache[game] = { at: Date.now(), rows }; return rows;
+}
+async function lbView(game, pid) {
+  const [rows, total] = await Promise.all([lbTopRows(game), store.lbCard(game)]);
+  let me = null;
+  if (pid) { const rk = await store.lbRank(game, pid); if (rk) { const m = await lbMeta(pid); me = { id: pid, rank: rk.rank, s: rk.score, n: (m && m.n) || '', c: (m && m.c) || '', av: lbAvUrl(pid, m) }; } }
+  return { game, top: rows, me, total };
+}
+async function lbSaveProfile(pid, b, req, prev) {
+  const m = Object.assign({ n: '', c: '', av: '' }, prev || {});
+  if (b.name !== undefined || !prev) m.n = lbCleanName(b.name, b.lang);
+  let cc = lbCleanCc(b.cc); if (!cc) cc = lbCleanCc(req.headers['cf-ipcountry']);
+  if (cc) m.c = cc; else if (!prev) m.c = '';
+  if (b.avatar === '') { m.av = ''; await store.del('lbav', pid); }
+  else if (b.avatar !== undefined) {
+    const av = lbParseAvatar(b.avatar);
+    if (av && (await store.memUsed()) < LB.memLimit) { await store.set('lbav', pid, { t: av.t, b: av.b }); m.av = av.v; }
+  }
+  m.at = Date.now();
+  await store.set('lbmeta', pid, m);
+  return m;
+}
+async function lbSubmit(req, res, b) {
+  const game = b.game, pid = lbPid(b.deviceId), ip = clientIp(req);
+  if (!LB_GAMES[game]) return sendJson(res, 400, { error: 'game' });
+  const nowMs = Date.now(), lastAt = lbLast.get(pid) || 0;
+  if (nowMs - lastAt < LB.gapMs || lbOver('d:' + pid, 3600000, LB.perHour) || lbOver('ip:' + ip, 3600000, LB.ipPerHour)) return sendJson(res, 429, { error: 'slow-down' });
+  lbLast.set(pid, nowMs);
+  const bad = lbValidate(game, b);
+  if (bad) { log('lb reject', game, pid.slice(0, 6), bad, 'score', b.score, 'secs', b.secs); return sendJson(res, 422, { error: bad }); }
+  const prev = await lbMeta(pid);
+  if (!prev && lbOver('new:' + ip, 86400000, LB.newPerIpDay)) return sendJson(res, 429, { error: 'busy' });
+  await lbSaveProfile(pid, b, req, prev); // сначала карточка игрока, потом место — чтобы строка не мелькала без имени
+  const r = await store.lbBest(game, pid, b.score);
+  const removed = await store.lbTrim(game, LB.maxPerGame);
+  for (const x of removed) if (!(await store.lbHas(x))) { await store.del('lbmeta', x); await store.del('lbav', x); }
+  lbDrop();
+  const rk = await store.lbRank(game, pid);
+  log('lb submit', game, pid.slice(0, 6), 'score', b.score, 'best', r.best, 'rank', rk && rk.rank);
+  return sendJson(res, 200, { ok: true, improved: r.improved, best: r.best, rank: rk ? rk.rank : null, total: await store.lbCard(game) });
+}
+async function lbProfile(req, res, b) {
+  const pid = lbPid(b.deviceId), prev = await lbMeta(pid);
+  if (!prev || !(await store.lbHas(pid))) return sendJson(res, 200, { ok: true, skipped: true }); // профиль есть только у тех, кто в таблице
+  if (lbOver('p:' + pid, 3600000, 30)) return sendJson(res, 429, { error: 'slow-down' });
+  await lbSaveProfile(pid, b, req, prev); lbDrop();
+  return sendJson(res, 200, { ok: true });
+}
+async function lbRemove(req, res, b) {
+  const pid = lbPid(b.deviceId);
+  await store.lbRem(pid); await store.del('lbmeta', pid); await store.del('lbav', pid); lbDrop();
+  log('lb remove', pid.slice(0, 6));
+  return sendJson(res, 200, { ok: true });
+}
+async function lbAvatar(req, res, pid) {
+  const a = /^[0-9a-f]{16}$/.test(pid) ? await store.get('lbav', pid) : null;
+  if (!a) { res.writeHead(404, { 'cache-control': 'no-store' }); return res.end(); }
+  const buf = Buffer.from(a.b, 'base64');
+  res.writeHead(200, { 'content-type': a.t === 'webp' ? 'image/webp' : 'image/jpeg', 'content-length': buf.length, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
+  res.end(buf);
+}
+
 async function api(req, res, url) {
   const p = url.pathname;
+  if (req.method === 'GET' && p === '/api/lb') {
+    const game = url.searchParams.get('game'); if (!LB_GAMES[game]) return sendJson(res, 400, { error: 'game' });
+    const d = url.searchParams.get('deviceId');
+    return sendJson(res, 200, await lbView(game, okId(d) ? lbPid(d) : null));
+  }
+  if (req.method === 'GET' && p.startsWith('/api/lb/avatar/')) return await lbAvatar(req, res, p.slice('/api/lb/avatar/'.length));
   if (req.method === 'GET' && p === '/api/config') return sendJson(res, 200, { publicKey: VAPID_PUBLIC, now: Date.now(), store: store.kind });
   if (req.method === 'GET' && p === '/api/session') {
     const d = url.searchParams.get('deviceId'); if (!okId(d)) return sendJson(res, 400, { error: 'deviceId' });
@@ -517,6 +701,9 @@ async function api(req, res, url) {
   if (p === '/api/restyle') return await startRestyle(req, res, b);
   if (p === '/api/makeover') return await startMakeover(req, res, b);
   if (p === '/api/transcribe') return await startTranscribe(req, res, b);
+  if (p === '/api/lb/submit') return await lbSubmit(req, res, b);
+  if (p === '/api/lb/profile') return await lbProfile(req, res, b);
+  if (p === '/api/lb/remove') return await lbRemove(req, res, b);
   if (p === '/api/unsubscribe') { await store.del('subs', b.deviceId); return sendJson(res, 200, { ok: true }); }
   if (p === '/api/session') {
     const now = Date.now(), endAt = Number(b.endAt), warnAt = b.warnAt ? Number(b.warnAt) : null;
