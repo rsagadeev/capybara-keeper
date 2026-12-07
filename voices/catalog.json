@@ -1,0 +1,746 @@
+[
+  {
+    "lang": "ru",
+    "key": "testVoice",
+    "text": "Привет! Я твоя капибара. Я позову тебя, когда пора будет заканчивать.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "greetVoice",
+    "text": "Привет! Можешь поиграть в телефон. Когда время выйдет — я позову тебя, и у меня будет задание!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "giggle",
+    "text": "Хи-хи!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "hintVoice",
+    "text": "Закрывай меня и играй, я подожду",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "tapWait",
+    "text": "Я тут! Иди играй, я позову, когда пора.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "thanksVoice",
+    "text": "Спасибо, что поиграл со мной! Ты настоящий друг. Вот тебе звёздочка!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "redeemVoice",
+    "text": "Ура! Награда твоя!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "makeover-say",
+    "text": "Расскажи, как мне выглядеть!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "makeover-refused",
+    "text": "Давай придумаем что-то другое!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "mission-early",
+    "text": "Заканчиваем пораньше — я очень рада!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "handover-generic",
+    "text": "Капа уснула. Отдай телефон!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "handover-mom",
+    "text": "Капа уснула. Отдай телефон маме!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "handover-dad",
+    "text": "Капа уснула. Отдай телефон папе!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "handover-both",
+    "text": "Капа уснула. Отдай телефон обоим родителям!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-ask",
+    "text": "Я проголодалась! Покорми меня!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-how",
+    "text": "Перетащи еду мне в ротик",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-idle",
+    "text": "Возьми морковку и поднеси к моему ротику",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-step1",
+    "text": "Ням-ням! Вкусно!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-step2",
+    "text": "Ещё кусочек, пожалуйста!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-step3",
+    "text": "Как вкусно!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-step4",
+    "text": "Я почти наелась!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "remind-feed",
+    "text": "Ух ты, как быстро пролетело время! Скоро нам пора заканчивать. Но сначала я проголодалась — покормишь меня?",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-thanks-generic",
+    "text": "Ой, как вкусно! Я наелась! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-thanks-mom",
+    "text": "Ой, как вкусно! Я наелась! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон маме.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-thanks-dad",
+    "text": "Ой, как вкусно! Я наелась! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон папе.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-feed-thanks-both",
+    "text": "Ой, как вкусно! Я наелась! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон обоим родителям.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-ask",
+    "text": "Давай поиграем в мяч!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-how",
+    "text": "Брось мне мяч: проведи пальчиком по мячу вверх",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-idle",
+    "text": "Смахни мячик вверх — брось его мне!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-step1",
+    "text": "Лови! Я поймала!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-step2",
+    "text": "Ещё разочек!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-step3",
+    "text": "Уф, я немного устала…",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-step4",
+    "text": "Ох, как хочется спать…",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "remind-ball",
+    "text": "Ух ты, как быстро пролетело время! Скоро нам пора заканчивать. Но сначала давай поиграем в мяч!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-thanks-generic",
+    "text": "Ура, как весело мы поиграли! Я так устала и хочу спать. Спасибо! Спокойной ночи! Отдай телефон.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-thanks-mom",
+    "text": "Ура, как весело мы поиграли! Я так устала и хочу спать. Спасибо! Спокойной ночи! Отдай телефон маме.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-thanks-dad",
+    "text": "Ура, как весело мы поиграли! Я так устала и хочу спать. Спасибо! Спокойной ночи! Отдай телефон папе.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-ball-thanks-both",
+    "text": "Ура, как весело мы поиграли! Я так устала и хочу спать. Спасибо! Спокойной ночи! Отдай телефон обоим родителям.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-ask",
+    "text": "Я хочу купаться! Помоги мне помыться!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-how",
+    "text": "Води пальчиком по мне — будут пузырьки!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-idle",
+    "text": "Потри меня пальчиком — вот будет пенка!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-step1",
+    "text": "Пузырьки! Щекотно!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-step2",
+    "text": "Ещё пенки!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-step3",
+    "text": "А теперь вытрем меня полотенцем!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-step4",
+    "text": "Я почти сухая!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "remind-bath",
+    "text": "Ух ты, как быстро пролетело время! Скоро нам пора заканчивать. Но сначала помоги мне искупаться!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-thanks-generic",
+    "text": "Какая я чистая и пушистая! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-thanks-mom",
+    "text": "Какая я чистая и пушистая! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон маме.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-thanks-dad",
+    "text": "Какая я чистая и пушистая! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон папе.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-bath-thanks-both",
+    "text": "Какая я чистая и пушистая! Спасибо! Теперь я хочу спать. Спокойной ночи! Отдай телефон обоим родителям.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-ask",
+    "text": "Расчеши мою шёрстку, пожалуйста!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-how",
+    "text": "Води щёткой по мне — вот так",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-idle",
+    "text": "Проведи пальчиком по моей шёрстке",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-step1",
+    "text": "Как приятно!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-step2",
+    "text": "Ещё, ещё!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-step3",
+    "text": "Какая я мягкая…",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-step4",
+    "text": "Ммм, мне так хорошо…",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "remind-brush",
+    "text": "Ух ты, как быстро пролетело время! Скоро нам пора заканчивать. Но сначала расчеши мою шёрстку!",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-thanks-generic",
+    "text": "Какая я теперь пушистая и мягкая! Спасибо! Я хочу спать. Спокойной ночи! Отдай телефон.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-thanks-mom",
+    "text": "Какая я теперь пушистая и мягкая! Спасибо! Я хочу спать. Спокойной ночи! Отдай телефон маме.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-thanks-dad",
+    "text": "Какая я теперь пушистая и мягкая! Спасибо! Я хочу спать. Спокойной ночи! Отдай телефон папе.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "ru",
+    "key": "games-brush-thanks-both",
+    "text": "Какая я теперь пушистая и мягкая! Спасибо! Я хочу спать. Спокойной ночи! Отдай телефон обоим родителям.",
+    "spoken": "Russian"
+  },
+  {
+    "lang": "en",
+    "key": "testVoice",
+    "text": "Hi! I'm your capybara. I'll call you when it's time to finish.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "greetVoice",
+    "text": "Hi! You can play on the phone. When time's up, I'll call you — and I'll have a mission for you!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "giggle",
+    "text": "Hee-hee!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "hintVoice",
+    "text": "Close me and go play, I'll wait",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "tapWait",
+    "text": "I'm here! Go play — I'll call when it's time.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "thanksVoice",
+    "text": "Thank you for playing with me! You are a true friend. Here is a star for you!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "redeemVoice",
+    "text": "Hooray! The reward is yours!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "makeover-say",
+    "text": "Tell me how I should look!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "makeover-refused",
+    "text": "Let's think of something else!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "mission-early",
+    "text": "Finishing early — I'm so happy!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "handover-generic",
+    "text": "Capy fell asleep. Give the phone back!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "handover-mom",
+    "text": "Capy fell asleep. Give the phone to Mom!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "handover-dad",
+    "text": "Capy fell asleep. Give the phone to Dad!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "handover-both",
+    "text": "Capy fell asleep. Give the phone to Mom & Dad!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-ask",
+    "text": "I'm hungry! Feed me!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-how",
+    "text": "Drag the food to my mouth",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-idle",
+    "text": "Pick up the carrot and bring it to my mouth",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-step1",
+    "text": "Yum-yum! Tasty!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-step2",
+    "text": "One more bite, please!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-step3",
+    "text": "So yummy!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-step4",
+    "text": "I'm almost full!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "remind-feed",
+    "text": "Wow, time flew by! We need to finish soon. But first I'm hungry — will you feed me?",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-thanks-generic",
+    "text": "Oh, so yummy! I'm full! Thank you! Now I'm sleepy. Good night! Give the phone back.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-thanks-mom",
+    "text": "Oh, so yummy! I'm full! Thank you! Now I'm sleepy. Good night! Give the phone to Mom.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-thanks-dad",
+    "text": "Oh, so yummy! I'm full! Thank you! Now I'm sleepy. Good night! Give the phone to Dad.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-feed-thanks-both",
+    "text": "Oh, so yummy! I'm full! Thank you! Now I'm sleepy. Good night! Give the phone to Mom & Dad.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-ask",
+    "text": "Let's play ball!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-how",
+    "text": "Throw me the ball: swipe it up with your finger",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-idle",
+    "text": "Swipe the ball up — throw it to me!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-step1",
+    "text": "Catch! I got it!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-step2",
+    "text": "One more time!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-step3",
+    "text": "Phew, I'm a bit tired…",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-step4",
+    "text": "Oh, I'm so sleepy…",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "remind-ball",
+    "text": "Wow, time flew by! We need to finish soon. But first let's play ball!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-thanks-generic",
+    "text": "Yay, what a fun game! I'm so tired and sleepy. Thank you! Good night! Give the phone back.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-thanks-mom",
+    "text": "Yay, what a fun game! I'm so tired and sleepy. Thank you! Good night! Give the phone to Mom.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-thanks-dad",
+    "text": "Yay, what a fun game! I'm so tired and sleepy. Thank you! Good night! Give the phone to Dad.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-ball-thanks-both",
+    "text": "Yay, what a fun game! I'm so tired and sleepy. Thank you! Good night! Give the phone to Mom & Dad.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-ask",
+    "text": "I want a bath! Help me wash!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-how",
+    "text": "Rub me with your finger — bubbles!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-idle",
+    "text": "Rub me with your finger — make some foam!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-step1",
+    "text": "Bubbles! It tickles!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-step2",
+    "text": "More foam!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-step3",
+    "text": "Now let's dry me with the towel!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-step4",
+    "text": "I'm almost dry!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "remind-bath",
+    "text": "Wow, time flew by! We need to finish soon. But first help me take a bath!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-thanks-generic",
+    "text": "I'm so clean and fluffy! Thank you! Now I'm sleepy. Good night! Give the phone back.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-thanks-mom",
+    "text": "I'm so clean and fluffy! Thank you! Now I'm sleepy. Good night! Give the phone to Mom.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-thanks-dad",
+    "text": "I'm so clean and fluffy! Thank you! Now I'm sleepy. Good night! Give the phone to Dad.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-bath-thanks-both",
+    "text": "I'm so clean and fluffy! Thank you! Now I'm sleepy. Good night! Give the phone to Mom & Dad.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-ask",
+    "text": "Please brush my fur!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-how",
+    "text": "Brush me with your finger — like this",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-idle",
+    "text": "Stroke my fur with your finger",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-step1",
+    "text": "That feels nice!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-step2",
+    "text": "More, more!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-step3",
+    "text": "I'm so soft…",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-step4",
+    "text": "Mmm, I feel so good…",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "remind-brush",
+    "text": "Wow, time flew by! We need to finish soon. But first brush my fur!",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-thanks-generic",
+    "text": "I'm so fluffy and soft now! Thank you! I'm sleepy. Good night! Give the phone back.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-thanks-mom",
+    "text": "I'm so fluffy and soft now! Thank you! I'm sleepy. Good night! Give the phone to Mom.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-thanks-dad",
+    "text": "I'm so fluffy and soft now! Thank you! I'm sleepy. Good night! Give the phone to Dad.",
+    "spoken": "English"
+  },
+  {
+    "lang": "en",
+    "key": "games-brush-thanks-both",
+    "text": "I'm so fluffy and soft now! Thank you! I'm sleepy. Good night! Give the phone to Mom & Dad.",
+    "spoken": "English"
+  }
+]

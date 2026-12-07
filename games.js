@@ -80,7 +80,7 @@ function resetStage(id) {
   missionPet.bubble.classList.remove('show');
 }
 function drowsy(f) { const st = missionPet.stage; if (f <= 0) { st.classList.remove('drowsy'); return; } st.style.setProperty('--drowsy', f.toFixed(2)); st.classList.add('drowsy'); }
-function sayStep(text, voice = true) { missionPet.say(text, voice ? text : false, 4200); }
+function sayStep(text, voice = true) { missionPet.say(text, voice ? text : false, 4200, voice && G ? ['games-' + G.id + '-step' + G.steps] : null); }
 
 /* ---------- вход: экран игры ---------- */
 function openMission(fresh) {
@@ -107,18 +107,18 @@ function renderIntro() {
   $('#btn-game-start-t').textContent = t(`games.${id}.start`, v);
   missionPet.mood('help'); missionPet.badge.textContent = m.ico;
   const a = S.active, pre = a.early ? t('mission.early', v) + ' ' : '';
-  gt(() => missionPet.say(t(`games.${id}.ask`, v), pre + t(`games.${id}.ask`, v) + ' ' + t(`games.${id}.how`, v), 6000), 350);
+  gt(() => missionPet.say(t(`games.${id}.ask`, v), pre + t(`games.${id}.ask`, v) + ' ' + t(`games.${id}.how`, v), 6000, (a.early ? ['mission-early'] : []).concat(['games-' + id + '-ask', 'games-' + id + '-how'])), 350);
 }
 function startGame() {
   if (!G || G.started) return; G.started = true; const id = G.id, v = { name: N() };
   ac(); SFX.boing(); setPanels('tray'); missionPet.mood('wait'); missionPet.badge.textContent = '';
-  missionPet.say(t(`games.${id}.how`, v), t(`games.${id}.how`, v), 5200);
+  missionPet.say(t(`games.${id}.how`, v), t(`games.${id}.how`, v), 5200, ['games-' + id + '-how']);
   ({ feed: initFeed, ball: initBall, bath: initBath, brush: initBrush })[id]();
   armHint();
 }
 function armHint() {
   if (!G) return; clearTimeout(G.hintT);
-  const g = G; g.hintT = setTimeout(() => { if (!alive(g)) return; const el = $('#game-tray .prop'); if (el) { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); } { const tx = t(`games.${g.id}.idle`, { name: N() }); missionPet.say(tx, tx, 4200); } armHint(); }, 9000);
+  const g = G; g.hintT = setTimeout(() => { if (!alive(g)) return; const el = $('#game-tray .prop'); if (el) { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); } { const tx = t(`games.${g.id}.idle`, { name: N() }); missionPet.say(tx, tx, 4200, ['games-' + g.id + '-idle']); } armHint(); }, 9000);
   g.timers.push(g.hintT);
 }
 
@@ -143,7 +143,7 @@ function finishGame(skip) {
   const wasShort = g.steps < GAME_TOTAL; g.steps = GAME_TOTAL; renderProgress({ advance: wasShort });
   const par = (S.settings.parents[a ? a.parentIdx : 0] || S.settings.parents[0]), v = { name: N(), to: par.dat };
   SFX.chime(); missionPet.badge.textContent = ''; missionPet.hearts('❤️', 5); missionPet.play('boing');
-  missionPet.say(t(`games.${g.id}.thanksShort`, v), t(`games.${g.id}.thanks`, v), 7000);
+  missionPet.say(t(`games.${g.id}.thanksShort`, v), t(`games.${g.id}.thanks`, v), 7000, ['games-' + g.id + '-thanks-' + voiceToKey(v.to)]);
   if (g.id === 'bath') { sparkle(); }
   gt(() => { drowsy(0); missionPet.mood('rest'); }, 2200);          // зевает и засыпает (2,6 с)
   gt(() => showEnd(), 2200 + 2600 + 900);

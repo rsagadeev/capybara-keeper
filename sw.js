@@ -1,5 +1,5 @@
 // Офлайн-кэш / offline cache. Меняйте VERSION при каждом релизе — старые кэши удалятся.
-const VERSION = 'v0.9.19';
+const VERSION = 'v0.9.20';
 const CACHE = 'capybara-' + VERSION;
 const V = '?v=' + VERSION;
 const PRECACHE = [
@@ -8,11 +8,20 @@ const PRECACHE = [
   './locales/ru.js' + V, './locales/en.js' + V,
   './capybara.svg' + V, './capybara-plush.png' + V,
   './fonts/nunito-latin.woff2' + V, './fonts/nunito-cyrillic.woff2' + V,
-  './icons/icon-192.png' + V, './icons/icon-512.png' + V
+  './icons/icon-192.png' + V, './icons/icon-512.png' + V,
+  './voices/manifest.json' + V
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await c.addAll(PRECACHE);
+    try {
+      const m = await fetch('./voices/manifest.json' + V, { cache: 'no-store' }).then(r => r.json());
+      await Promise.all((m.files || []).map(f => c.add('./voices/' + f + V).catch(() => {})));
+    } catch (err) {}
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', e => {
@@ -35,9 +44,9 @@ self.addEventListener('activate', e => {
   })());
 });
 
-const STATIC_RE = /\.(?:png|svg|jpe?g|webp|gif|ico|woff2?)(?:$|\?)/i;
+const STATIC_RE = /\.(?:png|svg|jpe?g|webp|gif|ico|woff2?|mp3)(?:$|\?)/i;
 function isCacheFirst(url) {
-  return STATIC_RE.test(url.pathname) || url.pathname.includes('/fonts/') || url.pathname.includes('/icons/');
+  return STATIC_RE.test(url.pathname) || url.pathname.includes('/fonts/') || url.pathname.includes('/icons/') || url.pathname.includes('/voices/');
 }
 
 function fromCache(req) {

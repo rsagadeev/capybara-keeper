@@ -1,0 +1,10 @@
+{
+  "new_clips": 124,
+  "skipped": 0,
+  "total_clips": 124,
+  "total_duration_s": 613.76,
+  "total_bytes": 2483888,
+  "estimated_usd": 0.1534,
+  "estimated_usd_if_all_new": 0.1534,
+  "note": "gpt-4o-mini-tts billed at about $0.015 per minute of audio (text tokens are negligible)"
+}

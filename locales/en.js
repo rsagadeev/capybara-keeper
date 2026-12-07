@@ -132,7 +132,7 @@ window.LOCALES.en = {
   },
   play: {
     greet: "Hi! You can play on the phone for {n} min. When time's up, I'll call you — and I'll have a mission for you!",
-    greetVoice: "Hi! You can play on the phone for {n} minutes. When time's up, I'll call you — and I'll have a mission for you!",
+    greetVoice: "Hi! You can play on the phone. When time's up, I'll call you — and I'll have a mission for you!",
     stroke: 'Pet me!', giggle: 'Hee-hee!', go: "Let's go play!",
     hintVoice: "Close me and go play, I'll wait", hintOk: 'OK!',
     wait: "I'm waiting for you. I'll call when it's time", waitTest: "Test: I'll remind you in 1 minute",
@@ -141,7 +141,7 @@ window.LOCALES.en = {
   },
   remind: { title: 'Wow, time flew by!', go: 'Play with Capy!' },
   mission: {
-    ready: 'Hand over the phone', early: 'Finishing early — {name} is so happy!', progress: 'How close the game with the pet is to being finished',
+    ready: 'Hand over the phone', early: "Finishing early — I'm so happy!", progress: 'How close the game with the pet is to being finished',
   },
   games: {
     feed: {
@@ -239,7 +239,7 @@ window.LOCALES.en = {
     diaryTitle: 'For grown-ups (optional)', conflict: 'Was it hard to finish? (0 — easy, 5 — conflict)', notes: 'Notes', done: 'Done — Capy is resting',
   },
   pet: {
-    sleeping: 'Shh… I am sleeping 😴', testVoice: "Hi! I'm {name}. I'll call you when it's time to finish.",
+    sleeping: 'Shh… I am sleeping 😴', testVoice: "Hi! I'm your capybara. I'll call you when it's time to finish.",
   },
   parent: {
     title: 'For parents', push: 'Notifications', rewards: 'Stars and rewards', history: 'History and analytics', settings: 'Settings',
@@ -257,7 +257,7 @@ window.LOCALES.en = {
     baseReq: 'requests per day · baseline', testReq: 'requests per day · with Capybara',
   },
   jar: {
-    title: 'Stars and rewards', edit: 'Edit reward', get: 'Get', redeemGate: 'Give “{title}” for {cost} ★?', redeemVoice: 'Hooray! Reward: {title}!',
+    title: 'Stars and rewards', edit: 'Edit reward', get: 'Get', redeemGate: 'Give “{title}” for {cost} ★?', redeemVoice: 'Hooray! The reward is yours!',
     add: 'Add a reward', addFirst: 'Add the first reward', note: 'Stars never expire and are never taken away as a penalty. A child can spend them on “Transform me!”. A grown-up chooses the rewards — screen-free is best.',
     placeholder: 'Reward', del: 'Delete', newReward: 'New reward', icon: 'Icon', cost: 'How many stars', photo: 'Photo', clearPhoto: '× Remove photo', photoFail: 'Couldn’t load the photo',
   },

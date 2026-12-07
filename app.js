@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.19';
+const APP_VER = window.APP_VERSION || 'v0.9.20';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -280,9 +280,19 @@ function unlockAudio() {
 }
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
 document.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
-function speak(text, opts = {}) {
-  const done = (st => { let once = false; return s => { if (once) return; once = true; if (opts.onResult) opts.onResult(s); }; })();
-  if (!opts.force && (!S || !S.settings.voice)) { done('off'); return; }
+function voiceToKey(dat) {
+  const n = (dat || '').trim().toLowerCase();
+  const map = { 'маме': 'mom', 'папе': 'dad', 'обоим родителям': 'both', mom: 'mom', dad: 'dad', 'mom & dad': 'both' };
+  return map[n] || 'generic';
+}
+function voiceClipUrl(key) { return assetUrl('voices/' + (I18N.lang || 'ru') + '/' + key + '.mp3'); }
+let voiceEl = null, voiceTok = 0;
+function stopVoiceAudio() {
+  voiceTok++;
+  if (!voiceEl) return;
+  try { voiceEl.onended = voiceEl.onerror = voiceEl.onplaying = null; voiceEl.pause(); voiceEl.removeAttribute('src'); voiceEl.load(); } catch (e) {}
+}
+function speakFallback(text, opts, done) {
   if (!('speechSynthesis' in window)) { done('no-api'); return; }
   const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim();
   if (!clean) { done('failed'); return; }
@@ -303,15 +313,49 @@ function speak(text, opts = {}) {
       setTimeout(() => done('failed'), 2000);
     } catch (e) { done('failed'); }
   };
-  // iOS: cancel() сразу перед speak() в том же такте глотает фразу
   const busy = speechSynthesis.speaking || speechSynthesis.pending;
   if (busy) { try { speechSynthesis.cancel(); } catch (e) {} setTimeout(start, 60); }
   else start();
 }
+function playVoiceClips(keys, fallbackText, opts, done) {
+  const tok = ++voiceTok;
+  if (!voiceEl) { voiceEl = makeSfxAudio(); voiceEl.volume = 1; }
+  const urls = keys.map(voiceClipUrl);
+  let i = 0, started = false;
+  const fail = () => {
+    if (tok !== voiceTok) return;
+    stopVoiceAudio();
+    speakFallback(fallbackText, opts, done);
+  };
+  const next = () => {
+    if (tok !== voiceTok) return;
+    if (i >= urls.length) { if (started) done('ok'); return; }
+    const url = urls[i++];
+    voiceEl.onended = next;
+    voiceEl.onerror = fail;
+    voiceEl.onplaying = () => { if (tok !== voiceTok) return; if (!started) { started = true; done('ok'); } };
+    try {
+      voiceEl.src = url;
+      const p = voiceEl.play();
+      if (p && p.catch) p.catch(fail);
+    } catch (e) { fail(); }
+  };
+  next();
+  setTimeout(() => { if (tok === voiceTok && !started) fail(); }, 2500);
+}
+function speak(text, opts = {}) {
+  const done = (st => { let once = false; return s => { if (once) return; once = true; if (opts.onResult) opts.onResult(s); }; })();
+  if (!opts.force && (!S || !S.settings.voice)) { done('off'); return; }
+  unlockAudio();
+  stopVoiceAudio();
+  try { if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
+  const keys = (opts.clips || []).filter(Boolean);
+  if (keys.length) { playVoiceClips(keys, text, opts, done); return; }
+  speakFallback(text, opts, done);
+}
 function testPetVoice() {
   unlockAudio();
-  if (!('speechSynthesis' in window)) { toast(t('settings.noVoice'), 3600); return; }
-  speak(t('pet.testVoice', { name: N() }), { force: true, onResult: st => {
+  speak(t('pet.testVoice'), { force: true, clips: ['testVoice'], onResult: st => {
     if (st === 'no-api') toast(t('settings.noVoice'), 3600);
     if (st === 'failed') toast(t('settings.voiceSilent'), 4000);
   } });
@@ -437,10 +481,10 @@ class Pet {
   play(cls, ms = 700) { this.body.classList.remove('boing', 'chomp', 'wiggle', 'yawn', 'stretch', 'squish', 'jelly'); void this.body.offsetWidth; this.body.classList.add(cls); clearTimeout(this._pt); this._pt = setTimeout(() => this.body.classList.remove(cls), ms); }
   blink(double) { if (this.state === 'sleep' || this.moodName === 'wake' || this.moodName === 'rest' || this.stage.classList.contains('blink') || this.stage.classList.contains('guess')) return; this.stage.classList.add('blink'); setTimeout(() => { this.stage.classList.remove('blink'); if (double) setTimeout(() => this.blink(false), 140); }, 150); }
   blinkLoop() { const next = () => { this._bt = setTimeout(() => { if (this.host.offsetParent) this.blink(); next(); }, 2200 + Math.random() * 3200); }; next(); }
-  say(text, voiceText, ms = 3600) {
+  say(text, voiceText, ms = 3600, clips) {
     this.bubble.textContent = text; this.bubble.classList.add('show');
     clearTimeout(this._st); this._st = setTimeout(() => this.bubble.classList.remove('show'), ms);
-    if (voiceText !== false) speak(voiceText || text);
+    if (voiceText !== false) speak(voiceText || text, clips ? { clips } : {});
   }
   hearts(sym = '❤️', n = 3) {
     for (let i = 0; i < n; i++) {
@@ -1364,7 +1408,7 @@ function openGreet(a) {
   $('#stroke-hint').classList.add('hidden'); $('#stroke-hand').classList.add('hidden'); $('#play-choice').classList.add('hidden');
   setTimeout(() => {
     if (!S.active || S.active.id !== a.id || playStage() !== 'greet') return;
-    playPet.mood('joy'); SFX.boing(); speak(t('play.greetVoice', { n: a.minutes }));
+    playPet.mood('joy'); SFX.boing(); speak(t('play.greetVoice'), { clips: ['greetVoice'] });
     $('#stroke-hint').classList.remove('hidden'); $('#stroke-hand').classList.remove('hidden');
   }, SPEED > 1 ? 200 : 900);
   greetT = setTimeout(() => {
@@ -1375,7 +1419,7 @@ function openGreet(a) {
 function onGreetPet() {
   if (playStage() !== 'greet' || !S.active) return;
   playPet.play('squish', 480); playPet.hearts(); SFX.giggle();
-  if (!greetGiggle) { greetGiggle = true; setTimeout(() => { if (playStage() === 'greet') speak(t('play.giggle')); }, SPEED > 1 ? 50 : 1600); }
+  if (!greetGiggle) { greetGiggle = true; setTimeout(() => { if (playStage() === 'greet') speak(t('play.giggle'), { clips: ['giggle'] }); }, SPEED > 1 ? 50 : 1600); }
   if ($('#play-choice').classList.contains('hidden') && ritualMs() > 2000) {
     clearTimeout(greetT);
     greetT = setTimeout(() => { if (playStage() === 'greet') $('#play-choice').classList.remove('hidden'); }, SPEED > 1 ? 200 : 2500);
@@ -1386,7 +1430,7 @@ function goPlayHint() {
   a.greeted = true; a.stage = 'hint'; save();
   clearPlayTimers(); showPlayStage('hint');
   $('#hint-title').textContent = t('play.hintVoice');
-  SFX.soft(); speak(t('play.hintVoice'));
+  SFX.soft(); speak(t('play.hintVoice'), { clips: ['hintVoice'] });
   hintT = setTimeout(() => { if (S.active && playStage() === 'hint') openWait(); }, hintAutoMs());
 }
 function openWait() {
@@ -1415,7 +1459,7 @@ function openRemind(fresh) { clearPlayTimers();
   const g = (S.active && S.active.game) || (S.active && (S.active.game = pickGame())) || 'feed', rt = t(`games.${g}.remind`, { name: N() });
   $('#remind-title').textContent = t('remind.title'); $('#remind-text').textContent = rt; $('#remind-ico').textContent = gameMeta(g).ico;
   renderSessionBits(); startTick();
-  if (fresh) { SFX.chime(); speak(t('remind.title') + ' ' + rt); }
+  if (fresh) { SFX.chime(); speak(t('remind.title') + ' ' + rt, { clips: ['remind-' + g] }); }
 }
 function childReady() {
   const a = S.active; if (!a) return;
@@ -1430,7 +1474,7 @@ function openHandover(fresh) {
   $('#hand-parent').textContent = par.emoji;
   $('#handover-text').textContent = t('handover.text', { to: par.dat });
   $('#handover-mission').textContent = a.game ? t(`games.${a.game}.doneLine`, { name: N() }) : '';
-  if (fresh) speak(t('handover.text', { to: par.dat }));
+  if (fresh) speak(t('handover.text', { to: par.dat }), { clips: ['handover-' + voiceToKey(par.dat)] });
 }
 function endNow() { // взрослый заканчивает раньше: сразу к заданию
   const a = S.active; if (!a) return;
@@ -1468,7 +1512,7 @@ function openResult(rec) {
   const next = S.rewards.filter(r => r.cost > S.stars).sort((a, b) => a.cost - b.cost)[0];
   const can = S.rewards.filter(r => r.cost <= S.stars).sort((a, b) => b.cost - a.cost)[0];
   $('#result-sub').textContent = can ? t('result.canGet', { stars: S.stars, title: rTitle(can), icon: can.icon }) : next ? t('result.toNext', { stars: S.stars, left: next.cost - S.stars, title: rTitle(next), icon: next.icon }) : t('result.stars', { stars: S.stars });
-  speak(t('result.thanksVoice', { name: N() }));
+  speak(t('result.thanksVoice'), { clips: ['thanksVoice'] });
   scale($('#res-tantrum'), 0, 5, null, v => { resRec.tantrum = v; });
   $('#res-notes').value = '';
 }
@@ -1686,7 +1730,7 @@ function redeem(r, cardEl) {
     $$('button', cardEl).forEach(b => { b.disabled = true; });
   }
   const count = $('#jar-count'); if (count) count.textContent = S.stars;
-  confetti(80); SFX.chime(); speak(t('jar.redeemVoice', { title })); toast(`🎁 ${title}!`);
+  confetti(80); SFX.chime(); speak(t('jar.redeemVoice'), { clips: ['redeemVoice'] }); toast(`🎁 ${title}!`);
   setTimeout(() => { renderJar(); redeemLock = false; }, 520);
 }
 function syncRewardChips(icon) {
@@ -1907,7 +1951,7 @@ function openMakeover() {
   show('scr-makeover');
   mkSyncUi();
   if (S.active) startTick();
-  mkPet.say(t('makeover.say'), t('makeover.say'), 3600);
+  mkPet.say(t('makeover.say'), t('makeover.say'), 3600, ['makeover-say']);
 }
 function mkLeave() {
   mkAbort(); mkState('ask');
@@ -1919,7 +1963,7 @@ function mkFail(code, back) {
   const known = ['failed', 'limit', 'busy', 'timeout', 'offline', 'off', 'empty', 'tooShort'];
   const map = { 'limit-global': 'limit', 'busy-device': 'busy', 'org-not-verified': 'off', quota: 'off', 'not-configured': 'off', 'too-large': 'failed' };
   const k = map[code] || (known.includes(code) ? code : 'failed');
-  if (code === 'refused') { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.refused')); if (mkPet) mkPet.say(t('makeover.refused'), t('makeover.refused'), 4200); return; }
+  if (code === 'refused') { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.refused')); if (mkPet) mkPet.say(t('makeover.refused'), t('makeover.refused'), 4200, ['makeover-refused']); return; }
   mkState(back || 'ask'); if ((back || 'ask') === 'ask') mkHint(t('makeover.micHold'));
   toast(t('makeover.err.' + k));
 }
@@ -2256,7 +2300,7 @@ function init() {
     const up = () => { down = false; last = null; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   })($('#pet-play-host'));
-  $('#pet-wait-host').addEventListener('pointerdown', () => { waitPet.play('boing'); waitPet.say(t('play.tapWait'), t('play.tapWait'), 2200); });
+  $('#pet-wait-host').addEventListener('pointerdown', () => { waitPet.play('boing'); waitPet.say(t('play.tapWait'), t('play.tapWait'), 2200, ['tapWait']); });
   $('#btn-remind-go').onclick = () => { SFX.click(); const a = S.active; if (a) { a.phase = 'mission'; save(); } openMission(true); };
   initGames();
   $('#btn-ready').onclick = childReady;
