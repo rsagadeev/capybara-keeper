@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.18';
+const APP_VER = window.APP_VERSION || 'v0.9.19';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -147,14 +147,89 @@ function day(k = todayKey()) {
 }
 
 /* ================= Звук и голос ================= */
+/* v0.9.19: разблокировка в жесте, HTML Audio для звуков на iOS (слышно в беззвучном режиме),
+   речь без cancel() в том же такте, ожидание голосов, тост если молчит. */
+const isiOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function useHtmlSfx() { return !!(isiOS() || window.__FORCE_HTML_SFX); }
 let AC = null;
-function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === 'suspended') { try { AC.resume(); } catch (e) {} }
+  return AC;
+}
+function wavFromSamples(samples, rate = 22050) {
+  const n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 32767, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function oscSample(type, phase) {
+  const x = phase - Math.floor(phase);
+  if (type === 'square') return x < .5 ? 1 : -1;
+  if (type === 'triangle') return x < .5 ? 4 * x - 1 : 3 - 4 * x;
+  if (type === 'sawtooth') return 2 * x - 1;
+  return Math.sin(2 * Math.PI * x);
+}
+const wavCache = new Map();
+function toneWav(f, d, type, to, vol) {
+  const key = [f, d, type, to, vol].join('|');
+  if (wavCache.has(key)) return wavCache.get(key);
+  const rate = 22050, n = Math.max(2, Math.ceil((d + .05) * rate)), samples = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const p = i / rate, k = Math.min(1, p / Math.max(d, .001));
+    const freq = to ? f * Math.pow(to / f, k) : f;
+    phase += freq / rate;
+    const atk = Math.min(1, p / .02), rel = p >= d ? 0 : Math.pow(.001 / Math.max(vol, .001), p / d);
+    samples[i] = oscSample(type || 'sine', phase) * vol * atk * rel;
+  }
+  const url = wavFromSamples(samples, rate);
+  wavCache.set(key, url); return url;
+}
+const SILENT_WAV = wavFromSamples(new Float32Array(220), 22050);
+let sfxPool = [], htmlAudioUnlocked = false;
+function makeSfxAudio() {
+  const a = new Audio(); a.setAttribute('playsinline', ''); a.setAttribute('webkit-playsinline', '');
+  a.preload = 'auto'; a.style.display = 'none'; if (document.body) document.body.appendChild(a); return a;
+}
+function unlockHtmlAudio() {
+  if (htmlAudioUnlocked) return;
+  try {
+    if (!sfxPool.length) sfxPool.push(makeSfxAudio());
+    const a = sfxPool[0]; a.src = SILENT_WAV; a.volume = .01; a.muted = false;
+    const p = a.play();
+    if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; htmlAudioUnlocked = true; }).catch(() => {});
+    else htmlAudioUnlocked = true;
+  } catch (e) {}
+}
+function playHtmlTone(f, d, type, to, vol, delay) {
+  const go = () => {
+    try {
+      const url = toneWav(f, d, type, to, vol);
+      let a = sfxPool.find(x => x.paused || x.ended);
+      if (!a) { if (sfxPool.length < 8) { a = makeSfxAudio(); sfxPool.push(a); } else a = sfxPool[sfxPool.length - 1]; }
+      a.src = url; a.volume = Math.min(1, vol * 2.2); a.currentTime = 0;
+      const p = a.play(); if (p && p.catch) p.catch(() => playWebTone(f, d, type, to, vol, 0));
+    } catch (e) { playWebTone(f, d, type, to, vol, 0); }
+  };
+  if (delay) setTimeout(go, delay * 1000); else go();
+}
+function playWebTone(f, d, type, to, vol, delay) {
+  const c = ac(); if (!c) return;
+  const tm = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, tm); if (to) o.frequency.exponentialRampToValueAtTime(to, tm + d);
+  g.gain.setValueAtTime(0, tm); g.gain.linearRampToValueAtTime(vol, tm + .02); g.gain.exponentialRampToValueAtTime(.001, tm + d);
+  o.connect(g); g.connect(c.destination); o.start(tm); o.stop(tm + d + .05);
+}
 function tone(f, d = .15, type = 'sine', to = null, vol = .18, delay = 0) {
-  if (!S.settings.sound) return; const c = ac(); if (!c) return;
-  const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + d);
-  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + .05);
+  if (!S || !S.settings.sound) return;
+  ac();
+  if (useHtmlSfx()) playHtmlTone(f, d, type, to, vol, delay);
+  else playWebTone(f, d, type, to, vol, delay);
 }
 const SFX = {
   boing: () => { tone(320, .25, 'sine', 640); },
@@ -168,21 +243,78 @@ const SFX = {
   click: () => { tone(500, .05, 'triangle', null, .08); },
   boop: () => { tone(190, .14, 'square', 90, .1); },
 };
-let ruVoice = null;
+let ruVoice = null, spokenUtterance = null, speechPrimed = false, speechWatch = null;
 function pickVoice() {
-  if (!('speechSynthesis' in window)) return; const want = t('meta.speech'), base = want.slice(0, 2).toLowerCase();
-  const v = speechSynthesis.getVoices().filter(x => x.lang && x.lang.toLowerCase().replace('_', '-').startsWith(base));
-  ruVoice = v.find(x => x.lang.replace('_', '-') === want && /google|natural|enhanced|premium/i.test(x.name)) || v.find(x => x.lang.replace('_', '-') === want) || v[0] || null;
+  if (!('speechSynthesis' in window)) return;
+  const want = (t('meta.speech') || 'ru-RU').replace('_', '-'), base = want.slice(0, 2).toLowerCase();
+  const all = speechSynthesis.getVoices() || [];
+  const norm = v => (v.lang || '').toLowerCase().replace('_', '-');
+  const v = all.filter(x => norm(x).startsWith(base));
+  ruVoice = v.find(x => norm(x) === want.toLowerCase() && /google|natural|enhanced|premium|samantha|milena|yuri|katya/i.test(x.name))
+    || v.find(x => norm(x) === want.toLowerCase())
+    || v[0] || null;
 }
-if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function speak(text) {
-  if (!S.settings.voice || !('speechSynthesis' in window)) return;
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
+function watchSpeechQueue() {
+  if (speechWatch) return;
+  speechWatch = setInterval(() => { try { if (speechSynthesis.speaking && speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {} }, 4000);
+}
+function primeSpeech() {
   try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ''));
-    u.lang = t('meta.speech'); if (ruVoice) u.voice = ruVoice; u.rate = .92; u.pitch = 1.3;
+    if (!('speechSynthesis' in window) || speechPrimed) return;
+    pickVoice();
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0; u.rate = 1; u.lang = t('meta.speech') || 'ru-RU';
+    if (ruVoice) u.voice = ruVoice;
+    spokenUtterance = u;
     speechSynthesis.speak(u);
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    speechPrimed = true;
+    watchSpeechQueue();
   } catch (e) {}
+}
+function unlockAudio() {
+  ac();
+  unlockHtmlAudio();
+  primeSpeech();
+}
+document.addEventListener('pointerdown', unlockAudio, { capture: true });
+document.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+function speak(text, opts = {}) {
+  const done = (st => { let once = false; return s => { if (once) return; once = true; if (opts.onResult) opts.onResult(s); }; })();
+  if (!opts.force && (!S || !S.settings.voice)) { done('off'); return; }
+  if (!('speechSynthesis' in window)) { done('no-api'); return; }
+  const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim();
+  if (!clean) { done('failed'); return; }
+  const start = () => {
+    try {
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      pickVoice();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = t('meta.speech') || 'ru-RU';
+      if (ruVoice) u.voice = ruVoice;
+      u.rate = .92; u.pitch = 1.3; u.volume = 1;
+      u.onstart = () => done('ok');
+      u.onerror = () => done('failed');
+      spokenUtterance = u;
+      speechSynthesis.speak(u);
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      watchSpeechQueue();
+      setTimeout(() => done('failed'), 2000);
+    } catch (e) { done('failed'); }
+  };
+  // iOS: cancel() сразу перед speak() в том же такте глотает фразу
+  const busy = speechSynthesis.speaking || speechSynthesis.pending;
+  if (busy) { try { speechSynthesis.cancel(); } catch (e) {} setTimeout(start, 60); }
+  else start();
+}
+function testPetVoice() {
+  unlockAudio();
+  if (!('speechSynthesis' in window)) { toast(t('settings.noVoice'), 3600); return; }
+  speak(t('pet.testVoice', { name: N() }), { force: true, onResult: st => {
+    if (st === 'no-api') toast(t('settings.noVoice'), 3600);
+    if (st === 'failed') toast(t('settings.voiceSilent'), 4000);
+  } });
 }
 
 /* ================= Утилиты интерфейса ================= */
@@ -193,7 +325,7 @@ function show(id) {
   const fn = onShow[id]; if (fn) fn();
 }
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 2400); }
+function toast(msg, ms = 2400) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), ms); }
 function holdable(el, onDone, ms = HOLD_MS) {
   let t0 = 0, raf = 0, done = false;
   const set = p => el.style.setProperty('--p', p);
@@ -1161,11 +1293,10 @@ function startSession(opts = {}) {
   const minutes = test ? 2 : clampMinutes(st.minutes), warnMin = test ? 1 : Math.min(st.warnMin || 2, Math.max(1, minutes - 1));
   const dur = minutes * 60000 / SPEED;
   S.active = { id: 's' + uid() + uid(), start: now, end: now + dur, warnAt: now + dur - warnMin * 60000 / SPEED, minutes, warnMin, ctx: st.ctx, test, parentIdx: st.parentIdx, phase: 'play', stage: 'greet', greeted: false, server: null, game: pickGame(), gameDone: false }; S.active.pushVar = pickPushVar(S.active.game);
-  S.seenHow = true; closeGiveSheet(); const how = $('#how-modal'); if (how) how.classList.add('hidden'); save(); ac(); primeSpeech();
+  S.seenHow = true; closeGiveSheet(); const how = $('#how-modal'); if (how) how.classList.add('hidden'); save(); unlockAudio();
   scheduleServer();
   openPlay(true);
 }
-function primeSpeech() { try { if ('speechSynthesis' in window && S.settings.voice) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {} }
 function startTick() { clearInterval(tickT); tickT = setInterval(tick, 500); tick(); }
 function tick() {
   const a = S.active; if (!a) { clearInterval(tickT); return; }
@@ -1712,6 +1843,8 @@ function renderSettings() {
   renderCtxChips();
   renderGameToggles();
   renderPhotoEntry();
+  const hint = $('#voice-silent-hint');
+  if (hint) hint.classList.toggle('hidden', !isiOS());
 }
 
 /* ================= Связываем всё ================= */
@@ -2162,7 +2295,7 @@ function init() {
   $('#set-voice').onchange = e => { S.settings.voice = e.target.checked; save(); };
   $('#set-sound').onchange = e => { S.settings.sound = e.target.checked; save(); };
   const ip = $('#set-interim-push'); if (ip) ip.onchange = e => { S.settings.interimPush = e.target.checked; save(); };
-  $('#btn-test-voice').onclick = () => { const was = S.settings.voice; S.settings.voice = true; speak(t('pet.testVoice', { name: N() })); S.settings.voice = was; if (!('speechSynthesis' in window)) toast(t('settings.noVoice')); };
+  $('#btn-test-voice').onclick = () => testPetVoice();
   [0, 1, 2].forEach(i => { $(`#p${i}-emoji`).oninput = e => { S.settings.parents[i].emoji = e.target.value || '🙂'; save(); }; $(`#p${i}-dat`).oninput = e => { S.settings.parents[i].dat = e.target.value || tv('parents')[i]; save(); }; });
   $('#btn-export-json').onclick = () => download(`capybara-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
   $('#btn-reset').onclick = () => { if (confirm(t('settings.resetConfirm'))) { if (S.active) cancelServer(S.active.id, 'reset'); api('/unsubscribe', { deviceId: S.deviceId }).catch(() => {}); localStorage.removeItem(KEY); location.reload(); } };
@@ -2174,7 +2307,7 @@ function init() {
   if (go) { try { const u = new URL(location.href); ['go', 'sid', 'from'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) {} }
   route(go);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') { navigator.serviceWorker.addEventListener('message', onSwMessage); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (S.active) { route(); restoreFromServer(); } refreshPushUi(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { ac(); try { if ('speechSynthesis' in window && speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {} if (S.active) { route(); restoreFromServer(); } refreshPushUi(); } });
   syncPush().then(() => { if (S.onboarded) restoreFromServer(); });
   };
   migrateDemoPet().then(after).catch(after);

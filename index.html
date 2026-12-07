@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.18';
+window.APP_VERSION = 'v0.9.19';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -649,6 +649,7 @@ window.APP_VERSION = 'v0.9.18';
         <div class="row between"><span class="lbl"><i class="ic" data-icon="speaker"></i><span data-i18n="settings.voice"></span></span><label class="switch"><input type="checkbox" id="set-voice"><span></span></label></div>
         <div class="row between"><span class="lbl"><i class="ic" data-icon="sparkle"></i><span data-i18n="settings.sound"></span></span><label class="switch"><input type="checkbox" id="set-sound"><span></span></label></div>
         <button class="btn" id="btn-test-voice" data-i18n="settings.testVoice"></button>
+        <p class="small-text hidden" id="voice-silent-hint" data-i18n="settings.silentHint"></p>
       </div>
       <div class="card col gap">
         <h3 data-i18n="settings.whom"></h3>
