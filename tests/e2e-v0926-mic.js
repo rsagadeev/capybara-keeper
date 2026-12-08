@@ -25,7 +25,8 @@ srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|WebGL|GPU stall|GroupMarkerNotSet/.test(m.text())) errs.push('console: ' + m.text()); });
-  const posts = [];
+  const posts = [], diagPosts = [];
+  await p.route('**/api/diag', r => { try { diagPosts.push(JSON.parse(r.request().postData())); } catch (e) {} r.continue(); });
   await p.route('**/api/transcribe', r => { posts.push(JSON.parse(r.request().postData())); r.fulfill({ json: { text: LANG === 'ru' ? 'замок с башнями' : 'a castle with towers', cost: 0 } }); });
 
   // обёртка над getUserMedia: задержка (как системное окно разрешения на iOS) и «зависание»
@@ -73,9 +74,9 @@ srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
   await p.waitForSelector('#scr-setup.active'); await p.click('#btn-setup-next'); await p.click('#btn-whom-next');
   await p.waitForSelector('#scr-notify.active'); await p.click('#btn-notify-next'); await p.waitForSelector('#scr-home.active');
   await sleep(500); if (await p.locator('#how-modal').isVisible()) { await p.click('#btn-how-ok'); await sleep(200); }
-  await ev(() => openMakeover()); await p.waitForSelector('#scr-makeover.active'); await sleep(400);
-  if (ENGINE === 'webkit') await ev(() => {   // WebKit сбрасывает патч из init-скрипта после выбора игрушки — ставим синтетический поток заново
-    navigator.mediaDevices.getUserMedia = async () => {
+  // WebKit сбрасывает патч из init-скрипта после выбора игрушки — держим синтетический поток поставленным постоянно (проверка каждые 15 мс)
+  if (ENGINE === 'webkit') await ev(() => {
+    const W = async () => {
       window.__gum.calls++;
       if (window.__gum.hang) return new Promise(() => {});
       if (window.__gum.delay) await new Promise(r => setTimeout(r, window.__gum.delay));
@@ -83,19 +84,13 @@ srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
       const o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.frequency.value = 220; o.connect(d); o.start();
       return d.stream;
     };
+    window.__W = W; const put = () => { if (navigator.mediaDevices.getUserMedia !== W) navigator.mediaDevices.getUserMedia = W; };
+    put(); setInterval(put, 15);
   });
+  await ev(() => openMakeover()); await p.waitForSelector('#scr-makeover.active'); await sleep(400);
   console.log('engine', ENGINE, 'ua', await ev(() => navigator.userAgent), 'MediaRecorder', await ev(() => typeof MediaRecorder), 'mp4', await ev(() => { try { return MediaRecorder.isTypeSupported('audio/mp4'); } catch (e) { return 'err'; } }), 'gumWrapped', await ev(() => !!window.__gum), 'engineArg', await ev(() => window.__eng));
 
-  const rewrap = async () => { if (ENGINE === 'webkit') await ev(() => {   // на случай, если WebKit снова вернул родной getUserMedia
-    navigator.mediaDevices.getUserMedia = async () => {
-      window.__gum.calls++;
-      if (window.__gum.hang) return new Promise(() => {});
-      if (window.__gum.delay) await new Promise(r => setTimeout(r, window.__gum.delay));
-      const ac = new (window.AudioContext || window.webkitAudioContext)(); try { await ac.resume(); } catch (e) {}
-      const o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.frequency.value = 220; o.connect(d); o.start();
-      return d.stream;
-    };
-  }); };
+  const rewrap = async () => { if (ENGINE === 'webkit') await sleep(40); };
   for (const mode of ['outfit', 'house']) {
     console.log('--- режим ' + mode + ' ---');
     await rewrap();
@@ -103,7 +98,7 @@ srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
     check((await ev(() => MK.mode)) === mode, 'режим ' + mode);
 
     // 1. iPhone: разрешение на микрофон занимает 1,6 с, касание отменено системой (pointercancel) → запись всё равно начинается
-    await ev(() => { window.__gum.delay = 1600; });
+    await ev(() => { micRelease(); window.__gum.delay = 1600; });
     await down(); await sleep(120);
     await ev(() => window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 })));
     await up();
@@ -137,7 +132,7 @@ srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
     await backToAsk();
 
     // 4. getUserMedia завис → через 2,5 с повторное нажатие начинает заново; сторож 20 с → ввод текстом
-    await rewrap(); await ev(() => { window.__gum.hang = true; });
+    await rewrap(); await ev(() => { micRelease(); window.__gum.hang = true; });
     await tap(); await sleep(300);
     check((await ev(() => !!MK.mic && !MK.mic.rec)) && (await hint()) === (await ev(() => t('makeover.micStarting'))), 'зависший getUserMedia: показано «включаю микрофон»');
     await sleep(2500);
@@ -148,13 +143,67 @@ srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
     check(re, 'повторное нажатие после зависания начинает запись заново (кнопка не «мертва»)');
     await sleep(1200); await tap(); await waitState('transcript', 15000); await backToAsk();
 
-    await rewrap(); await ev(() => { window.__gum.hang = true; });
+    await rewrap(); await ev(() => { micRelease(); window.__gum.hang = true; });
     await tap(); await sleep(20500);
     check((await ev(() => MK.mic === null)) && await p.locator('#mk-type-form').isVisible() && (await hint()) === (await ev(() => t('makeover.mic.slow'))), 'сторож 20 с: кнопка свободна, открыт ввод словами: «' + (await hint()) + '»');
     if (mode === 'house') await shot('02-mic-timeout-text-fallback');
     await ev(() => { window.__gum.hang = false; });
     await p.locator('#mk-type-form').evaluate(f => f.classList.add('hidden')); await p.locator('#btn-mk-type').evaluate(x => x.classList.remove('hidden'));
   }
+  // ---- v0.9.27: скорость — мгновенная реакция и «тёплый» микрофон ----
+  console.log('--- скорость ---');
+  await ev(() => { window.__gum.hang = false; window.__gum.delay = 0; }); await rewrap();
+  await ev(() => { micRelease(); mkStopMic(true); openMakeover('outfit'); }); await sleep(300);
+  const callsOpen = await ev(() => window.__gum.calls);
+  check(await ev(() => !!MK.warm), 'при открытии экрана микрофон запрошен заранее (тёплый поток)');
+  await sleep(600);
+  // медленный iPhone: первый запрос микрофона отвечает 4,5 с
+  await ev(() => { micRelease(); window.__gum.delay = 4500; });
+  const tp0 = Date.now(); await down(); await sleep(60);
+  const fb = await ev(() => ({ cls: document.querySelector('#btn-mk-mic').className, hint: document.querySelector('#mk-mic-hint').textContent }));
+  check(/starting/.test(fb.cls) && fb.hint === (await ev(() => t('makeover.micStarting'))), 'через 60 мс после нажатия кнопка «оживает» и написано «' + fb.hint + '»');
+  const fbMs = await ev(() => { const e = diagLog.slice().reverse().find(x => x.ev === 'press'); return JSON.parse(e.d).fbMs; });
+  check(fbMs < 100, 'отклик на нажатие: ' + fbMs + ' мс (< 100)');
+  await up();
+  check(await waitState('listening', 9000), 'запись началась после медленного первого ответа (' + (Date.now() - tp0) + ' мс)');
+  await sleep(1200); await tap(); await waitState('transcript', 15000); await backToAsk();
+  // повторное нажатие: поток уже есть
+  await ev(() => { window.__gum.delay = 4500; });
+  const calls1 = await ev(() => window.__gum.calls);
+  const tp1 = Date.now(); await down();
+  check(await waitState('listening', 3000), 'повторное нажатие: запись идёт через ' + (Date.now() - tp1) + ' мс (медленный getUserMedia не ждём)');
+  await sleep(1300); await up(); await waitState('transcript', 15000);
+  const calls2 = await ev(() => window.__gum.calls);
+  check(calls2 === calls1, 'повторное нажатие не вызывает getUserMedia заново (' + calls1 + ' → ' + calls2 + ')');
+  const rs = await ev(() => { const e = diagLog.slice().reverse().find(x => x.ev === 'rec-start'); return JSON.parse(e.d); });
+  check(rs.warm === 1 && rs.timingsMs.total < 1000, 'тайминги повторного нажатия: ' + JSON.stringify(rs.timingsMs));
+  await backToAsk();
+  const first = await ev(() => { const l = diagLog.filter(x => x.ev === 'rec-start').map(x => JSON.parse(x.d)); return l.find(x => x.timingsMs.stream > 3000); });
+  console.log('   первое нажатие (медленный iPhone): ' + JSON.stringify(first && first.timingsMs));
+  // выход с экрана закрывает микрофон
+  const tracksBefore = await ev(() => MK.warm && MK.warm.stream ? MK.warm.stream.getAudioTracks().map(t => t.readyState) : null);
+  await ev(() => { show('scr-home'); }); await sleep(300);
+  const after = await ev(() => ({ warm: !!MK.warm }));
+  check(after.warm === false && (tracksBefore || []).includes('live'), 'при выходе с экрана «тёплый» микрофон закрывается (до: ' + JSON.stringify(tracksBefore) + ')');
+  await ev(() => { window.__gum.delay = 0; }); await ev(() => { openMakeover('outfit'); }); await sleep(300);
+  // ---- v0.9.27: журнал диагностики и экран «Диагностика микрофона» ----
+  console.log('--- диагностика ---');
+  const evs = await ev(() => diagLog.map(e => e.ev));
+  for (const k of ['press', 'warm-start', 'gum-ok', 'mime', 'rec-start', 'data', 'rec-stop', 'upload-start', 'upload-ok', 'watchdog', 'release']) check(evs.includes(k), 'в журнале есть шаг «' + k + '»');
+  await sleep(1500);
+  const sentEvs = diagPosts.flatMap(x => x.events.map(e => e.ev));
+  check(diagPosts.length > 0 && sentEvs.includes('gum-ok') && sentEvs.includes('upload-ok'), 'журнал уходит на сервер /api/diag (' + diagPosts.length + ' пакетов, ' + sentEvs.length + ' шагов)');
+  const dp = diagPosts[0]; check(dp && dp.deviceId && dp.v === 'v0.9.27' && typeof dp.standalone === 'boolean' && /Mobile/.test(dp.ua), 'пакет: версия, standalone, UA, без личных данных: ' + JSON.stringify(dp && { v: dp.v, standalone: dp.standalone }));
+  const srvLog = await (await fetch('http://127.0.0.1:' + PORT + '/api/diag?key=x')).status; check(srvLog === 404, 'чтение журнала с сервера без DIAG_KEY закрыто (404)');
+  await ev(() => { show('scr-settings'); }); await sleep(300);
+  await p.click('#btn-open-diag'); await p.waitForSelector('#scr-diag.active');
+  await ev(() => { window.__gum.delay = 0; window.__gum.hang = false; }); await rewrap();
+  check((await p.locator('#diag-out').innerText()).includes('gum-ok'), 'экран диагностики показывает журнал');
+  await p.click('#btn-diag-test'); await sleep(3500);
+  const outTxt = await p.locator('#diag-out').innerText();
+  check(/selftest-result/.test(outTxt) && /OK, the recording has sound data/.test(outTxt), 'самопроверка микрофона записала звук: ' + (outTxt.split('\n').find(l => /selftest-result/.test(l)) || '').slice(0, 140));
+  await shot('03-diagnostics-screen');
+  await ev(() => { window.__gum.hang = true; }); await rewrap(); await ev(() => { window.__gum.hang = false; });
   check(errs.length === 0, 'нет ошибок страницы/консоли ' + JSON.stringify(errs));
   await b.close();
 })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => { srv.kill(); console.log(fails ? 'FAILED ' + fails : 'ALL PASS'); });

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.26';
+window.APP_VERSION = 'v0.9.27';
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   var ver = window.APP_VERSION;
@@ -669,10 +669,27 @@ window.APP_VERSION = 'v0.9.26';
         <p class="small-text" data-i18n="settings.whomHint"></p>
       </div>
       <div class="card col gap">
+        <button class="btn" id="btn-open-diag"><i class="ic" data-icon="mic"></i><span data-i18n="diag.open"></span></button>
+      </div>
+      <div class="card col gap">
         <button class="btn" id="btn-export-json"><i class="ic" data-icon="download"></i><span data-i18n="settings.backup"></span></button>
         <button class="btn danger" id="btn-reset"><i class="ic" data-icon="trash"></i><span data-i18n="settings.reset"></span></button>
       </div>
       <p class="small-text center-text" data-i18n="app.version"></p>
+    </div>
+  </section>
+
+  <!-- ===== Диагностика микрофона (для взрослого, из Настроек) ===== -->
+  <section class="screen" id="scr-diag">
+    <header class="topbar"><button class="icon-btn" data-back="scr-settings" aria-label="Back"><i class="ic" data-icon="back"></i></button><h2 data-i18n="diag.title"></h2><span class="sp"></span></header>
+    <div class="pad col gap">
+      <p class="small-text" data-i18n="diag.lead"></p>
+      <div class="row gap wrap center">
+        <button class="btn primary" id="btn-diag-test" type="button"><i class="ic" data-icon="mic"></i><span data-i18n="diag.test"></span></button>
+        <button class="btn" id="btn-diag-send" type="button" data-i18n="diag.send"></button>
+        <button class="btn link" id="btn-diag-clear" type="button" data-i18n="diag.clear"></button>
+      </div>
+      <pre class="diag-out" id="diag-out"></pre>
     </div>
   </section>
 

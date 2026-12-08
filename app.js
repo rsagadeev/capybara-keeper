@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.26';
+const APP_VER = window.APP_VERSION || 'v0.9.27';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -153,6 +153,32 @@ function day(k = todayKey()) {
 const isiOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function useHtmlSfx() { return !!(isiOS() || window.__FORCE_HTML_SFX); }
 let AC = null;
+/* ---- v0.9.27: журнал диагностики микрофона. Последние 150 шагов лежат в localStorage (виден взрослому в Настройки → «Диагностика микрофона»)
+   и порциями уходят на сервер (/api/diag → логи Render). Без личных данных: короткий id устройства, версия, UA, шаги записи. ---- */
+const DIAG_LS = 'capy-diag', DIAG_MAX = 150;
+let diagLog = []; try { diagLog = JSON.parse(localStorage.getItem(DIAG_LS) || '[]'); if (!Array.isArray(diagLog)) diagLog = []; } catch (e) { diagLog = []; }
+let diagQ = [], diagTm = 0;
+function diag(ev, d) {
+  try {
+    const e = { t: Date.now(), ev: String(ev).slice(0, 40), d: d == null ? '' : (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 300) };
+    diagLog.push(e); if (diagLog.length > DIAG_MAX) diagLog.shift();
+    try { localStorage.setItem(DIAG_LS, JSON.stringify(diagLog)); } catch (er) {}
+    diagQ.push(e); if (diagQ.length > 40) diagQ.shift();
+    clearTimeout(diagTm); diagTm = setTimeout(diagFlush, 1200);
+  } catch (e) {}
+}
+function diagFlush(all) {
+  try {
+    if (all) diagQ = diagLog.slice(-40);
+    if (!diagQ.length || typeof S === 'undefined' || !S || !S.deviceId) return Promise.resolve(false);
+    const events = diagQ.splice(0, 40);
+    return api('/diag', { deviceId: S.deviceId, v: APP_VER, standalone: isStandalone(), ua: navigator.userAgent, events }, 8000).then(() => true).catch(() => false);
+  } catch (e) { return Promise.resolve(false); }
+}
+window.addEventListener('error', ev => diag('js-error', (ev.message || '') + ' @' + String(ev.filename || '').split('/').pop() + ':' + (ev.lineno || 0)));
+window.addEventListener('unhandledrejection', ev => diag('promise-rejection', ev.reason && (ev.reason.name || '') + ' ' + (ev.reason.message || ev.reason)));
+/* пока идёт запись, приложение молчит: на iPhone звук (озвучка, сигналы, Web Audio) во время записи даёт пустую запись или отказ микрофона */
+function micBusy() { try { return !!(MK && MK.mic); } catch (e) { return false; } }
 function ac() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (AC && AC.state === 'suspended') { try { AC.resume(); } catch (e) {} }
@@ -227,7 +253,7 @@ function playWebTone(f, d, type, to, vol, delay) {
   o.connect(g); g.connect(c.destination); o.start(tm); o.stop(tm + d + .05);
 }
 function tone(f, d = .15, type = 'sine', to = null, vol = .18, delay = 0) {
-  if (!S || !S.settings.sound) return;
+  if (!S || !S.settings.sound || micBusy()) return;
   ac();
   if (useHtmlSfx()) playHtmlTone(f, d, type, to, vol, delay);
   else playWebTone(f, d, type, to, vol, delay);
@@ -279,8 +305,9 @@ function unlockAudio() {
   unlockHtmlAudio();
   primeSpeech();
 }
-document.addEventListener('pointerdown', unlockAudio, { capture: true });
-document.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+const unlockAudioGesture = ev => { if (micBusy() || (ev && ev.target && ev.target.closest && ev.target.closest('#btn-mk-mic'))) return; unlockAudio(); }; // кнопку микрофона звук не трогает
+document.addEventListener('pointerdown', unlockAudioGesture, { capture: true });
+document.addEventListener('touchstart', unlockAudioGesture, { capture: true, passive: true });
 function voiceToKey(dat) {
   const n = (dat || '').trim().toLowerCase();
   const map = { 'маме': 'mom', 'папе': 'dad', 'обоим родителям': 'both', mom: 'mom', dad: 'dad', 'mom & dad': 'both' };
@@ -347,6 +374,7 @@ function playVoiceClips(keys, fallbackText, opts, done) {
 function speak(text, opts = {}) {
   const done = (st => { let once = false; return s => { if (once) return; once = true; if (opts.onResult) opts.onResult(s); }; })();
   if (!opts.force && (!S || !S.settings.voice)) { done('off'); return; }
+  if (micBusy()) { done('off'); return; }
   unlockAudio();
   stopVoiceAudio();
   try { if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
@@ -364,6 +392,7 @@ function testPetVoice() {
 
 /* ================= Утилиты интерфейса ================= */
 function show(id) {
+  if (id !== 'scr-makeover' && typeof micRelease === 'function' && typeof MK !== 'undefined') { try { micRelease(); } catch (e) {} }
   if (id !== 'scr-game' && typeof stopArcadeGame === 'function' && typeof ARC !== 'undefined' && ARC.id) stopArcadeGame(); // ушли из игры — останавливаем её
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   if (id !== 'scr-how') howStop();
@@ -1931,7 +1960,7 @@ function renderSettings() {
 /* ================= Связываем всё ================= */
 const onShow = {
   'scr-home': () => renderHome(), 'scr-jar': () => renderJar(),
-  'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(), 'scr-parent': () => renderParent(),
+  'scr-diary': () => renderDiary(), 'scr-settings': () => renderSettings(), 'scr-diag': () => renderDiag(), 'scr-parent': () => renderParent(),
   'scr-setup': () => renderSetup(), 'scr-whom': () => renderWhom(), 'scr-notify': () => { renderNotify(); renderOnbDots(); },
   'scr-how': () => howStart(), 'scr-crop': () => renderOnbSteps(), 'scr-marks': () => renderOnbSteps(), 'scr-magic': () => renderOnbSteps(), 'scr-bg': () => renderOnbSteps(), 'scr-eyes': () => renderOnbSteps(), 'scr-name': () => renderOnbDots(),
   'scr-wardrobe': () => renderWardrobe(),
@@ -1945,7 +1974,7 @@ function onSwMessage(e) {
 /* ================= v0.7: «Преврати меня!» — голос → картинка → гардероб → подтверждение взрослого ================= */
 const LOOK_FIELDS = ['img', 'headTop', 'eyes', 'eyeR', 'hatX', 'lidColor', 'mouth', 'kind', 'asset', 'restyled', 'scene', '_faceSource', 'over', 'eyesGuess', 'eyesTried'];
 const LOOK_MAX = 6, MK_MAX_MS = 10000, MK_MIN_MS = 700, MK_START_MS = 20000;
-const MK = { token: 0, text: '', draft: null, mic: null, mode: 'outfit', theme: null, draftHouse: null };
+const MK = { token: 0, text: '', draft: null, mic: null, warm: null, mode: 'outfit', theme: null, draftHouse: null };
 let mkPet = null, mkStepT = 0;
 function mkState(st) {
   const scr = $('#scr-makeover'); scr.dataset.state = st;
@@ -1991,8 +2020,9 @@ function openMakeover(mode) {
   mkSyncUi();
   if (S.active) startTick();
   if (typeof mkModeSet === 'function') mkModeSet(MK.mode); // v0.9.25: переключатель «Костюм / Домик»
+  try { micWarm('open'); } catch (e) { diag('warm-exception', errInfo(e)); }
   const sayK = MK.mode === 'house' ? 'makeover.house.say' : 'makeover.say';
-  (MK.mode === 'house' && mkHousePet ? mkHousePet : mkPet).say(t(sayK), t(sayK), 3600, ['makeover-say']);
+  (MK.mode === 'house' && mkHousePet ? mkHousePet : mkPet).say(t(sayK), false, 3600); // только облачко, без голоса: озвучка мешает микрофону на iPhone
 }
 function mkLeave() {
   mkAbort(); mkState('ask');
@@ -2004,32 +2034,43 @@ function mkFail(code, back) {
   const known = ['failed', 'limit', 'busy', 'timeout', 'offline', 'off', 'empty', 'tooShort'];
   const map = { 'limit-global': 'limit', 'busy-device': 'busy', 'org-not-verified': 'off', quota: 'off', 'not-configured': 'off', 'too-large': 'failed' };
   const k = map[code] || (known.includes(code) ? code : 'failed');
-  if (code === 'refused') { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.refused')); if (mkPet) mkPet.say(t('makeover.refused'), t('makeover.refused'), 4200, ['makeover-refused']); return; }
+  if (code === 'refused') { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.refused')); if (mkPet) mkPet.say(t('makeover.refused'), false, 4200); return; }
   mkState(back || 'ask'); if ((back || 'ask') === 'ask') mkHint(t('makeover.micHold'));
   toast(t('makeover.err.' + k));
 }
-/* --- Микрофон (v0.9.26): «нажми и держи» ИЛИ «нажми — говори — нажми ещё раз».
-   iOS (особенно PWA с экрана «Домой») спрашивает разрешение на микрофон при каждом запуске, а системное окно отменяет касание
-   (pointercancel) и само занимает больше 900 мс. Раньше после разрешения поток выбрасывался с подсказкой «нажми и держи ещё раз»,
-   а если getUserMedia зависал, MK.mic оставался занятым и кнопка больше не реагировала. Теперь: поток получен → запись начинается всегда;
-   если палец уже отпущен — режим «нажми ещё раз, чтобы закончить». Сторожевой таймер и запасной ввод текстом. */
+/* --- Микрофон (v0.9.27): «нажми и держи» ИЛИ «нажми — говори — нажми ещё раз».
+   v0.9.26: поток микрофона больше не выбрасывается, если iOS показал окно разрешения; сторож, таймер, автостоп.
+   v0.9.27: перед включением микрофона всё приложение замолкает (озвучка, сигналы, Web Audio: на iPhone они дают пустую запись или отказ),
+   каждый шаг пишется в журнал диагностики, любая ошибка показывает понятное сообщение и открывает ввод словами. --- */
 function mkPickMime() {
   if (!window.MediaRecorder) return null;
-  const c = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
-  return c.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
+  const c = ['audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+  const sup = {}; let pick = '';
+  c.forEach(m => { let ok = false; try { ok = MediaRecorder.isTypeSupported(m); } catch (e) {} sup[m] = ok ? 1 : 0; if (ok && !pick) pick = m; });
+  diag('mime', { chosen: pick || '(default)', sup });
+  return pick;
 }
 function mkStopTracks(stream) { try { stream && stream.getTracks().forEach(tr => tr.stop()); } catch (e) {} }
+function micQuiet() {      // всё приложение замолкает на время записи
+  try { stopVoiceAudio(); } catch (e) {}
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  try { sfxPool.forEach(a => { try { a.pause(); } catch (e) {} }); } catch (e) {}
+  try { if (AC && AC.state === 'running') AC.suspend(); } catch (e) {}
+}
 function mkStopMic(discard) {
   const m = MK.mic; if (!m) return;
   MK.mic = null; clearTimeout(m.timer); clearTimeout(m.watch); clearInterval(m.tick); m.discard = !!discard;
+  diag('stop-mic', { discard: !!discard, rec: m.rec ? m.rec.state : 'none' });
   try { if (m.rec && m.rec.state !== 'inactive') m.rec.stop(); } catch (e) {}
-  if (!m.rec || m.rec.state === 'inactive') mkStopTracks(m.stream);
+  if (!m.rec || m.rec.state === 'inactive') micDone(m);
   mkMicUi(false);
 }
+/* любой сбой микрофона: понятное сообщение под кнопкой + всплывающая подсказка + поле для текста — никогда молча */
 function mkTypeMode(reasonKey) {
   mkState('ask');
   $('#mk-type-form').classList.remove('hidden'); $('#btn-mk-type').classList.add('hidden');
-  mkHint(reasonKey ? t('makeover.mic.' + reasonKey) : t('makeover.micHold'));
+  const msg = reasonKey ? t('makeover.mic.' + reasonKey) : t('makeover.micHold');
+  mkHint(msg); if (reasonKey) { diag('fallback-text', reasonKey); try { toast(msg, 4200); } catch (e) {} }
   setTimeout(() => { try { $('#mk-input').focus(); } catch (e) {} }, 50);
 }
 function mkMicUi(on) {
@@ -2042,67 +2083,135 @@ function mkRecTime() {
   const s = Math.min(MK_MAX_MS / 1000, Math.floor((performance.now() - m.t0) / 1000));
   mkHint(t(m.tap ? 'makeover.recTap' : 'makeover.recHold', { s: '0:' + String(s).padStart(2, '0') }));
 }
+const trackInfo = st => { try { return st.getAudioTracks().map(tr => ({ st: tr.readyState, muted: tr.muted, on: tr.enabled, label: String(tr.label || '').slice(0, 24) })); } catch (e) { return 'err'; } };
+const errInfo = e => ({ name: (e && e.name) || typeof e, msg: String((e && e.message) || e).slice(0, 120) });
+/* v0.9.27: «тёплый» микрофон. getUserMedia на iPhone (особенно с экрана «Домой») отвечает 1–5 секунд, поэтому поток запрашивается
+   один раз при открытии экрана превращений и живёт, пока экран открыт: между записями дорожки только выключены (enabled=false),
+   повторное нажатие начинает запись сразу. Поток закрывается при выходе с экрана, при сворачивании приложения и через 2 минуты простоя. */
+const WARM_IDLE_MS = 120000;
+const streamLive = st => { try { const tr = st && st.getAudioTracks(); return !!(tr && tr.length && tr.every(x => x.readyState === 'live')); } catch (e) { return false; } };
+function micIdle(stream) { try { stream.getAudioTracks().forEach(tr => { tr.enabled = false; }); } catch (e) {} const w = MK.warm; if (w) { clearTimeout(w.idleT); w.idleT = setTimeout(() => { diag('warm-idle-release'); micRelease(); }, WARM_IDLE_MS); } }
+function micActive(stream) { try { stream.getAudioTracks().forEach(tr => { tr.enabled = true; }); } catch (e) {} if (MK.warm) clearTimeout(MK.warm.idleT); }
+function micRelease() {
+  const w = MK.warm; if (!w) return; MK.warm = null; clearTimeout(w.idleT);
+  if (w.stream) { diag('warm-release'); if (!(MK.mic && MK.mic.stream === w.stream)) mkStopTracks(w.stream); }
+}
+function micWarm(why) {
+  const w = MK.warm; if (w && (w.pending || streamLive(w.stream))) return w;
+  if (w) MK.warm = null;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return null;
+  const rec = MK.warm = { pending: true, stream: null, t0: performance.now(), why, err: null, idleT: 0 };
+  diag('warm-start', why);
+  try { micQuiet(); } catch (e) {}
+  rec.p = navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+    rec.ms = Math.round(performance.now() - rec.t0);
+    if (MK.warm !== rec) { diag('warm-late-drop', rec.ms + 'ms'); mkStopTracks(stream); return null; }
+    rec.pending = false; rec.stream = stream;
+    try { stream.getAudioTracks().forEach(tr => { tr.onended = () => { diag('track-ended'); if (MK.warm === rec && !(MK.mic && MK.mic.stream === stream)) MK.warm = null; }; tr.onmute = () => diag('track-mute'); tr.onunmute = () => diag('track-unmute'); }); } catch (e) {}
+    diag('warm-ok', { ms: rec.ms, why, tracks: trackInfo(stream) });
+    if (!MK.mic) micIdle(stream);          // никто не нажимал — глушим дорожки, пока не понадобятся
+    return stream;
+  }, err => {
+    rec.pending = false; rec.err = err; rec.ms = Math.round(performance.now() - rec.t0);
+    if (MK.warm === rec) MK.warm = null;
+    diag('warm-error', Object.assign(errInfo(err), { ms: rec.ms, why })); return null;
+  });
+  return rec;
+}
 async function mkMicDown(e) {
+  const T0 = (e && e.timeStamp > 0 && e.timeStamp <= performance.now()) ? e.timeStamp : performance.now();   // момент касания
   if (e && e.cancelable) e.preventDefault();
   const st = $('#scr-makeover').dataset.state;
   if (MK.mic && !MK.mic.rec && performance.now() - MK.mic.down > 2500) { // микрофон «задумался» дольше 2,5 с — новое нажатие начинает заново
+    diag('restart-after-hang', Math.round(performance.now() - MK.mic.down) + 'ms');
     clearTimeout(MK.mic.watch); MK.mic.abandoned = true; MK.mic = null; mkMicUi(false);
+    if (MK.warm && MK.warm.pending) { MK.warm = null; }          // зависший запрос бросаем, спросим заново
   }
   if (MK.mic) {                                   // идёт запись или ждём микрофон
+    diag('press', { state: st, busy: MK.mic.rec ? 'rec' : 'wait' });
     if (MK.mic.rec && MK.mic.tap && !MK.mic.pressed) mkMicStop();   // второй тап — закончить
     return;
   }
-  if (st !== 'ask') return;
-  const m = MK.mic = { pressed: true, down: performance.now(), tap: false, chunks: [], token: MK.token, starting: true };
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { MK.mic = null; return mkTypeMode('unsupported'); }
-  mkMicUi(true); mkHint(t('makeover.micStarting'));
+  if (st !== 'ask') { diag('press', { state: st, ignored: 1 }); return; }
+  const m = MK.mic = { pressed: true, down: T0, tap: false, chunks: [], total: 0, token: MK.token, starting: true };
+  // 1) мгновенная реакция: кнопка «оживает», появляется «Готовлюсь слушать…»
+  mkMicUi(true); mkHint(t('makeover.micStarting')); try { navigator.vibrate && navigator.vibrate(12); } catch (er) {}
+  const tFb = Math.round(performance.now() - T0);
+  const tm = { fb: tFb };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { MK.mic = null; mkMicUi(false); diag('no-getUserMedia', 'standalone=' + isStandalone()); return mkTypeMode('unsupported'); }
+  if (!window.MediaRecorder) { MK.mic = null; mkMicUi(false); diag('no-MediaRecorder'); return mkTypeMode('unsupported'); }
+  const warmHit = !!(MK.warm && !MK.warm.pending && streamLive(MK.warm.stream));
+  diag('press', { state: st, ptr: e && e.pointerType, fbMs: tFb, warm: warmHit ? 'hit' : (MK.warm && MK.warm.pending ? 'pending' : 'none'), sa: isStandalone() ? 1 : 0, ac: AC ? AC.state : '-', speaking: ('speechSynthesis' in window) ? !!speechSynthesis.speaking : '-' });
   // сторож: если микрофон не включился за MK_START_MS (зависание iOS PWA) — не держим кнопку занятой, предлагаем написать словами
   m.watch = setTimeout(() => {
     if (MK.mic !== m || m.rec) return;
+    diag('watchdog', 'microphone did not start in ' + MK_START_MS + 'ms');
     MK.mic = null; m.abandoned = true; mkMicUi(false);
     if (m.token === MK.token) mkTypeMode('slow');
   }, MK_START_MS);
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }   // без ограничений: меньше причин для отказа на iOS
-  catch (err) {
+  // 2) поток: готовый «тёплый» или (первый раз / после сбоя) новый запрос
+  let stream = null, w = null;
+  if (warmHit) { stream = MK.warm.stream; w = MK.warm; micActive(stream); tm.stream = 0; diag('warm-hit', 'reused stream, 0ms'); }
+  else {
+    micQuiet();                       // всё приложение замолкает до запроса микрофона
+    w = micWarm('press'); const t1 = performance.now();
+    if (!w) { clearTimeout(m.watch); MK.mic = null; mkMicUi(false); return mkTypeMode('unsupported'); }
+    stream = await w.p;
+    tm.stream = Math.round(performance.now() - t1);
     clearTimeout(m.watch);
-    if (MK.mic === m) { MK.mic = null; mkMicUi(false); return mkTypeMode(err && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'fail'); }
-    return;
+    if (!stream) {
+      const err = w.err; diag('gum-error', Object.assign(errInfo(err), { ms: Math.round(performance.now() - T0) }));
+      if (MK.mic === m) { MK.mic = null; mkMicUi(false); return mkTypeMode(err && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'fail'); }
+      return;
+    }
+    if (MK.mic !== m || m.token !== MK.token) { diag('stream-kept-idle', 'screen closed or watchdog fired'); if (MK.warm && MK.warm.stream === stream) micIdle(stream); else mkStopTracks(stream); return; }
+    micActive(stream);
+    diag('gum-ok', { fromPressMs: Math.round(performance.now() - T0), gumMs: w.ms, tracks: trackInfo(stream), pressed: m.pressed });
   }
   clearTimeout(m.watch);
-  if (MK.mic !== m || m.token !== MK.token) { mkStopTracks(stream); return; } // экран закрыли или сработал сторож
-  m.stream = stream;
-  let rec;
+  m.stream = stream; m.warm = !!(MK.warm && MK.warm.stream === stream);
+  let rec; const tR = performance.now();
   try { const mime = mkPickMime(); rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
-  catch (err) { try { rec = new MediaRecorder(stream); } catch (e2) { mkStopTracks(stream); MK.mic = null; mkMicUi(false); return mkTypeMode('fail'); } }
+  catch (err) { diag('recorder-error', errInfo(err)); try { rec = new MediaRecorder(stream); } catch (e2) { diag('recorder-error-2', errInfo(e2)); micDone(m); MK.mic = null; mkMicUi(false); return mkTypeMode('fail'); } }
+  tm.rec = Math.round(performance.now() - tR);
   m.rec = rec; m.t0 = performance.now(); m.starting = false;
-  // палец уже отпущен (короткий тап или системное окно разрешения) → пишем до следующего нажатия
-  m.tap = !m.pressed;
-  rec.ondataavailable = ev => { if (ev.data && ev.data.size) m.chunks.push(ev.data); };
+  m.tap = !m.pressed;       // палец уже отпущен (короткий тап или окно разрешения) → пишем до следующего нажатия
+  rec.ondataavailable = ev => { const n = ev.data ? ev.data.size : -1; m.total += Math.max(0, n); diag('data', { size: n, type: ev.data && ev.data.type }); if (ev.data && ev.data.size) m.chunks.push(ev.data); };
+  rec.onerror = ev => diag('recorder-onerror', errInfo(ev && ev.error));
   rec.onstop = () => {
-    mkStopTracks(stream); clearTimeout(m.timer); clearInterval(m.tick);
-    if (m.discard || m.token !== MK.token) return;
-    const ms = performance.now() - m.t0, type = (rec.mimeType || (m.chunks[0] && m.chunks[0].type) || 'audio/mp4').split(';')[0];
+    micDone(m); clearTimeout(m.timer); clearInterval(m.tick);
+    const ms = Math.round(performance.now() - m.t0), type = (rec.mimeType || (m.chunks[0] && m.chunks[0].type) || 'audio/mp4').split(';')[0];
     const blob = new Blob(m.chunks, { type });
-    if (ms < MK_MIN_MS || blob.size < 600) { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.err.tooShort')); return; }
+    diag('rec-stop', { ms, chunks: m.chunks.length, total: m.total, blob: blob.size, type: rec.mimeType || type, discard: !!m.discard });
+    if (m.discard || m.token !== MK.token) return;
+    if (ms < MK_MIN_MS) { mkState('ask'); mkHint(t('makeover.micHold')); toast(t('makeover.err.tooShort')); return; }
+    if (blob.size < 600) { diag('empty-recording', blob.size); return mkTypeMode('silent'); }   // запись пустая: говорим об этом и даём писать словами
     mkTranscribe(blob, rec.mimeType || type);
   };
-  try { rec.start(); } catch (e2) { mkStopTracks(stream); MK.mic = null; mkMicUi(false); return mkTypeMode('fail'); }
-  try { SFX.pop(); } catch (e) {}
-  m.timer = setTimeout(() => mkMicStop(), MK_MAX_MS);
-  m.tick = setInterval(mkRecTime, 250);
+  const tS = performance.now();
+  try { rec.start(); } catch (err) { diag('start-error', errInfo(err)); micDone(m); MK.mic = null; mkMicUi(false); return mkTypeMode('fail'); }
+  tm.start = Math.round(performance.now() - tS); tm.total = Math.round(performance.now() - T0);
+  diag('rec-start', Object.assign({ state: rec.state, mime: rec.mimeType, pressed: m.pressed, tap: m.tap, warm: m.warm ? 1 : 0 }, { timingsMs: tm }));
+  m.timer = setTimeout(() => { diag('auto-stop', MK_MAX_MS + 'ms'); mkMicStop(); }, MK_MAX_MS);
+  m.tick = setInterval(mkMicTick, 250);
   mkState('listening'); mkMicUi(true); mkRecTime();
 }
+function mkMicTick() { mkRecTime(); }
+/* дорожки после записи: «тёплый» поток только глушим, одноразовый — закрываем */
+function micDone(m) { try { if (m.warm && MK.warm && MK.warm.stream === m.stream && streamLive(m.stream)) micIdle(m.stream); else mkStopTracks(m.stream); } catch (e) { mkStopTracks(m.stream); } }
 function mkMicStop() {
   const m = MK.mic; if (!m || !m.rec) return;
+  diag('stop', { ms: Math.round(performance.now() - m.t0), state: m.rec.state });
   MK.mic = null; clearTimeout(m.timer); clearInterval(m.tick);
-  try { if (m.rec.state !== 'inactive') m.rec.stop(); } catch (e) { mkStopTracks(m.stream); }
+  try { if (m.rec.state !== 'inactive') m.rec.stop(); } catch (e) { diag('stop-error', errInfo(e)); micDone(m); }
   mkMicUi(false);
   mkState('thinking');
+  // страховка: если iOS не прислал событие остановки, не висим на «Слушаю…» вечно
+  setTimeout(() => { if ($('#scr-makeover').dataset.state === 'thinking' && !m.sent && m.token === MK.token && !MK.busyUpload) { diag('stop-event-missing', m.rec.state); micDone(m); mkTypeMode('fail'); } }, 6000);
 }
-function mkMicUp() {
+function mkMicUp(ev) {
   const m = MK.mic; if (!m) return;
-  m.pressed = false;
+  m.pressed = false; diag('release', { type: ev && ev.type, rec: !!m.rec, tap: m.tap });
   if (!m.rec) return;                       // ещё ждём разрешение/поток — запись начнётся в режиме «нажми ещё раз»
   if (m.tap) return;                        // уже в режиме «нажми ещё раз»
   if (performance.now() - m.t0 < 450) { m.tap = true; mkRecTime(); return; } // короткий тап: пишем до следующего нажатия
@@ -2110,17 +2219,20 @@ function mkMicUp() {
 }
 function blobToDataUrl(b) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); }); }
 async function mkTranscribe(blob, mime) {
-  const tok = MK.token; mkState('thinking');
+  const tok = MK.token; mkState('thinking'); MK.busyUpload = true;
   try {
     let url = await blobToDataUrl(blob);
-    if (!/^data:audio\/[^;]+;(codecs=[^;]+;)?base64,/.test(url)) url = url.replace(/^data:[^,]*,/, 'data:' + (mime || 'audio/webm') + ';base64,');
+    if (!/^data:audio\/[^;]+;(codecs=[^;]+;)?base64,/.test(url)) url = url.replace(/^data:[^,]*,/, 'data:' + (mime || 'audio/mp4') + ';base64,');
+    diag('upload-start', { kb: Math.round(url.length / 1365), head: url.slice(0, 30) });
     const r = await api('/transcribe', { deviceId: S.deviceId, audio: url }, 45000);
+    diag('upload-ok', { status: 200, chars: (r.text || '').length, refused: !!r.refused, empty: !!r.empty });
     if (tok !== MK.token) return;
     MK.cost = { stt: r.cost || 0 };
     if (r.refused) return mkFail('refused');
     if (r.empty || !r.text) return mkFail('empty');
     mkSetText(r.text);
-  } catch (e) { if (tok === MK.token) mkFail(navigator.onLine === false ? 'offline' : (e.message === 'The user aborted a request.' || e.name === 'AbortError') ? 'timeout' : e.message); }
+  } catch (e) { diag('upload-error', { status: e.status, name: e.name, msg: String(e.message).slice(0, 100) }); if (tok === MK.token) mkFail(navigator.onLine === false ? 'offline' : (e.message === 'The user aborted a request.' || e.name === 'AbortError') ? 'timeout' : e.message); }
+  finally { MK.busyUpload = false; }
 }
 function mkSetText(txt, theme) {
   MK.text = String(txt || '').trim().slice(0, 200); MK.theme = theme || null;
@@ -2269,13 +2381,54 @@ function renderWardrobe() {
   });
   const dot = $('#wd-dot'); if (dot) dot.classList.toggle('hidden', wdPendingCount() === 0);
 }
+
+/* --- Экран «Диагностика микрофона» (Настройки, доступны только после удержания взрослым) --- */
+function diagFmt(e) { const d = new Date(e.t), p2 = n => String(n).padStart(2, '0'); return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + ' ' + e.ev + (e.d ? ' ' + e.d : ''); }
+function renderDiag() {
+  const env = [t('diag.env') + ': ' + APP_VER + ' · standalone=' + (isStandalone() ? 'yes' : 'no') + ' · getUserMedia=' + (navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? 'yes' : 'NO') + ' · MediaRecorder=' + (window.MediaRecorder ? 'yes' : 'NO') + ' · secure=' + (window.isSecureContext ? 'yes' : 'NO'), navigator.userAgent.slice(0, 160), ''];
+  const lines = diagLog.slice(-60).map(diagFmt);
+  const out = $('#diag-out'); out.textContent = env.concat(lines.length ? lines : [t('diag.empty')]).join('\n');
+  out.scrollTop = out.scrollHeight;
+}
+let diagTesting = false;
+async function micSelfTest() {
+  if (diagTesting) return; diagTesting = true;
+  const btn = $('#btn-diag-test'); btn.disabled = true;
+  try {
+    diag('selftest-start', { sa: isStandalone() ? 1 : 0, ac: AC ? AC.state : '-' }); renderDiag();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { diag('selftest-no-getUserMedia'); return; }
+    micQuiet();
+    const t0 = performance.now(); let stream;
+    try { stream = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true }), new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('no answer in 15 s'), { name: 'Timeout' })), 15000))]); }
+    catch (err) { diag('selftest-gum-error', Object.assign(errInfo(err), { ms: Math.round(performance.now() - t0) })); return; }
+    diag('selftest-gum-ok', { ms: Math.round(performance.now() - t0), tracks: trackInfo(stream) }); renderDiag();
+    if (!window.MediaRecorder) { diag('selftest-no-MediaRecorder'); mkStopTracks(stream); return; }
+    let rec, mime = mkPickMime();
+    try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (err) { diag('selftest-recorder-error', errInfo(err)); try { rec = new MediaRecorder(stream); } catch (e2) { diag('selftest-recorder-error-2', errInfo(e2)); mkStopTracks(stream); return; } }
+    const chunks = []; let total = 0;
+    rec.ondataavailable = ev => { const n = ev.data ? ev.data.size : -1; total += Math.max(0, n); diag('selftest-data', n); if (ev.data && ev.data.size) chunks.push(ev.data); };
+    const done = new Promise(ok => { rec.onstop = ok; rec.onerror = ev => { diag('selftest-onerror', errInfo(ev && ev.error)); ok(); }; });
+    try { rec.start(); } catch (err) { diag('selftest-start-error', errInfo(err)); mkStopTracks(stream); return; }
+    diag('selftest-recording', { state: rec.state, mime: rec.mimeType }); renderDiag();
+    await new Promise(r => setTimeout(r, 2000));
+    try { rec.stop(); } catch (err) { diag('selftest-stop-error', errInfo(err)); }
+    await Promise.race([done, new Promise(r => setTimeout(r, 4000))]);
+    mkStopTracks(stream);
+    const blob = new Blob(chunks, { type: (rec.mimeType || mime || 'audio/mp4').split(';')[0] });
+    diag('selftest-result', { chunks: chunks.length, total, blob: blob.size, type: blob.type, verdict: blob.size > 1500 ? 'OK, the recording has sound data' : 'EMPTY recording' });
+  } catch (e) { diag('selftest-exception', errInfo(e)); }
+  finally { diagTesting = false; btn.disabled = false; renderDiag(); }
+}
 function initMakeover() {
   const mic = $('#btn-mk-mic');
   mic.addEventListener('pointerdown', mkMicDown);
   // отпускание ловим на всём окне: на iOS pointerup иногда приходит не на кнопку, а pointercancel — при системном окне разрешения
   window.addEventListener('pointerup', mkMicUp); window.addEventListener('pointercancel', mkMicUp);
-  mic.addEventListener('touchstart', ev => { if (ev.cancelable) ev.preventDefault(); }, { passive: false }); // без долгого нажатия с меню iOS
   mic.addEventListener('contextmenu', ev => ev.preventDefault());
+  $('#btn-open-diag').onclick = () => { SFX.click(); show('scr-diag'); };
+  $('#btn-diag-test').onclick = () => micSelfTest();
+  $('#btn-diag-clear').onclick = () => { diagLog = []; try { localStorage.removeItem(DIAG_LS); } catch (e) {} renderDiag(); };
+  $('#btn-diag-send').onclick = async () => { const ok = await diagFlush(true); toast(t(ok ? 'diag.sent' : 'diag.sendFail')); };
   $('#btn-mk-back').onclick = () => {
     const st = $('#scr-makeover').dataset.state;
     if (st === 'transcript') { mkState('ask'); mkHint(t('makeover.micHold')); } else mkLeave();
@@ -2442,7 +2595,7 @@ function init() {
   if (go) { try { const u = new URL(location.href); ['go', 'sid', 'from'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) {} }
   route(go);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') { navigator.serviceWorker.addEventListener('message', onSwMessage); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { ac(); try { if ('speechSynthesis' in window && speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {} if (S.active) { route(); restoreFromServer(); } refreshPushUi(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { micRelease(); } catch (e) {} } if (document.visibilityState === 'visible') { ac(); try { if ('speechSynthesis' in window && speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {} if (S.active) { route(); restoreFromServer(); } refreshPushUi(); } });
   syncPush().then(() => { if (S.onboarded) restoreFromServer(); });
   };
   migrateDemoPet().then(after).catch(after);

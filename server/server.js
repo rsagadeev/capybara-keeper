@@ -570,6 +570,28 @@ async function startHouse(req, res, b) {
   }).finally(() => { restyleRunning--; setTimeout(() => makeoverJobs.delete(job.id), RESTYLE.keepMs).unref(); });
   return sendJson(res, 200, { ok: true, id: job.id });
 }
+/* --- v0.9.27: диагностика микрофона с телефона. Без персональных данных: короткий id устройства, версия, строка UA, шаги записи.
+   Пишется в stdout (видно в логах Render) и в кольцевой буфер на 200 событий; читать буфер можно через GET /api/diag?key=… (нужна переменная DIAG_KEY). --- */
+const diagRing = []; const diagHits = new Map();
+function diagAllowed(ip) {
+  const now = Date.now(); let h = diagHits.get(ip); if (!h || now - h.t > 60000) { h = { t: now, n: 0 }; diagHits.set(ip, h); }
+  if (diagHits.size > 5000) for (const [k, v] of diagHits) if (now - v.t > 60000) diagHits.delete(k);
+  return ++h.n <= 120;
+}
+const diagClean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n);
+function diagIngest(req, res, b) {
+  if (!diagAllowed(clientIp(req))) return sendJson(res, 429, { error: 'busy' });
+  const evs = Array.isArray(b.events) ? b.events.slice(0, 40) : [];
+  const dev = b.deviceId.slice(0, 6), head = { v: diagClean(b.v, 12), sa: b.standalone ? 1 : 0, ua: diagClean(b.ua, 160) };
+  evs.forEach((e, i) => {
+    if (!e || typeof e !== 'object') return;
+    const rec = { at: Number(e.t) || Date.now(), dev, ev: diagClean(e.ev, 40), d: diagClean(typeof e.d === 'string' ? e.d : JSON.stringify(e.d), 300) };
+    if (i === 0) Object.assign(rec, head);
+    diagRing.push(rec); if (diagRing.length > 200) diagRing.shift();
+    log('diag', dev, rec.ev, rec.d, i === 0 ? JSON.stringify(head) : '');
+  });
+  return sendJson(res, 200, { ok: true, n: evs.length });
+}
 const AUDIO_RE = /^data:audio\/(mp4|x-m4a|m4a|aac|mpeg|mp3|webm|ogg|wav|x-wav|wave)(?:;codecs=[A-Za-z0-9.,=-]+)?;base64,([A-Za-z0-9+/=]+)$/;
 const audioExt = { mp4: 'm4a', 'x-m4a': 'm4a', m4a: 'm4a', aac: 'aac', mpeg: 'mp3', mp3: 'mp3', webm: 'webm', ogg: 'ogg', wav: 'wav', 'x-wav': 'wav', wave: 'wav' };
 async function startTranscribe(req, res, b) {
@@ -805,6 +827,10 @@ async function api(req, res, url) {
     if (j.status === 'error') return sendJson(res, 200, { status: 'error', error: j.error || 'failed' });
     return sendJson(res, 200, { status: 'pending', age: Date.now() - j.at });
   }
+  if (req.method === 'GET' && p === '/api/diag') {
+    const key = process.env.DIAG_KEY; if (!key || url.searchParams.get('key') !== key) return sendJson(res, 404, { error: 'not-found' });
+    return sendJson(res, 200, { events: diagRing });
+  }
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'method' });
   let b; try { b = await readBody(req, p === '/api/restyle' || p === '/api/makeover' ? RESTYLE.maxBody : p === '/api/transcribe' ? 2.2 * 1024 * 1024 : undefined); } catch (e) { return sendJson(res, 400, { error: e.message }); }
   if (!okId(b.deviceId)) return sendJson(res, 400, { error: 'deviceId' });
@@ -815,6 +841,7 @@ async function api(req, res, url) {
     log('subscribed', b.deviceId.slice(0, 6), new URL(s.endpoint).host);
     return sendJson(res, 200, { ok: true });
   }
+  if (p === '/api/diag') return diagIngest(req, res, b);
   if (p === '/api/restyle') return await startRestyle(req, res, b);
   if (p === '/api/makeover') return await startMakeover(req, res, b);
   if (p === '/api/house') return await startHouse(req, res, b);

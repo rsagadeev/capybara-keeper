@@ -46,7 +46,7 @@ window.LOCALES.en = {
   makeover: {
     pill: 'Make me over!', title: 'How should I look?', lead: 'Press the button and tell me!', say: 'Tell me how I should look!', micAria: 'Talk',
     micHold: 'Press, hold and talk', listening: 'Listening… let go when you are done', listeningTap: 'Listening… tap again when you are done',
-    permHint: 'Microphone is on. Now press and hold the button.', micStarting: 'Turning on the microphone…', recTap: 'Recording {s} — tap again when you are done', recHold: 'Recording {s} — let go when you are done',
+    permHint: 'Microphone is on. Now press and hold the button.', micStarting: 'Getting ready to listen…', recTap: 'Recording {s} — tap again when you are done', recHold: 'Recording {s} — let go when you are done',
     type: 'Type it instead', typePh: 'For example: Minecraft style, rocker clothes', typeGo: 'Done',
     thinking: 'Listening to what you said…', heard: 'I heard:', redo: 'Again', go: 'Transform!', need: 'You need {n} more ⭐ — earn them by bringing the phone back on time!', spent: 'Spent {n} ⭐', stars: '{n} ⭐',
     chips: ['Minecraft', 'Rocker', 'Astronaut', 'Princess', 'Big house'],
@@ -57,7 +57,7 @@ window.LOCALES.en = {
     applyHold: 'Grown-up: hold for 2 seconds to switch it on', again: 'Try something else', later: 'Maybe later', left: 'Makeovers left today: {n}',
     refused: "Let's think of something else!",
     err: { failed: "That didn't work. Let's try again!", limit: "There are too many makeovers right now. Try again in a little while.", busy: 'The wizard is busy right now. Try again in a minute.', timeout: 'The magic took too long. Try again?', offline: 'No internet — the makeover has to wait.', off: 'Makeovers are not available yet.', empty: "I didn't hear anything. Let's try again!", tooShort: 'That was too short — hold the button while you talk.' },
-    mic: { denied: 'The microphone is not allowed. You can type it instead — ask a grown-up to help.', unsupported: "The microphone doesn't work here. You can type it instead — ask a grown-up to help.", fail: "Couldn't start the microphone. You can type it instead.", slow: "The microphone is taking too long. You can type it instead — or try the button again." },
+    mic: { denied: 'The microphone is not allowed. You can type it instead — ask a grown-up to help.', unsupported: "The microphone doesn't work here. You can type it instead — ask a grown-up to help.", fail: "Couldn't start the microphone. You can type it instead.", silent: 'The microphone recorded nothing. Check that the microphone is allowed in the iPhone settings, or type it instead.', slow: "The microphone is taking too long. You can type it instead — or try the button again." },
     mode: { outfit: 'Outfit', house: 'House' },
     house: {
       lead: 'What house do you want? Pick one or tell me!', say: 'Tell me where I should live!', typePh: 'For example: a castle with little flags', go: 'Build it!',
@@ -281,6 +281,10 @@ window.LOCALES.en = {
     csvS: ['date', 'start', 'minutes_planned', 'minutes_actual', 'context', 'test', 'returned', 'delay_sec', 'on_time', 'star', 'conflict_0_5', 'mission', 'category', 'mission_done', 'offline_play', 'notes'],
     csvD: ['date', 'phase', 'phone_requests', 'tantrums', 'max_intensity_0_5', 'sessions', 'notes'],
     fileS: 'capybara-sessions', fileD: 'capybara-days',
+  },
+  diag: {
+    open: 'Microphone diagnostics', title: 'Microphone diagnostics', lead: 'For a grown-up. This shows what the microphone did on this phone. Take a screenshot of this screen and send it to the developer.',
+    test: 'Test the microphone (2 seconds)', testing: 'Speak… testing', send: 'Send the log to the server', sent: 'Log sent', sendFail: 'Could not send the log', clear: 'Clear', empty: 'The log is empty. Tap “Test the microphone” or try the microphone in the game.', env: 'Device'
   },
   settings: {
     title: 'Settings', language: 'Language', petName: 'Pet name', pet: 'Pet', photo: 'Photograph your own toy', photoChange: 'Change photo', photoGallery: 'Choose a photo from the gallery', photoRestore: 'Back to plush Capy', photoTitle: 'Your own toy', photoLead: 'The capybara on the screen will become your real toy: she will blink, yawn and play with your child.', photoTips: 'Photograph the toy in daylight, fully in frame, on a plain light background. On iPhone you can open the camera or pick a photo from the library. Stars and history are kept.', remakeEyes: 'Mark the eyes again', remakeEyesHint: 'If the eyelids or glasses sit on the forehead, tap here and place two dots right on the pet’s eyes.', eyesSaved: 'New eye marks saved', demoRestored: 'Plush Capy is back. Stars and history are still here.', newPhoto: 'Photograph your toy', voice: 'Pet voice', sound: 'Sounds', testVoice: 'Test the voice', noVoice: "This browser can't speak", voiceSilent: 'Capy is silent. Turn off Silent Mode (the switch on the left of the iPhone) and try again.', silentHint: 'On iPhone, turn off Silent Mode to hear Capy.',

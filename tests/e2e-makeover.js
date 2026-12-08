@@ -146,7 +146,7 @@ let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
     check((await st()).looks.length === 2, 'при отказе ничего не сохраняется');
     await shot('12-refused');
     // ---------- 6. микрофон запрещён → ввод текстом ----------
-    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })); });
+    await p.evaluate(() => { micRelease(); navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })); });
     await p.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2); await p.mouse.down(); await sleep(300); await p.mouse.up(); await sleep(400);
     check(await p.locator('#mk-type-form').isVisible() && (await p.textContent('#mk-mic-hint')) === await T('makeover.mic.denied'), 'микрофон запрещён → понятная подсказка и поле для ввода');
     await shot('13-mic-denied');
