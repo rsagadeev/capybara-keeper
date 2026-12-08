@@ -634,8 +634,8 @@ async function startTranscribe(req, res, b) {
 const LB_GAMES = {
   // скорость машины/корзины по уровням и длина уровня — как в arcade.js; perSpawn — минимальный интервал между «спавнами»,
   // perSpawnItems — сколько предметов можно собрать за один «спавн» (в гонках в ряду бывает 2 предмета)
-  race: { speeds: [.40, .52, .66, .82, .98, 1.12], every: 28, add: 0, perSpawn: .75, perSpawnItems: 1.4, distK: 6, starShare: .5 },
-  catch: { speeds: [.28, .36, .46, .58, .70, .82], every: 24, add: .7, perSpawn: .85, perSpawnItems: 1.1, distK: 0, starShare: .4 },
+  race: { speeds: [.40, .52, .66, .82, .98, 1.12, 1.26, 1.40], every: 28, add: 0, perSpawn: .75, perSpawnItems: 1.4, distK: 6, starShare: .5 },
+  catch: { speeds: [.28, .36, .46, .58, .70, .82, .94, 1.06], every: 24, add: .7, perSpawn: .85, perSpawnItems: 1.1, distK: 0, starShare: .4 },
 };
 const LB = {
   top: 10, maxPerGame: 1000, cacheMs: 4000,

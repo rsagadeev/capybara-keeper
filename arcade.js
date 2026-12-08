@@ -99,7 +99,7 @@ function initArcade() {
 }
 
 /* ================= a) Гонки (v0.9.2: руль наклоном по умолчанию; уровни, сердца, рекорды) ================= */
-const RACE_SPEEDS = [.40, .52, .66, .82, .98, 1.12];
+const RACE_SPEEDS = [.40, .52, .66, .82, .98, 1.12, 1.26, 1.40];   // v0.9.28: 8 уровней — 7 и 8 быстрее шестого
 const RACE_LEVEL_SECS = 28;
 const RACE_CARROT = 15, RACE_STAR = 40;
 const RACE_EMOJIS = ['👨', '👩', '🧒', '👧', '👦', '👴', '👵', '🐶', '🐱', '🦄', '⭐', '🎮', '🚗', '👑', '🦊', '🐻'];
@@ -238,12 +238,15 @@ function gameRace(host) {
   try { screen.orientation && screen.orientation.addEventListener('change', onOrientChange); } catch (e) {}
   window.addEventListener('resize', C.fit);
 
+  let raceNextSpawn = 0;
   const KINDS = ['cone', 'puddle', 'log', 'carrot', 'carrot', 'carrot', 'star'];
   function spawn() {
     const free = [-1, 0, 1]; let n = Math.random() < .35 ? 2 : 1;
     const lanes = free.sort(() => Math.random() - .5).slice(0, n);
     lanes.forEach((ln, i) => { let k = pick(KINDS); if (i === 1 && ['cone', 'puddle', 'log'].includes(k)) k = 'carrot'; st.objs.push({ lane: ln, z: 1, k }); });
     if (Math.random() < .6) st.objs.push({ lane: pick([-2.3, 2.3]), z: 1, k: 'tree', deco: true });
+    // v0.9.28: на уровнях 7–8 (быстрее) следующая волна появляется чуть позже — расстояние между рядами растёт, чтобы успеть перестроиться
+    raceNextSpawn = rnd(.75, 1.15) * (1 + .25 * Math.max(0, st.level - 6));
   }
   function drawObj(o, x, y, s) {
     g.save(); g.translate(x, y);
@@ -455,7 +458,7 @@ function gameRace(host) {
       if (st.bump > 0) st.bump -= dt;
       const sp = st.speed * (st.bump > 0 ? .55 : 1);
       st.dist += dt * sp * 6; st.lane = lerp(st.lane, st.target, Math.min(1, dt * 9));
-      st.spawn -= dt * sp; if (st.spawn <= 0) { spawn(); st.spawn = rnd(.75, 1.15); }
+      st.spawn -= dt * sp; if (st.spawn <= 0) { raceNextSpawn = 0; spawn(); st.spawn = raceNextSpawn || rnd(.75, 1.15); }
       for (const o of st.objs) {
         o.z -= dt * sp * .42;
         if (!o.deco && !o.done && o.z < .05 && o.z > -.03 && Math.abs(o.lane - st.lane) < .5) {
@@ -678,7 +681,7 @@ function wearDressOutfit(outfit) {
 }
 
 /* ================= «Капибара ловит» (v0.9.9): ловля фруктов, герой — текущая картинка питомца ребёнка ================= */
-const CATCH_SPEEDS = [.28, .36, .46, .58, .70, .82];
+const CATCH_SPEEDS = [.28, .36, .46, .58, .70, .82, .94, 1.06];   // v0.9.28: 8 уровней — 7 и 8 быстрее шестого
 const CATCH_LEVEL_SECS = 24;
 const CATCH_FRUIT = 15, CATCH_STAR = 40;
 const CATCH_KINDS = ['carrot', 'orange', 'tangerine'];
@@ -1119,12 +1122,12 @@ function gameCatch(host) {
     if (st.hop > 0) st.hop = Math.max(0, st.hop - dt * 3.6);
     if (st.phase === 'run' && !st.ended) {
       st.driveT += dt;
-      while (st.level < CATCH_SPEEDS.length && st.driveT >= st.level * CATCH_LEVEL_SECS) setLevel(st.level + 1, true);
+      while (st.level < CATCH_SPEEDS.length && st.driveT >= st.level * (api.levelSecs || CATCH_LEVEL_SECS)) setLevel(st.level + 1, true);
       st.speed = CATCH_SPEEDS[st.level - 1];
       const maxItems = st.level >= 4 ? 2 : 1;
       st.spawn -= dt;
       if (st.spawn <= 0 && st.items.filter(it => !it.done && it.phase === 'roll').length < maxItems) {
-        spawn(); st.spawn = rnd(.85, 1.35) / (0.7 + st.speed);
+        spawn(); st.spawn = rnd(.85, 1.35) / (0.7 + st.speed) * (1 + .25 * Math.max(0, st.level - 6));   // v0.9.28: на уровнях 7–8 пауза между предметами чуть больше
       }
       if (st.bunny > 0) {
         st.bunnyIn -= dt; if (st.bunnyIn <= 0) { st.bunny = 0; st.bunnyNext = rnd(8, 16); }
