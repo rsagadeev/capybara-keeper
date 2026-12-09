@@ -159,7 +159,7 @@ function lbBindTabs(host, game) {
   if (lbTab === 'world') { box.querySelectorAll('.lb-pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== 'world')); lbRenderWorld(box.querySelector('.lb-pane[data-pane="world"]'), game); }
 }
 function lbRowHtml(x, mine) {
-  const av = x.av || (mine && lbHasOwnToy() ? lbKidAvSrc() : assetUrl('capa64.webp')); // своя строка без аватарки на сервере — берём игрушку с телефона
+  const av = (x.av && typeof apiAbs === 'function' ? apiAbs(x.av) : x.av) || (mine && lbHasOwnToy() ? lbKidAvSrc() : assetUrl('capa64.webp')); // своя строка без аватарки на сервере — берём игрушку с телефона
   return '<li class="lb-row' + (mine ? ' me' : '') + '" data-id="' + lbEsc(x.id) + '"><b class="lb-rk">' + x.r + '</b><img class="lb-av" src="' + lbEsc(av) + '" alt="" width="34" height="34"><span class="lb-fl" aria-hidden="true">' + lbFlag(x.c) + '</span><span class="lb-nm">' + lbEsc(x.n) + '</span><span class="lb-sc">' + x.s + '</span></li>';
 }
 function lbMsg(pane, html, retry) {

@@ -95,7 +95,7 @@ function initArcade() {
   $('#btn-wait-capy').onclick = () => { SFX.boing(); openArcade(); };
   $('#btn-arc-back').onclick = () => { SFX.click(); backToChoice(); };
   $('#btn-game-back').onclick = () => { SFX.click(); openArcade(); };
-  holdable($('#btn-arc-adult'), () => show('scr-parent'));
+  holdable($('#btn-arc-adult'), () => parentGate(() => show('scr-parent')));
 }
 
 /* ================= a) Гонки (v0.9.2: руль наклоном по умолчанию; уровни, сердца, рекорды) ================= */
@@ -314,14 +314,14 @@ function gameRace(host) {
     st.level = L; st.speed = RACE_SPEEDS[L - 1];
     if (up && toast !== false) {
       const msg = L >= max ? t('arcade.race.maxSpeed', { n: L }) : t('arcade.race.levelUp', { n: L });
-      arcSay(host, msg, 2200); SFX.chime();
+      arcSay(host, msg, 2200); SFX.chime(); if (typeof nativeHaptic === 'function') nativeHaptic('success');
       hud.classList.add('lvl-pop'); setTimeout(() => hud.classList.remove('lvl-pop'), 700);
     }
   }
   function crash() {
     if (st.phase !== 'run' || st.bump > 0 || st.ended) return false;
     st.bump = .7; st.hits++; st.hearts = Math.max(0, st.hearts - 1);
-    SFX.boing(); arcSay(host, pick(tv('arcade.race.bump') || ['Ой!']), 1400);
+    SFX.boing(); if (typeof nativeHaptic === 'function') nativeHaptic('heavy'); arcSay(host, pick(tv('arcade.race.bump') || ['Ой!']), 1400);
     if (st.hearts <= 0) { st.ended = true; setTimeout(() => { if (ARC.id === 'race') finish(); }, 800); }
     return true;
   }
@@ -799,7 +799,7 @@ function gameCatch(host) {
     st.level = L; st.speed = CATCH_SPEEDS[L - 1];
     if (up && toast !== false) {
       const msg = L >= max ? t('arcade.catch.maxSpeed', { n: L }) : t('arcade.catch.levelUp', { n: L });
-      arcSay(host, msg, 2200); SFX.chime();
+      arcSay(host, msg, 2200); SFX.chime(); if (typeof nativeHaptic === 'function') nativeHaptic('success');
       hud.classList.add('lvl-pop'); setTimeout(() => hud.classList.remove('lvl-pop'), 700);
     }
   }

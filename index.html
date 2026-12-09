@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FAFBFC">
 <script>
-window.APP_VERSION = 'v0.9.28';
+window.APP_VERSION = 'v0.9.29';
 (function () {
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:' || window.CAPY_NATIVE_BUILD) return; // в приложении из магазина файлы уже внутри
   var ver = window.APP_VERSION;
   var hadController = !!navigator.serviceWorker.controller;
   if (hadController) {
@@ -674,6 +674,7 @@ window.APP_VERSION = 'v0.9.28';
       <div class="card col gap">
         <button class="btn" id="btn-export-json"><i class="ic" data-icon="download"></i><span data-i18n="settings.backup"></span></button>
         <button class="btn danger" id="btn-reset"><i class="ic" data-icon="trash"></i><span data-i18n="settings.reset"></span></button>
+        <div class="legal-links"><a id="lnk-privacy" href="/privacy" target="_blank" rel="noopener" data-i18n="legal.privacy"></a><span>·</span><a id="lnk-terms" href="/terms" target="_blank" rel="noopener" data-i18n="legal.terms"></a></div>
       </div>
       <p class="small-text center-text" data-i18n="app.version"></p>
     </div>
@@ -765,6 +766,17 @@ window.APP_VERSION = 'v0.9.28';
       <button class="btn link" id="gate-cancel" data-i18n="common.cancel"></button>
     </div>
   </div>
+  <div class="modal hidden" id="pgate">
+    <div class="modal-card col gap center">
+      <h3 data-i18n="pgate.title"></h3>
+      <p class="small-text" id="pgate-lead" data-i18n="pgate.lead"></p>
+      <div class="pgate-q" id="pgate-q"></div>
+      <input id="pgate-in" class="pgate-in" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="3" aria-labelledby="pgate-q">
+      <div class="pgate-err" id="pgate-err"></div>
+      <button class="btn primary" id="pgate-ok" data-i18n="pgate.ok"></button>
+      <button class="btn link" id="pgate-cancel" data-i18n="common.cancel"></button>
+    </div>
+  </div>
   <div class="toast hidden" id="toast"></div>
   <div id="fx-layer"></div>
 </div>
@@ -772,6 +784,7 @@ window.APP_VERSION = 'v0.9.28';
 <script src="locales/en.js?v=v0.9.1"></script>
 <script src="i18n.js?v=v0.9.1"></script>
 <script src="icons.js?v=v0.9.1"></script>
+<script src="native.js?v=v0.9.1"></script>
 <script src="app.js?v=v0.9.1"></script>
 <script src="games.js?v=v0.9.1"></script>
 <script src="arcade.js?v=v0.9.1"></script>

@@ -1060,3 +1060,9 @@ p{margin:0} .lead{font-size:16px;line-height:1.45;text-align:center;color:var(--
 .mk-mic.starting .ic{opacity:.45}
 .mk-mic.starting::after{content:"";position:absolute;inset:14px;border-radius:50%;border:5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:mkSpin .8s linear infinite;pointer-events:none}
 #scr-makeover .mk-mic-hint{min-height:22px}
+/* v0.9.29: родительский замок (пример на умножение) */
+#pgate .pgate-q{font-size:28px;font-weight:800;margin:6px 0}
+#pgate .pgate-in{font-size:28px;text-align:center;width:120px;padding:10px;border-radius:14px;border:2px solid #E4EAF0;font-family:inherit}
+#pgate .pgate-err{min-height:20px;color:#D9534F;font-weight:700}
+.legal-links{display:flex;gap:8px;justify-content:center;font-size:14px;margin-top:4px}.legal-links a{color:#6B7A8C}
+.native #play-hint .app-row{display:none!important}

@@ -3,6 +3,8 @@ window.LOCALES = window.LOCALES || {};
 window.LOCALES.en = {
   meta: { name: 'English', speech: 'en-US', locale: 'en-US', title: 'Capybara' },
   app: { name: 'Capybara', slogan: 'From Screen Time to Play Time', defaultPet: 'Capy', version: "Your child's data stays on this phone; the server knows session times for notifications and, if the world leaderboard is on (you can turn it off in settings), a first name, country flag, a tiny toy picture and the best score. A toy photo is sent once to our server and OpenAI to draw its plush version, and is not stored. Version 0.9.0" },
+  pgate: { title: 'Grown-ups only', lead: 'To open the settings, solve the sum and type the answer in digits.', aiLead: 'For grown-ups: to draw a new outfit or house, the app sends the child’s wish (voice or text) and the toy picture to our server and to OpenAI. Nothing is kept and the child’s name is not sent. If you agree, solve the sum.', q: 'What is {a} × {b}?', ok: 'Open', wrong: 'Not quite. Please ask a grown-up.' },
+  legal: { privacy: 'Privacy policy', terms: 'Terms of use' },
   common: { next: 'Next →', done: 'Done', cancel: 'Cancel', back: 'Back', yes: 'Yes', no: 'No', dunno: "Don't know", later: 'Later', skip: 'Skip', save: 'Save', holdHint: 'Hold for 2 seconds', forAdults: 'For grown-ups', forAdult: 'For grown-ups', min: '{n} min', minShort: 'min', sec: '{n} s' },
   welcome: {
     lead: 'Capybara helps your child end phone time calmly and move on to real-world play.',

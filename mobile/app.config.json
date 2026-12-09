@@ -1,0 +1,7 @@
+{
+  "appId": "com.capybarakeeper.app",
+  "appName": "Capybara",
+  "apiBase": "https://capybara-keeper-app.onrender.com",
+  "versionName": "0.9.29",
+  "versionCode": 1
+}

@@ -1,0 +1,5 @@
+/* Тексты разрешений iOS — английский */
+"CFBundleDisplayName" = "Capybara";
+"NSMicrophoneUsageDescription" = "The microphone is used only while your child holds the mic button to say how the capybara should look. The recording is turned into text and not stored.";
+"NSCameraUsageDescription" = "The camera is used to take a photo of your child’s toy so it can become their capybara pet.";
+"NSPhotoLibraryUsageDescription" = "Choose a photo of your child’s toy so it can become their capybara pet.";

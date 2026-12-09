@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const KEY = 'capy.v1';
 const URLP = new URLSearchParams(location.search);
-const APP_VER = window.APP_VERSION || 'v0.9.28';
+const APP_VER = window.APP_VERSION || 'v0.9.29';
 const assetUrl = path => path + (path.includes('?') ? '&' : '?') + 'v=' + APP_VER;
 const DEMO_ASSET = 'plush-v0.3.3';
 const DEMO_LAYOUT = { headTop: .1523, eyes: [{ x: 183 / 512, y: 160 / 512 }, { x: 317 / 512, y: 161 / 512 }], eyeR: 25 / 512, hatX: 250 / 512, lidColor: ['#C88E5A', '#9B673A'], kind: 'demo', asset: DEMO_ASSET };
@@ -53,7 +53,7 @@ function defaults() {
     settings: {
       voice: true, sound: true, graceSec: 60, minutes: 15, warnMin: 2, interimPush: true, ctx: 'home', age: 5, parentIdx: 0, gender: 'girl', mode: 'test',
       parents: null, lang: null, baselineStart: null, games: { feed: true, ball: true, bath: true, brush: true },
-      lbShow: true, lbName: '', // v0.9.23: мировая таблица рекордов — показ включён, имя ребёнка в таблице
+      lbShow: !window.CAPY_NATIVE, lbName: '', // v0.9.29: в приложении из магазина мировая таблица выключена, пока взрослый её не включит // v0.9.23: мировая таблица рекордов — показ включён, имя ребёнка в таблице
     },
     push: { ok: false }, vapid: null,
     stars: 0, starsEarned: 0,
@@ -178,6 +178,12 @@ function diagFlush(all) {
 window.addEventListener('error', ev => diag('js-error', (ev.message || '') + ' @' + String(ev.filename || '').split('/').pop() + ':' + (ev.lineno || 0)));
 window.addEventListener('unhandledrejection', ev => diag('promise-rejection', ev.reason && (ev.reason.name || '') + ' ' + (ev.reason.message || ev.reason)));
 /* пока идёт запись, приложение молчит: на iPhone звук (озвучка, сигналы, Web Audio) во время записи даёт пустую запись или отказ микрофона */
+/* v0.9.29: нативная оболочка (native.js). В браузере всё это — пустышки. */
+const IS_NATIVE = !!window.CAPY_NATIVE;
+const API_BASE = String(window.CAPY_API_BASE || '').replace(/\/$/, '');
+const apiAbs = u => (API_BASE && typeof u === 'string' && u.startsWith('/')) ? API_BASE + u : u;
+const nativeMic = () => (window.CapNative && CapNative.mic.available()) ? CapNative.mic : null;
+const nativeHaptic = k => { try { if (window.CapNative) CapNative.haptic(k); else if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} };
 function micBusy() { try { return !!(MK && MK.mic); } catch (e) { return false; } }
 function ac() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
@@ -392,6 +398,7 @@ function testPetVoice() {
 
 /* ================= Утилиты интерфейса ================= */
 function show(id) {
+  if (window.CapNative) { try { CapNative.onScreen(id); } catch (e) {} }
   if (id !== 'scr-makeover' && typeof micRelease === 'function' && typeof MK !== 'undefined') { try { micRelease(); } catch (e) {} }
   if (id !== 'scr-game' && typeof stopArcadeGame === 'function' && typeof ARC !== 'undefined' && ARC.id) stopArcadeGame(); // ушли из игры — останавливаем её
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
@@ -431,6 +438,22 @@ function placeToast(el, from) {
   }
   el.classList.add('toast-above');
   el.style.top = Math.max(8, fromR.top - appR.top - 10) + 'px';
+}
+/* v0.9.29: «родительский замок» для магазинов приложений (Apple 1.3 Kids, Google Families): после удержания —
+   пример на умножение, ответ вводится цифрами. В приложении из магазина включён всегда, в браузере — по ?pgate=1. */
+const PGATE_ON = IS_NATIVE || URLP.get('pgate') === '1';
+let pgateCb = null, pgateAns = 0;
+function parentGate(cb, leadKey) {
+  if (!PGATE_ON) return cb();
+  $('#pgate-lead').textContent = t(leadKey || 'pgate.lead');
+  const a = 3 + (Math.random() * 6 | 0), b = 4 + (Math.random() * 6 | 0); pgateAns = a * b; pgateCb = cb;
+  $('#pgate-q').textContent = t('pgate.q', { a, b }); $('#pgate-in').value = ''; $('#pgate-err').textContent = '';
+  $('#pgate').classList.remove('hidden'); setTimeout(() => { try { $('#pgate-in').focus(); } catch (e) {} }, 60);
+}
+function pgateCheck() {
+  const v = parseInt(String($('#pgate-in').value).replace(/\D/g, ''), 10);
+  if (v === pgateAns) { $('#pgate').classList.add('hidden'); const cb = pgateCb; pgateCb = null; nativeHaptic('success'); cb && cb(); }
+  else { $('#pgate-err').textContent = t('pgate.wrong'); nativeHaptic('error'); setTimeout(() => $('#pgate').classList.add('hidden'), 900); pgateCb = null; }
 }
 function holdable(el, onDone, ms = HOLD_MS) {
   let t0 = 0, raf = 0, done = false;
@@ -1109,10 +1132,11 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.fl
 
 /* ================= Платформа, сервер и пуш-уведомления ================= */
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || URLP.get('standalone') === '1';
+const isStandalone = () => IS_NATIVE || navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || URLP.get('standalone') === '1';
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol !== 'file:';
-const needsInstall = () => IS_IOS && !isStandalone();
+const needsInstall = () => !IS_NATIVE && IS_IOS && !isStandalone();
 function pushStatus() {
+  if (IS_NATIVE) return S.push && S.push.native === 'on' ? 'on' : S.push && S.push.native === 'denied' ? 'denied' : (window.CapNative && CapNative.has('LocalNotifications')) ? 'off' : 'unsupported';
   if (needsInstall()) return 'install';
   if (!pushSupported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
@@ -1123,7 +1147,7 @@ let serverOffset = 0; // часы сервера минус часы телеф�
 async function api(p, body, timeout = 45000) {
   const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch('/api' + p, { method: body ? 'POST' : 'GET', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store' });
+    const r = await fetch(API_BASE + '/api' + p, { method: body ? 'POST' : 'GET', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; e.body = j; throw e; }
     return j;
@@ -1149,6 +1173,7 @@ async function ensureSubscription(reg, key, fresh = false) {
 }
 /* Вызывать ТОЛЬКО из нажатия: iOS спрашивает разрешение лишь в ответ на жест */
 async function enablePush() {
+  if (IS_NATIVE) { const r = await CapNative.notifyPermission(true); S.push = Object.assign({}, S.push, { native: r, ok: r === 'on' }); save(); if (r === 'on' && S.active) scheduleServer(); return r; }
   if (needsInstall()) return 'install';
   if (!pushSupported()) return 'unsupported';
   let perm = Notification.permission;
@@ -1161,6 +1186,7 @@ async function enablePush() {
 }
 /* При каждом запуске: если разрешение есть — обновляем подписку на сервере (он мог перезапуститься) */
 async function syncPush(fresh = false) {
+  if (IS_NATIVE) { try { await getConfig(); } catch (e) {} try { const r = await CapNative.notifyPermission(false); S.push = Object.assign({}, S.push, { native: r, ok: r === 'on' }); save(); } catch (e) {} refreshPushUi(); return; }
   try {
     const c = await getConfig();
     if (!pushSupported() || needsInstall() || Notification.permission !== 'granted') { if (S.push.ok) { S.push.ok = false; save(); } return; }
@@ -1170,6 +1196,11 @@ async function syncPush(fresh = false) {
   refreshPushUi();
 }
 async function sendTestPush(retry = true) {
+  if (IS_NATIVE) {
+    if (pushStatus() !== 'on') { const r = await enablePush(); if (r !== 'on') { renderNotify(r); return false; } }
+    const ok = await CapNative.schedule([{ at: Date.now() + 3000, title: t('notify.testTitle', { name: N() }), body: t('notify.testBody'), kind: 'test' }]);
+    toast(ok ? t('notify.testSent') : t('notify.testFail', { e: 'local' })); return ok;
+  }
   try {
     if (pushStatus() !== 'on') { const r = await enablePush(); if (r !== 'on') { renderNotify(r); return false; } }
     await api('/push-test', { deviceId: S.deviceId, msg: { title: t('notify.testTitle', { name: N() }), body: t('notify.testBody') } });
@@ -1235,16 +1266,24 @@ async function scheduleServer(tries = 0) {
   clearTimeout(schedTimer);
   try {
     const texts = pushTexts();
+    if (IS_NATIVE) nativeSchedule(a, texts);
     if (texts.ticks) texts.ticks = texts.ticks.map(tk => Object.assign({}, tk, { at: tk.at + serverOffset }));
     const r = await api('/session', Object.assign({ deviceId: S.deviceId, sid: a.id, startAt: a.start + serverOffset, warnAt: a.warnAt + serverOffset, endAt: a.end + serverOffset, minutes: a.minutes, meta: { ctx: a.ctx, test: !!a.test } }, texts));
-    if (S.active && S.active.id === a.id) { S.active.server = r.subscribed ? 'push' : 'nopush'; save(); }
-    if (!r.subscribed && pushStatus() === 'on' && tries < 2) { syncPush(true).then(() => { if (S.push.ok && S.active && S.active.id === a.id) scheduleServer(tries + 1); }); }
+    if (S.active && S.active.id === a.id) { S.active.server = (r.subscribed || (IS_NATIVE && pushStatus() === 'on')) ? 'push' : 'nopush'; save(); }
+    if (!IS_NATIVE && !r.subscribed && pushStatus() === 'on' && tries < 2) { syncPush(true).then(() => { if (S.push.ok && S.active && S.active.id === a.id) scheduleServer(tries + 1); }); }
   } catch (e) {
     if (S.active && S.active.id === a.id) { S.active.server = 'error'; save(); if (tries < 6 && Date.now() < a.end) schedTimer = setTimeout(() => scheduleServer(tries + 1), [3, 8, 15, 30, 30, 60][tries] * 1000); }
   }
   renderSessionBits();
 }
-function cancelServer(sid, reason) { if (!sid) return; api('/session/cancel', { deviceId: S.deviceId, sid, reason }).catch(() => {}); }
+function nativeSchedule(a, texts) {
+  if (pushStatus() !== 'on') return;
+  const items = (texts.ticks || []).map(tk => ({ at: tk.at, title: tk.title, body: tk.body, kind: tk.kind }));
+  if (a.warnAt && texts.warn) items.push({ at: a.warnAt, title: texts.warn.title, body: texts.warn.body, kind: 'warn' });
+  if (texts.end) items.push({ at: a.end, title: texts.end.title, body: texts.end.body, kind: 'end' });
+  CapNative.schedule(items.sort((x, y) => x.at - y.at)).then(ok => { if (ok && S.active && S.active.id === a.id) { S.active.server = 'push'; save(); renderSessionBits(); } });
+}
+function cancelServer(sid, reason) { if (IS_NATIVE && window.CapNative) CapNative.cancelAll(); if (!sid) return; api('/session/cancel', { deviceId: S.deviceId, sid, reason }).catch(() => {}); }
 /* Восстановление при открытии: localStorage + сервер */
 async function restoreFromServer() {
   try {
@@ -2011,6 +2050,8 @@ function mkSyncUi() {
 function mkAbort() { MK.token++; mkStopMic(true); clearInterval(mkStepT); }
 function openMakeover(mode) {
   if (!S.pet) return;
+  // v0.9.29: в версии из магазинов голос, фото и желание уходят в OpenAI только после согласия взрослого (один раз, за родительским замком)
+  if (PGATE_ON && !S.settings.aiConsent) return parentGate(() => { S.settings.aiConsent = Date.now(); save(); openMakeover(mode); }, 'pgate.aiLead');
   MK.token++; MK.text = ''; MK.draft = null; MK.theme = null; MK.draftHouse = null; MK.mode = mode === 'house' ? 'house' : 'outfit';
   mkStopMic(true);
   $('#mk-type-form').classList.add('hidden'); $('#btn-mk-type').classList.remove('hidden'); $('#mk-input').value = '';
@@ -2097,6 +2138,7 @@ function micRelease() {
   if (w.stream) { diag('warm-release'); if (!(MK.mic && MK.mic.stream === w.stream)) mkStopTracks(w.stream); }
 }
 function micWarm(why) {
+  if (nativeMic()) return null;       // в приложении поток браузера не нужен
   const w = MK.warm; if (w && (w.pending || streamLive(w.stream))) return w;
   if (w) MK.warm = null;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return null;
@@ -2135,12 +2177,13 @@ async function mkMicDown(e) {
   if (st !== 'ask') { diag('press', { state: st, ignored: 1 }); return; }
   const m = MK.mic = { pressed: true, down: T0, tap: false, chunks: [], total: 0, token: MK.token, starting: true };
   // 1) мгновенная реакция: кнопка «оживает», появляется «Готовлюсь слушать…»
-  mkMicUi(true); mkHint(t('makeover.micStarting')); try { navigator.vibrate && navigator.vibrate(12); } catch (er) {}
+  mkMicUi(true); mkHint(t('makeover.micStarting')); nativeHaptic('light');
+  const NAT = nativeMic();          // v0.9.29: в приложении для App Store / Google Play — нативный диктофон
   const tFb = Math.round(performance.now() - T0);
   const tm = { fb: tFb };
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { MK.mic = null; mkMicUi(false); diag('no-getUserMedia', 'standalone=' + isStandalone()); return mkTypeMode('unsupported'); }
-  if (!window.MediaRecorder) { MK.mic = null; mkMicUi(false); diag('no-MediaRecorder'); return mkTypeMode('unsupported'); }
-  const warmHit = !!(MK.warm && !MK.warm.pending && streamLive(MK.warm.stream));
+  if (!NAT && (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)) { MK.mic = null; mkMicUi(false); diag('no-getUserMedia', 'standalone=' + isStandalone()); return mkTypeMode('unsupported'); }
+  if (!NAT && !window.MediaRecorder) { MK.mic = null; mkMicUi(false); diag('no-MediaRecorder'); return mkTypeMode('unsupported'); }
+  const warmHit = !NAT && !!(MK.warm && !MK.warm.pending && streamLive(MK.warm.stream));
   diag('press', { state: st, ptr: e && e.pointerType, fbMs: tFb, warm: warmHit ? 'hit' : (MK.warm && MK.warm.pending ? 'pending' : 'none'), sa: isStandalone() ? 1 : 0, ac: AC ? AC.state : '-', speaking: ('speechSynthesis' in window) ? !!speechSynthesis.speaking : '-' });
   // сторож: если микрофон не включился за MK_START_MS (зависание iOS PWA) — не держим кнопку занятой, предлагаем написать словами
   m.watch = setTimeout(() => {
@@ -2151,7 +2194,14 @@ async function mkMicDown(e) {
   }, MK_START_MS);
   // 2) поток: готовый «тёплый» или (первый раз / после сбоя) новый запрос
   let stream = null, w = null;
-  if (warmHit) { stream = MK.warm.stream; w = MK.warm; micActive(stream); tm.stream = 0; diag('warm-hit', 'reused stream, 0ms'); }
+  if (NAT) {                          // нативный диктофон: только разрешение (спрашивается один раз), потока в браузере нет
+    micQuiet(); const t1 = performance.now();
+    const ok = await NAT.ready(); tm.stream = Math.round(performance.now() - t1);
+    clearTimeout(m.watch);
+    if (MK.mic !== m || m.token !== MK.token) return;
+    if (!ok) { diag('native-mic-denied'); MK.mic = null; mkMicUi(false); return mkTypeMode('denied'); }
+    diag('native-mic-ok', { ms: tm.stream });
+  } else if (warmHit) { stream = MK.warm.stream; w = MK.warm; micActive(stream); tm.stream = 0; diag('warm-hit', 'reused stream, 0ms'); }
   else {
     micQuiet();                       // всё приложение замолкает до запроса микрофона
     w = micWarm('press'); const t1 = performance.now();
@@ -2171,7 +2221,7 @@ async function mkMicDown(e) {
   clearTimeout(m.watch);
   m.stream = stream; m.warm = !!(MK.warm && MK.warm.stream === stream);
   let rec; const tR = performance.now();
-  try { const mime = mkPickMime(); rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+  try { if (NAT) rec = NAT.recorder(); else { const mime = mkPickMime(); rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } }
   catch (err) { diag('recorder-error', errInfo(err)); try { rec = new MediaRecorder(stream); } catch (e2) { diag('recorder-error-2', errInfo(e2)); micDone(m); MK.mic = null; mkMicUi(false); return mkTypeMode('fail'); } }
   tm.rec = Math.round(performance.now() - tR);
   m.rec = rec; m.t0 = performance.now(); m.starting = false;
@@ -2520,10 +2570,15 @@ function init() {
   initMakeover();
   initArcade();
   $('#btn-jar-back').onclick = () => show(jarBack);
-  holdable($('#btn-open-parent'), () => show('scr-parent'));
+  holdable($('#btn-open-parent'), () => parentGate(() => show('scr-parent')));
   // сессия
-  holdable($('#btn-play-adult'), () => show('scr-parent'));
-  holdable($('#btn-remind-adult'), () => show('scr-parent'));
+  holdable($('#btn-play-adult'), () => parentGate(() => show('scr-parent')));
+  holdable($('#btn-remind-adult'), () => parentGate(() => show('scr-parent')));
+  const legalHref = () => { const q = '?lang=' + I18N.lang; $('#lnk-privacy').href = apiAbs('/privacy' + q); $('#lnk-terms').href = apiAbs('/terms' + q); };
+  legalHref(); $('#lnk-privacy').addEventListener('pointerdown', legalHref); $('#lnk-terms').addEventListener('pointerdown', legalHref);
+  $('#pgate-ok').onclick = pgateCheck; $('#pgate-in').addEventListener('keydown', e => { if (e.key === 'Enter') pgateCheck(); });
+  $('#pgate-cancel').onclick = () => { $('#pgate').classList.add('hidden'); pgateCb = null; };
+  // ссылки на другие приложения (YouTube/Roblox) в детской версии из магазина скрыты стилем .native (styles.css)
   $('#btn-go-play').onclick = () => { SFX.click(); goPlayHint(); };
   $('#btn-hint-ok').onclick = () => { SFX.click(); openWait(); };
   $('#btn-how-leave').onclick = () => { SFX.click(); goPlayHint(); };
@@ -2588,7 +2643,7 @@ function init() {
   $('#btn-export-json').onclick = () => download(`capybara-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json');
   $('#btn-reset').onclick = () => { if (confirm(t('settings.resetConfirm'))) { if (S.active) cancelServer(S.active.id, 'reset'); api('/unsubscribe', { deviceId: S.deviceId }).catch(() => {}); Promise.race([lbRemoveMe(), new Promise(r => setTimeout(r, 2500))]).then(() => { localStorage.removeItem(KEY); location.reload(); }); } };
   // замок
-  holdable($('#gate-hold'), () => { $('#gate').classList.add('hidden'); const cb = gateCb; gateCb = null; cb && cb(); });
+  holdable($('#gate-hold'), () => { $('#gate').classList.add('hidden'); const cb = gateCb; gateCb = null; cb && parentGate(cb); });
   $('#gate-cancel').onclick = () => { $('#gate').classList.add('hidden'); gateCb = null; };
   // открытие: из уведомления (?go=mission), восстановление сессии, иначе — сон в домике
   const go = URLP.get('go');

@@ -193,7 +193,7 @@ srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
   await sleep(1500);
   const sentEvs = diagPosts.flatMap(x => x.events.map(e => e.ev));
   check(diagPosts.length > 0 && sentEvs.includes('gum-ok') && sentEvs.includes('upload-ok'), 'журнал уходит на сервер /api/diag (' + diagPosts.length + ' пакетов, ' + sentEvs.length + ' шагов)');
-  const dp = diagPosts[0]; check(dp && dp.deviceId && dp.v === 'v0.9.27' && typeof dp.standalone === 'boolean' && /Mobile/.test(dp.ua), 'пакет: версия, standalone, UA, без личных данных: ' + JSON.stringify(dp && { v: dp.v, standalone: dp.standalone }));
+  const dp = diagPosts[0]; check(dp && dp.deviceId && /^v0\.9\.\d+$/.test(dp.v) && typeof dp.standalone === 'boolean' && /Mobile/.test(dp.ua), 'пакет: версия, standalone, UA, без личных данных: ' + JSON.stringify(dp && { v: dp.v, standalone: dp.standalone }));
   const srvLog = await (await fetch('http://127.0.0.1:' + PORT + '/api/diag?key=x')).status; check(srvLog === 404, 'чтение журнала с сервера без DIAG_KEY закрыто (404)');
   await ev(() => { show('scr-settings'); }); await sleep(300);
   await p.click('#btn-open-diag'); await p.waitForSelector('#scr-diag.active');

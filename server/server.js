@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const webpush = require('web-push');
+const { isAdts, adtsToM4a } = require('./adts2m4a');
 
 const PORT = Number(process.env.PORT) || 8080;
 const ROOT = path.resolve(__dirname, '..');
@@ -294,6 +295,9 @@ function restyleError(status, body) {
 async function runRestyle(job, imageDataUrl, marks, guide) {
   const t0 = Date.now(); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), RESTYLE.timeoutMs);
   try {
+    // v0.9.29: бесплатная модерация OpenAI и для фото игрушки (до генерации), и для готовой картинки — как в «Преврати меня»
+    let pre; try { pre = await oaiModerate([{ type: 'image_url', image_url: { url: imageDataUrl } }]); } catch (e) { job.error = 'failed'; log('restyle input moderation error', job.id, scrub(e.message)); return; }
+    if (pre.flagged) { job.error = 'blocked'; log('restyle input flagged', job.id, pre.cats.join(',')); return; }
     const images = [{ image_url: imageDataUrl }, { image_url: STYLE_REF }];
     if (guide) images.push({ image_url: guide });
     const r = await fetch(OAI + '/v1/images/edits', {
@@ -305,7 +309,10 @@ async function runRestyle(job, imageDataUrl, marks, guide) {
     if (!r.ok || !j.data || !j.data[0] || !j.data[0].b64_json) { job.error = restyleError(r.status, j); log('restyle failed', job.id, r.status, job.error, scrub(j && j.error && j.error.message)); return; }
     const u = j.usage || {}, it = u.input_tokens_details || {}, ot = u.output_tokens_details || {};
     const cost = ((it.text_tokens || 0) * 5 + (it.image_tokens || 0) * 8 + (ot.image_tokens || u.output_tokens || 0) * 30) / 1e6;
-    job.image = 'data:image/png;base64,' + j.data[0].b64_json; job.cost = Math.round(cost * 10000) / 10000; job.status = 'done';
+    const outUrl = 'data:image/png;base64,' + j.data[0].b64_json;
+    let post; try { post = await oaiModerate([{ type: 'image_url', image_url: { url: outUrl } }]); } catch (e) { job.error = 'failed'; log('restyle output moderation error', job.id, scrub(e.message)); return; }
+    if (post.flagged) { job.error = 'blocked'; log('restyle output flagged', job.id, post.cats.join(',')); return; }
+    job.image = outUrl; job.cost = Math.round(cost * 10000) / 10000; job.status = 'done';
     log('restyle ok', job.id, RESTYLE.model, RESTYLE.quality, Date.now() - t0, 'ms tokens', u.total_tokens || '?', 'cost $' + cost.toFixed(4));
   } catch (e) { job.error = e.name === 'AbortError' ? 'timeout' : 'failed'; log('restyle error', job.id, e.name, scrub(e.message)); }
   finally { clearTimeout(tm); }
@@ -598,8 +605,10 @@ async function startTranscribe(req, res, b) {
   if (!process.env.OPENAI_API_KEY) return sendJson(res, 503, { error: 'not-configured' });
   const m = typeof b.audio === 'string' && b.audio.match(AUDIO_RE);
   if (!m) return sendJson(res, 400, { error: 'audio' });
-  const buf = Buffer.from(m[2], 'base64');
+  let buf = Buffer.from(m[2], 'base64');
   if (buf.length < 800) return sendJson(res, 400, { error: 'audio-short' });
+  // v0.9.29: нативный диктофон (приложение для iOS/Android) присылает AAC в ADTS — перекладываем в M4A, его принимает OpenAI
+  if ((m[1] === 'aac' || isAdts(buf)) && isAdts(buf)) { const mp4 = adtsToM4a(buf); if (!mp4) return sendJson(res, 400, { error: 'audio' }); buf = mp4; m[1] = 'mp4'; }
   if (buf.length > MAKEOVER.maxAudio) return sendJson(res, 400, { error: 'too-large' });
   const kb = 'tb:' + b.deviceId, kg = 't:all';
   const burst = (await rlRecent(kb, MINUTE)).length, day = (await rlUsed(kg)).length;
@@ -923,9 +932,33 @@ function serveFile(req, res, file, st) {
   fs.createReadStream(file).pipe(res);
 }
 
+/* v0.9.29: приложение из App Store / Google Play грузит свои файлы локально (capacitor://localhost, https://localhost)
+   и ходит к этому серверу за /api — разрешаем CORS только этим источникам */
+const APP_ORIGINS = new Set(['capacitor://localhost', 'ionic://localhost', 'https://localhost', 'http://localhost'].concat(String(process.env.APP_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean)));
+function cors(req, res) {
+  const o = req.headers.origin; if (!o || !APP_ORIGINS.has(o)) return false;
+  res.setHeader('access-control-allow-origin', o); res.setHeader('vary', 'Origin');
+  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS'); res.setHeader('access-control-allow-headers', 'content-type');
+  res.setHeader('access-control-max-age', '86400'); return true;
+}
+/* v0.9.29: политика конфиденциальности и условия (RU/EN) для магазинов приложений: /privacy, /terms, ?lang=ru|en */
+const LEGAL_DIR = path.join(ROOT, 'legal');
+function serveLegal(req, res, url) {
+  const kind = url.pathname.replace(/^\/|\/$/g, '').split('/');
+  let lang = kind[1] || url.searchParams.get('lang') || '';
+  if (!/^(ru|en)$/.test(lang)) lang = /^ru|^uk|^be|^kk/i.test(String(req.headers['accept-language'] || '')) ? 'ru' : 'en';
+  const file = path.join(LEGAL_DIR, kind[0] + '.' + lang + '.html');
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600', 'content-length': buf.length, 'x-content-type-options': 'nosniff', 'content-language': lang });
+    res.end(req.method === 'HEAD' ? undefined : buf);
+  });
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname.startsWith('/api/') && cors(req, res) && req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    if (/^\/(privacy|terms)(\/(ru|en))?\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return serveLegal(req, res, url);
     if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true, pending: pendingCount(), uptime: Math.round(process.uptime()), store: store ? store.kind : null });
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
